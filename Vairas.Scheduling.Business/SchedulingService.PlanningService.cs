@@ -147,6 +147,8 @@ public sealed partial class SchedulingService
     {
         var prior=await TrySaved<ProposalResponse>(school,operation,"GenerateProposal",id,request,actor,ct);if(prior.Found)return prior.Value!;
         var access=await AdminAccess(school,actor,ct);var (source,inputs)=await PlanningRead(school,id,request.ExpectedRevision,ct);
+        // AC-088: a saved draft has no frozen basis; a proposal is generated only from a submitted snapshot.
+        if(source.Status==RequestStatus.Draft || string.IsNullOrEmpty(source.BasisJson))throw SchedulingErrors.Conflict("REQUEST_NOT_SUBMITTED");
         var frozen=Wire.Read<PlanningBasis>(source.BasisJson);var current=await ResolvePlan(inputs,actor,ct);
         if(frozen.Plan.Version!=current.Plan.Version || source.SchoolRevision!=access.SchoolRevision)throw SchedulingErrors.Conflict("SOURCE_STALE");
         IReadOnlyList<RuleVersion> rules;
@@ -156,6 +158,7 @@ public sealed partial class SchedulingService
             d.Kind==LessonKind.Practical?[o.StudentId!.Value]:current.Snapshots[Array.IndexOf(current.Plan.Demands.SelectMany(x=>x.Options).ToArray(),o)].Participants.Select(x=>x.StudentId).ToArray()))).ToArray();
         var range=SchedulingRules.AccountingWindow(allOptions,rules);var existing=await authority.ReadAsync(school,allOptions.SelectMany(x=>x.StudentIds).Distinct().ToArray(),range.From,range.To,ct,allOptions.Select(x=>x.TeacherId).Distinct().ToArray(),allOptions.Where(x=>x.VehicleId.HasValue).Select(x=>x.VehicleId!.Value).Distinct().ToArray());
         var selected=ScheduleGenerator.Generate(current.Plan,allOptions,existing,rules,school,inputs.Recurrences??[],options,ct);
+        var unmetPreferences=selected is null?[]:ScheduleGenerator.UnmetPreferences(selected,allOptions,existing,rules,school);
         return await Execute(school,operation,"GenerateProposal",id,request,actor,access,async(s,now)=>
         {
             var row=await Latest(s,school,id,ct);
@@ -182,13 +185,14 @@ public sealed partial class SchedulingService
                 if(template.Kind==LessonKind.Theory)foreach(var p in snapshot.Participants)s.Add(new CandidateLessonParticipant {CandidateLessonId=candidate.Id,EnrollmentId=p.EnrollmentId,StudentId=p.StudentId,MembershipRevision=snapshot.MembershipRevision!.Value});
                 (template.Kind==LessonKind.Practical?practical:theory).Add(template.Input);
             }
-            return new ProposalResponse(id,row.Revision,row.Status,practical,theory,selected is null?["HARD_CONSTRAINTS_UNSATISFIED"]:[]);
+            return new ProposalResponse(id,row.Revision,row.Status,practical,theory,selected is null?["HARD_CONSTRAINTS_UNSATISFIED"]:[],unmetPreferences);
         },ct);
     }
     public async Task<OperationResponse> ConfirmAsync(Guid school,Guid id,RevisionRequest request,Guid operation,SchedulingActor actor,CancellationToken ct)
     {
         var prior=await TrySaved<OperationResponse>(school,operation,"ConfirmSchedule",id,request,actor,ct);if(prior.Found)return prior.Value!;
         var access=await AdminAccess(school,actor,ct);var (source,inputs)=await PlanningRead(school,id,request.ExpectedRevision,ct);
+        if(source.Status==RequestStatus.Draft || string.IsNullOrEmpty(source.BasisJson))throw SchedulingErrors.Conflict("REQUEST_NOT_SUBMITTED");
         var frozen=Wire.Read<PlanningBasis>(source.BasisJson);var plan=await owners.PlanAsync(inputs,actor,ct);
         if(plan.Version!=frozen.Plan.Version || !plan.Complete || plan.SchoolId!=school || plan.ProgramVersionId!=inputs.ProgramVersionId)throw SchedulingErrors.Conflict("SOURCE_STALE");
         CandidateLesson[] candidates;

@@ -5,6 +5,16 @@ namespace Vairas.Scheduling.Business;
 
 public static class ScheduleGenerator
 {
+    /// <summary>
+    /// Codes of the soft preferences that the selected placements leave unsatisfied. Hard rules are never reported here:
+    /// a selection that violates one is not a proposal at all.
+    /// </summary>
+    public static string[] UnmetPreferences(int[] selected,Session[] options,IReadOnlyList<Session> existing,IReadOnlyList<RuleVersion> rules,Guid school)
+    {
+        var schedule=existing.Concat(selected.Select(i=>options[i])).ToArray();
+        return new SchedulingRuleEngine().Evaluate(new(school,schedule,rules,true,true,true)).Problems
+            .Where(x=>x.Severity=="Preference").Select(x=>x.Code).Distinct().Order(StringComparer.Ordinal).ToArray();
+    }
     public static int[]? Generate(LearningPlan plan,Session[] options,IReadOnlyList<Session> existing,IReadOnlyList<RuleVersion> rules,Guid school,
         RecurrenceRequest[] recurrences,SchedulingOptions limits,CancellationToken ct)
     {

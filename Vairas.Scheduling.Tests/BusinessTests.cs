@@ -84,6 +84,11 @@ public sealed class BusinessTests
     {
         var w=new TestWorld();var s=w.Service;var draft=await s.DraftAsync(null,w.Inputs,Guid.NewGuid(),w.Actor,default);
         Assert.That((await s.RequestAsync(w.School,draft.RequestId,w.Actor,default)).Status,Is.EqualTo(RequestStatus.Draft));
+        // AC-088: an unsubmitted draft is told apart from stale or infeasible outcomes and never yields a proposal or lessons.
+        var unsubmitted=Business.ThrowsBusinessAsync(async()=>await s.GenerateAsync(w.School,draft.RequestId,new(1),Guid.NewGuid(),w.Actor,default));
+        Assert.That(unsubmitted.Code,Is.EqualTo("REQUEST_NOT_SUBMITTED"));Assert.That(unsubmitted.HttpStatus(),Is.EqualTo(409));
+        Assert.That(Business.ThrowsBusinessAsync(async()=>await s.ConfirmAsync(w.School,draft.RequestId,new(1),Guid.NewGuid(),w.Actor,default)).Code,Is.EqualTo("REQUEST_NOT_SUBMITTED"));
+        Assert.That(w.Store.Rows.OfType<CandidateLesson>(),Is.Empty);Assert.That(w.Store.Rows.OfType<Lesson>(),Is.Empty);
         var submitted=await s.SubmitAsync(w.School,draft.RequestId,new(1),Guid.NewGuid(),w.Actor,default);Assert.That(submitted.Status,Is.EqualTo(RequestStatus.Submitted));
         var proposal=await s.GenerateAsync(w.School,draft.RequestId,new(1),Guid.NewGuid(),w.Actor,default);Assert.Multiple(()=>{Assert.That(proposal.Status,Is.EqualTo(RequestStatus.Ready));Assert.That(w.Store.Rows.OfType<Lesson>(),Is.Empty);});
         var page=await s.RequestsAsync(w.School,0,20,w.Actor,default);
@@ -146,6 +151,17 @@ public sealed class BusinessTests
         Assert.That((await s.MyLessonsAsync(w.School,input.StartsAt.AddHours(-1),input.EndsAt.AddHours(1),w.Actor,default)).Count,Is.EqualTo(1));
         var available=await s.AvailabilityAsync(input,input.StartsAt,input.EndsAt.AddMinutes(45),w.Actor,default);Assert.That(available.Slots.Count,Is.EqualTo(1));Assert.That(w.Store.Rows.OfType<Lesson>().Count(),Is.EqualTo(1));
     }
+    [Test]
+    public void Real_person_cross_school_processing_stays_disabled_until_it_is_approved()
+    {
+        // AC-099: outside the synthetic prototype, cross-school processing is refused until the privacy decisions are approved.
+        var w=new TestWorld();var gated=new SchedulingService(w.Store,w,w,w.Clock,new(){SyntheticMode=false,RealPersonProcessingApproved=false});
+        var error=Business.ThrowsBusinessAsync(async()=>await gated.CreateAsync(w.Practical(),LessonKind.Practical,Guid.NewGuid(),w.Actor,default));
+        Assert.That(error.Code,Is.EqualTo("CROSS_SCHOOL_PROCESSING_DISABLED"));Assert.That(error.HttpStatus(),Is.EqualTo(503));
+        Assert.That(w.Reads,Is.Zero,"No global availability lookup before approval.");Assert.That(w.Store.Rows.OfType<Lesson>(),Is.Empty);
+        var approved=new SchedulingService(w.Store,w,w,w.Clock,new(){SyntheticMode=false,RealPersonProcessingApproved=true});
+        Assert.DoesNotThrowAsync(async()=>await approved.CreateAsync(w.Practical(),LessonKind.Practical,Guid.NewGuid(),w.Actor,default));
+    }
     [TestCase("denied"),TestCase("vehicle"),TestCase("gate"),TestCase("expired"),TestCase("roster"),TestCase("barrier")]
     public void Untrusted_or_missing_authority_cannot_reach_global_lookup(string mode)
     {
@@ -183,6 +199,11 @@ public sealed class BusinessTests
         var draft=await s.DraftAsync(null,w.Inputs,Guid.NewGuid(),w.Actor,default);await s.SubmitAsync(w.School,draft.RequestId,new(1),Guid.NewGuid(),w.Actor,default);
         var proposal=await s.GenerateAsync(w.School,draft.RequestId,new(1),Guid.NewGuid(),w.Actor,default);
         Assert.That(proposal.Lessons.Single().StartsAt.Day,Is.EqualTo(8));
+        Assert.That(proposal.Issues,Is.Empty);Assert.That(proposal.UnmetPreferences,Is.Empty,"A satisfied preference is reported separately from hard issues.");
+        var rejected=SchedulingRules.Session(new Lesson{Id=Guid.NewGuid(),SchoolId=w.School,Kind=LessonKind.Practical,TeacherId=w.Teacher,BranchId=w.Branch,StudentId=w.Student,VehicleId=w.Vehicle,CategoryCode="B",StartsAt=w.Practical().StartsAt,EndsAt=w.Practical().EndsAt},[w.Student]);
+        var booked=SchedulingRules.Session(w.Store.Rows.OfType<Lesson>().Single(),[w.Student]);
+        Assert.That(ScheduleGenerator.UnmetPreferences([0],[rejected],[booked],w.Store.Rows.OfType<SchedulingRuleVersion>().Select(SchedulingRules.Rule).ToArray(),w.School),
+            Is.EqualTo(new[]{RuleCodes.SchoolMaxLessonsPerDay}),"A same-day placement stays possible but is labelled as an unmet preference.");
         var input=w.Practical();var session=SchedulingRules.Session(new Lesson{Id=Guid.NewGuid(),SchoolId=w.School,Kind=LessonKind.Practical,TeacherId=w.Teacher,BranchId=w.Branch,StudentId=w.Student,VehicleId=w.Vehicle,CategoryCode="B",StartsAt=input.StartsAt,EndsAt=input.EndsAt},[w.Student]);
         var plan=new LearningPlan(w.School,w.Programme,"1",true,[new(Guid.NewGuid(),LessonKind.Practical,45,1,[input])]);
         var error=Business.ThrowsBusiness(()=>ScheduleGenerator.Generate(plan,[session],[],w.Store.Rows.OfType<SchedulingRuleVersion>().Select(SchedulingRules.Rule).ToArray(),w.School,[],new(){MaximumSearchNodes=1},default));
