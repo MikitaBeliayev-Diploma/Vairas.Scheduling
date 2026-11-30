@@ -22,7 +22,7 @@ public sealed class EntryHandler(IOptions<JwtOptions> settings) : AuthorizationH
         if (!result.Succeeded || result.Principal is null)
             return;
         var client = result.Principal.FindFirstValue("sub");
-        var required = requirement.Scope ?? (http.Request.Path.StartsWithSegments("/internal/v1/delegated") ? "scheduling.mcp.write" : "scheduling.source.read");
+        var required = requirement.Scope ?? "scheduling.source.read";
         var scopes = result.Principal.FindAll("scope").SelectMany(x => x.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries));
         if (client is not null && settings.Value.WorkloadClients.TryGetValue(client, out var allowed) &&
             allowed.Contains(required, StringComparer.Ordinal) && scopes.Contains(required, StringComparer.Ordinal))

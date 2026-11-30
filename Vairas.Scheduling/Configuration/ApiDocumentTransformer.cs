@@ -7,11 +7,6 @@ public sealed class ApiDocumentTransformer:IOpenApiDocumentTransformer
     private static readonly Dictionary<string, string> OperationIds = new(StringComparer.Ordinal)
     {
         ["POST /internal/v1/lesson-actions/resolve"] = "resolveLessonAction",
-        ["POST /internal/v1/delegated/practical-lessons"] = "createPracticalLessonDelegated",
-        ["POST /internal/v1/delegated/theory-lessons"] = "createTheoryLessonDelegated",
-        ["POST /internal/v1/delegated/lessons/{lessonId}/rescheduling"] = "rescheduleLessonDelegated",
-        ["POST /internal/v1/delegated/lessons/{lessonId}/cancellation"] = "cancelLessonDelegated",
-        ["POST /internal/v1/delegated/scheduling-requests/{requestId}/confirmations"] = "confirmScheduleProposalDelegated",
     };
     public Task TransformAsync(OpenApiDocument d,OpenApiDocumentTransformerContext context,CancellationToken ct)
     {
@@ -28,7 +23,6 @@ public sealed class ApiDocumentTransformer:IOpenApiDocumentTransformer
             operation.Responses??=new();
             foreach(var status in new[]{"400","401","403","404","409","422","503"})
                 operation.Responses.TryAdd(status,new OpenApiResponse{Description="ProblemDetails with stable code and correlationId; another school's state is never disclosed."});
-            if(path.Contains("/delegated/",StringComparison.Ordinal))operation.Description=(operation.Description??"")+" Requires scheduling.mcp.write, an independently validated X-User-Authorization token and an exact X-Confirmation-ID.";
         }
         Describe(d,"CreateLessonRequest","reason","Optional, practical lessons only (US-010 additional lesson). Trimmed; blank is treated as omitted; at most 500 characters after trimming, otherwise 400 VALIDATION_FAILED. Part of the operation intent: retrying the same Idempotency-Key with a different reason is 409 IDEMPOTENCY_KEY_REUSED.",500);
         Describe(d,"LessonResponse","reason","Immutable reason recorded when the practical lesson was scheduled; null when none was given.",null);

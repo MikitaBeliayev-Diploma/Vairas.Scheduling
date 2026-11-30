@@ -8,7 +8,7 @@ public static class ConfigureAuthorization
     private static readonly string[] WorkloadScopes =
     [
         "scheduling.source.read", "scheduling.vehicle-gate", "scheduling.school-gate",
-        "scheduling.mcp.write", "scheduling.notifications.read", "scheduling.lesson-actions.reconcile"
+        "scheduling.notifications.read", "scheduling.lesson-actions.reconcile"
     ];
 
     public static IServiceCollection AddEntryAuthorization(this IServiceCollection services)

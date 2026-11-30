@@ -9,11 +9,11 @@ namespace Vairas.Scheduling.Controllers;
 public sealed class ConfirmedLessonsController(IConfirmedLessonService service, ISchedulingActorFactory actors) : BaseApiController
 {
     /// <summary>Execute exactly one human-confirmed practical lesson booking.</summary>
-    [HttpPost("api/v1/practical-lessons/confirmed-bookings",Name="executeConfirmedLessonBooking"), Authorize(Policy = "SchedulingEntry")]
+    [HttpPost("api/v1/lessons/confirmed-bookings",Name="executeConfirmedLessonBooking"), Authorize(Policy = "SchedulingEntry")]
     [ProducesResponseType<LessonActionReceipt>(201), ProducesResponseType<LessonActionReceipt>(409)]
     public Task<ActionResult<LessonActionReceipt>> Book(LessonAction action, CancellationToken ct) => Execute(action, "Booking", ct);
     /// <summary>Move exactly one human-confirmed practical lesson with optimistic version checking.</summary>
-    [HttpPost("api/v1/practical-lessons/confirmed-reschedulings",Name="executeConfirmedLessonRescheduling"), Authorize(Policy = "SchedulingEntry")]
+    [HttpPost("api/v1/lessons/confirmed-reschedulings",Name="executeConfirmedLessonRescheduling"), Authorize(Policy = "SchedulingEntry")]
     [ProducesResponseType<LessonActionReceipt>(200), ProducesResponseType<LessonActionReceipt>(409)]
     public Task<ActionResult<LessonActionReceipt>> Move(LessonAction action, CancellationToken ct) => Execute(action, "Rescheduling", ct);
     private async Task<ActionResult<LessonActionReceipt>> Execute(LessonAction action, string kind, CancellationToken ct)

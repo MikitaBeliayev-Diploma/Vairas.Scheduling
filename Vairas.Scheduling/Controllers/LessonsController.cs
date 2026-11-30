@@ -9,12 +9,12 @@ namespace Vairas.Scheduling.Controllers;
 public sealed class LessonsController(ISchedulingService service,ISchedulingActorFactory actors) : BaseApiController
 {
     /// <summary>Atomically reserve a practical lesson and all its resources.</summary>
-    [HttpPost("api/v1/practical-lessons",Name="createPracticalLesson"),HttpPost("internal/v1/delegated/practical-lessons")]
+    [HttpPost("api/v1/practical-lessons",Name="createPracticalLesson")]
     [ProducesResponseType<LessonResponse>(201)]
     public async Task<ActionResult<LessonResponse>> Practical(CreateLessonRequest request,[FromHeader(Name="Idempotency-Key")] Guid operation,CancellationToken ct)
     {var result=await service.CreateAsync(request,LessonKind.Practical,operation,await actors.CreateAsync(HttpContext,ct),ct);return Created($"/api/v1/practical-lessons/{result.LessonId}?schoolId={result.SchoolId}",result);}
     /// <summary>Reserve a theory group, teacher and the exact participant roster.</summary>
-    [HttpPost("api/v1/theory-lessons",Name="createTheoryLesson"),HttpPost("internal/v1/delegated/theory-lessons")]
+    [HttpPost("api/v1/theory-lessons",Name="createTheoryLesson")]
     [ProducesResponseType<LessonResponse>(201)]
     public async Task<ActionResult<LessonResponse>> Theory(CreateLessonRequest request,[FromHeader(Name="Idempotency-Key")] Guid operation,CancellationToken ct)
     {var result=await service.CreateAsync(request,LessonKind.Theory,operation,await actors.CreateAsync(HttpContext,ct),ct);return Created($"/api/v1/theory-lessons/{result.LessonId}?schoolId={result.SchoolId}",result);}
@@ -22,11 +22,11 @@ public sealed class LessonsController(ISchedulingService service,ISchedulingActo
     [HttpGet("api/v1/practical-lessons/{lessonId:guid}",Name="getPracticalLesson"),HttpGet("api/v1/theory-lessons/{lessonId:guid}",Name="getTheoryLesson")]
     public async Task<ActionResult<LessonResponse>> Get(Guid lessonId,[FromQuery]Guid schoolId,CancellationToken ct)=>Ok(await service.GetAsync(schoolId,lessonId,await actors.CreateAsync(HttpContext,ct),ct));
     /// <summary>Replace the slot atomically; conflicts retain the original allocation.</summary>
-    [HttpPost("api/v1/practical-lessons/{lessonId:guid}/rescheduling",Name="reschedulePracticalLesson"),HttpPost("api/v1/theory-lessons/{lessonId:guid}/rescheduling",Name="rescheduleTheoryLesson"),HttpPost("internal/v1/delegated/lessons/{lessonId:guid}/rescheduling")]
+    [HttpPost("api/v1/practical-lessons/{lessonId:guid}/rescheduling",Name="reschedulePracticalLesson"),HttpPost("api/v1/theory-lessons/{lessonId:guid}/rescheduling",Name="rescheduleTheoryLesson")]
     public async Task<ActionResult<LessonResponse>> Reschedule(Guid lessonId,[FromQuery]Guid schoolId,RescheduleLessonRequest request,[FromHeader(Name="Idempotency-Key")]Guid operation,CancellationToken ct)=>
         Ok(await service.RescheduleAsync(schoolId,lessonId,request,operation,await actors.CreateAsync(HttpContext,ct),ct));
     /// <summary>Cancel a scheduled lesson and release reservations with retained history.</summary>
-    [HttpPost("api/v1/practical-lessons/{lessonId:guid}/cancellation",Name="cancelPracticalLesson"),HttpPost("api/v1/theory-lessons/{lessonId:guid}/cancellation",Name="cancelTheoryLesson"),HttpPost("internal/v1/delegated/lessons/{lessonId:guid}/cancellation")]
+    [HttpPost("api/v1/practical-lessons/{lessonId:guid}/cancellation",Name="cancelPracticalLesson"),HttpPost("api/v1/theory-lessons/{lessonId:guid}/cancellation",Name="cancelTheoryLesson")]
     public async Task<ActionResult<LessonResponse>> Cancel(Guid lessonId,[FromQuery]Guid schoolId,CancelLessonRequest request,[FromHeader(Name="Idempotency-Key")]Guid operation,CancellationToken ct)=>
         Ok(await service.CancelAsync(schoolId,lessonId,request,operation,await actors.CreateAsync(HttpContext,ct),ct));
     /// <summary>Assigned teacher records physical completion, without awarding learning credit.</summary>

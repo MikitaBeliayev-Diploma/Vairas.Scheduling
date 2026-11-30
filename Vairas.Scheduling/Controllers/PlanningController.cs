@@ -34,7 +34,7 @@ public sealed class PlanningController(ISchedulingService service,ISchedulingAct
     [HttpPost("api/v1/scheduling-requests/{requestId:guid}/proposals",Name="generateScheduleProposal")]
     public async Task<ActionResult<ProposalResponse>> Generate(Guid requestId,Guid schoolId,RevisionRequest request,[FromHeader(Name="Idempotency-Key")]Guid operation,CancellationToken ct)=>Ok(await service.GenerateAsync(schoolId,requestId,request,operation,await actors.CreateAsync(HttpContext,ct),ct));
     /// <summary>Revalidate and atomically reserve every lesson in an exact proposal.</summary>
-    [HttpPost("api/v1/scheduling-requests/{requestId:guid}/confirmations",Name="confirmScheduleProposal"),HttpPost("internal/v1/delegated/scheduling-requests/{requestId:guid}/confirmations")]
+    [HttpPost("api/v1/scheduling-requests/{requestId:guid}/confirmations",Name="confirmScheduleProposal")]
     public async Task<ActionResult<OperationResponse>> Confirm(Guid requestId,Guid schoolId,RevisionRequest request,[FromHeader(Name="Idempotency-Key")]Guid operation,CancellationToken ct)=>Ok(await service.ConfirmAsync(schoolId,requestId,request,operation,await actors.CreateAsync(HttpContext,ct),ct));
     /// <summary>Publish a new immutable School rule without weakening verified law.</summary>
     [HttpPost("api/v1/schools/{schoolId:guid}/scheduling-rule-versions",Name="createSchoolRuleVersion")]

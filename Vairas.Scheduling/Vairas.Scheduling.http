@@ -139,52 +139,10 @@ Content-Type: application/json
   "reason": "Additional lesson: outstanding city driving requirement"
 }
 
-### Atomically reserve a practical lesson and all its resources.
-POST {{baseUrl}}/internal/v1/delegated/practical-lessons
-Authorization: Bearer {{workloadToken}}
-X-User-Authorization: Bearer {{userToken}}
-X-Confirmation-ID: {{confirmationId}}
-Idempotency-Key: f716102c-8b27-59f4-8683-69876cf5d2ad
-Content-Type: application/json
-
-{
-  "schoolId": "{{schoolId}}",
-  "branchId": "{{branchId}}",
-  "teacherId": "{{teacherId}}",
-  "category": "B",
-  "startsAt": "2030-01-07T08:00:00Z",
-  "endsAt": "2030-01-07T08:45:00Z",
-  "enrollmentId": "{{enrollmentId}}",
-  "studentId": "{{studentId}}",
-  "vehicleId": "{{vehicleId}}",
-  "groupId": null
-}
-
 ### Reserve a theory group, teacher and the exact participant roster.
 POST {{baseUrl}}/api/v1/theory-lessons
 Authorization: Bearer {{userToken}}
 Idempotency-Key: 10a2b33f-9439-59e5-a550-480ba180db37
-Content-Type: application/json
-
-{
-  "schoolId": "{{schoolId}}",
-  "branchId": "{{branchId}}",
-  "teacherId": "{{teacherId}}",
-  "category": "B",
-  "startsAt": "2030-01-07T08:00:00Z",
-  "endsAt": "2030-01-07T08:45:00Z",
-  "enrollmentId": null,
-  "studentId": null,
-  "vehicleId": null,
-  "groupId": "{{groupId}}"
-}
-
-### Reserve a theory group, teacher and the exact participant roster.
-POST {{baseUrl}}/internal/v1/delegated/theory-lessons
-Authorization: Bearer {{workloadToken}}
-X-User-Authorization: Bearer {{userToken}}
-X-Confirmation-ID: {{confirmationId}}
-Idempotency-Key: 76bbc894-3982-51ea-87c6-1d14efbe1826
 Content-Type: application/json
 
 {
@@ -238,21 +196,6 @@ Content-Type: application/json
   "vehicleId": null
 }
 
-### Replace the slot atomically; conflicts retain the original allocation.
-POST {{baseUrl}}/internal/v1/delegated/lessons/{{lessonId}}/rescheduling?schoolId={{schoolId}}
-Authorization: Bearer {{workloadToken}}
-X-User-Authorization: Bearer {{userToken}}
-X-Confirmation-ID: {{confirmationId}}
-Idempotency-Key: ad1cb1b0-f989-54c8-90a6-6f5985de27d8
-Content-Type: application/json
-
-{
-  "expectedVersion": 1,
-  "startsAt": "2030-01-07T08:00:00Z",
-  "endsAt": "2030-01-07T08:45:00Z",
-  "reason": "Audited manual action"
-}
-
 ### Cancel a scheduled lesson and release reservations with retained history.
 POST {{baseUrl}}/api/v1/practical-lessons/{{lessonId}}/cancellation?schoolId={{schoolId}}
 Authorization: Bearer {{userToken}}
@@ -277,19 +220,6 @@ Content-Type: application/json
   "enrollmentId": null,
   "studentId": null,
   "vehicleId": null
-}
-
-### Cancel a scheduled lesson and release reservations with retained history.
-POST {{baseUrl}}/internal/v1/delegated/lessons/{{lessonId}}/cancellation?schoolId={{schoolId}}
-Authorization: Bearer {{workloadToken}}
-X-User-Authorization: Bearer {{userToken}}
-X-Confirmation-ID: {{confirmationId}}
-Idempotency-Key: e985e6ca-20c2-5767-8adc-0d6a223c167b
-Content-Type: application/json
-
-{
-  "expectedVersion": 1,
-  "reason": "Audited manual action"
 }
 
 ### Assigned teacher records physical completion, without awarding learning credit.
@@ -399,18 +329,6 @@ Content-Type: application/json
 POST {{baseUrl}}/api/v1/scheduling-requests/{{requestId}}/confirmations?schoolId={{schoolId}}
 Authorization: Bearer {{userToken}}
 Idempotency-Key: 32867ad0-50c5-5e99-ae26-ec4fb2c498c5
-Content-Type: application/json
-
-{
-  "expectedRevision": 1
-}
-
-### Revalidate and atomically reserve every lesson in an exact proposal.
-POST {{baseUrl}}/internal/v1/delegated/scheduling-requests/{{requestId}}/confirmations?schoolId={{schoolId}}
-Authorization: Bearer {{workloadToken}}
-X-User-Authorization: Bearer {{userToken}}
-X-Confirmation-ID: {{confirmationId}}
-Idempotency-Key: 342f18c2-671a-55ec-90bb-f93825247976
 Content-Type: application/json
 
 {
