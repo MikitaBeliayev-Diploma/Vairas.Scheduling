@@ -125,7 +125,8 @@ public sealed partial class SchedulingService(ISchedulingStore store, IOwners ow
         await using var s=await store.OpenAsync(school,false,ct);
         return await s.FindAsync<Lesson>(x=>x.Id==id && x.SchoolId==school,ct)??throw SchedulingErrors.Missing();
     }
-    private async Task Evaluate(ISchedulingSession s,Guid school,IReadOnlyList<Session> incoming,IReadOnlyCollection<Guid> replaced,Guid operation,CancellationToken ct)
+    /// <param name="reserving">False when a past physical interval is recorded: a vehicle blocked after the lesson took place does not undo the fact.</param>
+    private async Task Evaluate(ISchedulingSession s,Guid school,IReadOnlyList<Session> incoming,IReadOnlyCollection<Guid> replaced,Guid operation,CancellationToken ct,bool reserving=true)
     {
         var rules=(await s.ListAsync<SchedulingRuleVersion>(x=>x.SchoolId==school || x.SchoolId==null,ct)).Select(SchedulingRules.Rule).ToArray();
         var range=SchedulingRules.AccountingWindow(incoming,rules);
@@ -136,7 +137,7 @@ public sealed partial class SchedulingService(ISchedulingStore store, IOwners ow
         var result=new SchedulingRuleEngine().Evaluate(new(school,resulting,rules,true,true,true));
         if(!result.CanCommit && result.Problems.Any(x=>x.Code.Contains("UNVERIFIED",StringComparison.Ordinal)))throw SchedulingErrors.Dependency("RULE_VERIFICATION_REQUIRED");
         if(!result.CanCommit)throw SchedulingErrors.Conflict(SchedulingRules.RejectionCode(school,resulting,rules,"BUSINESS_RULE_REJECTED"));
-        foreach(var vehicle in incoming.Where(x=>x.VehicleId.HasValue).Select(x=>x.VehicleId!.Value).Distinct())
+        foreach(var vehicle in reserving?incoming.Where(x=>x.VehicleId.HasValue).Select(x=>x.VehicleId!.Value).Distinct():[])
         {
             await s.GuardVehicleAsync(school,vehicle,ct);
             if((await s.ListAsync<VehicleBlock>(x=>x.VehicleId==vehicle && x.Status=="Active",ct)).Count>0)throw SchedulingErrors.Conflict("RESOURCE_UNAVAILABLE");
@@ -247,7 +248,7 @@ public sealed partial class SchedulingService(ISchedulingStore store, IOwners ow
             if(row.ActualStart==from && row.ActualEnd==to)return SchedulingRules.LessonDto(row);
             // Evaluate physical interval separately without replacing the original planned reservation ledger.
             var check=Build(SchedulingRules.Input(row) with {StartsAt=from,EndsAt=to},row.Kind,snapshot,now);check.Id=id;
-            await Evaluate(s,school,[SchedulingRules.Session(check,Students(check,snapshot))],[id],operation,ct);
+            await Evaluate(s,school,[SchedulingRules.Session(check,Students(check,snapshot))],[id],operation,ct,false);
             s.Add(LessonRevisionPolicy.BeginMaterialChange(row,version,operation,now));row.Status=LessonStatus.Completed;row.ActualStart=from;row.ActualEnd=to;
             Event(s,row,"LessonCompleted",now);return SchedulingRules.LessonDto(row);
         },ct);

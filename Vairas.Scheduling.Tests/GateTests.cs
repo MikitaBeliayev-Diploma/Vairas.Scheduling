@@ -19,6 +19,20 @@ public sealed class GateTests
         Assert.That(await w.Gates.ReleaseAsync(blocked.BlockId.Value,release,"vehicle-management",default),Is.EqualTo(done with {Replayed=true}));
     }
     [Test]
+    public async Task Lesson_that_took_place_is_still_recorded_after_its_vehicle_is_blocked()
+    {
+        // The lesson ended, then the vehicle was deactivated before the teacher recorded the fact.
+        var w=new TestWorld();var s=w.Service;var x=await s.CreateAsync(w.Practical(),LessonKind.Practical,Guid.NewGuid(),w.Actor,default);
+        var blocked=await w.Gates.BlockAsync(new(w.School,Guid.NewGuid(),w.Vehicle,"Deactivation","RejectIfFutureBookings"),"vehicle-management",default);
+        Assert.That(blocked.Status,Is.EqualTo("Active"));
+        var completed=await s.CompleteAsync(w.School,x.LessonId,new(1,x.StartsAt,x.EndsAt),Guid.NewGuid(),w.Actor,default);Assert.That(completed.Status,Is.EqualTo(LessonStatus.Completed));
+        var corrected=await s.CorrectAsync(w.School,x.LessonId,new(2,x.StartsAt.AddMinutes(1),x.EndsAt.AddMinutes(1),"Verified evidence"),Guid.NewGuid(),w.Actor,default);
+        Assert.That(corrected.Version,Is.EqualTo(3));
+        // The block still refuses every new reservation of the vehicle.
+        var error=Business.ThrowsBusinessAsync(async()=>await s.CreateAsync(w.Practical(DateTimeOffset.Parse("2030-01-14T08:00:00Z")),LessonKind.Practical,Guid.NewGuid(),w.Actor,default));
+        Assert.That(error.Code,Is.EqualTo("RESOURCE_UNAVAILABLE"));
+    }
+    [Test]
     public async Task Future_booking_rejects_block_under_stable_original_outcome()
     {
         var w=new TestWorld();await w.Service.CreateAsync(w.Practical(w.Clock.Now.AddDays(1)),LessonKind.Practical,Guid.NewGuid(),w.Actor,default);
