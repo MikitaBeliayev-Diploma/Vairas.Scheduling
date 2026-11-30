@@ -13,7 +13,7 @@ using Vairas.Scheduling.Persistance;
 namespace Vairas.Scheduling.Persistance.Migrations
 {
     [DbContext(typeof(SchedulingDbContext))]
-    [Migration("20261130160000_LegalRuleCatalogue")]
+    [Migration("20261130140000_LegalRuleCatalogue")]
     partial class LegalRuleCatalogue
     {
         /// <inheritdoc />

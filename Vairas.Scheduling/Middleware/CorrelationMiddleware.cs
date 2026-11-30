@@ -15,6 +15,7 @@ public sealed class CorrelationMiddleware(RequestDelegate next)
         http.Items["CorrelationId"] = id;
         http.Response.Headers["X-Correlation-ID"] = id;
         http.Response.Headers.CacheControl = "no-store";
+        using (CorrelationScope.Begin(id))
         using (logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = id }))
             await next(http);
     }

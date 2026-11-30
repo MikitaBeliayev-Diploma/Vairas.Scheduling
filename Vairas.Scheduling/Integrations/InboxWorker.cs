@@ -56,6 +56,8 @@ public sealed class InboxWorker(IServiceScopeFactory scopes, IOptions<InboxOptio
             try
             {
                 var message = Decode(args.Message.MessageId, args.Message.Subject, args.Message.Body);
+                // Anything this message causes carries the correlation ID of the message itself.
+                using var correlation = CorrelationScope.Begin(args.Message.CorrelationId);
                 using var scope = scopes.CreateScope();
                 var outcome = await scope.ServiceProvider.GetRequiredService<ILessonReviewService>().ConsumeUserDeactivatedAsync(message, args.CancellationToken);
                 logger.LogInformation("UserDeactivated {EventId} processed: {Outcome}, {Reviews} review(s)", message.EventId, outcome.Outcome, outcome.ReviewsRaised);

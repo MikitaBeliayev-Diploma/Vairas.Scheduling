@@ -16,6 +16,7 @@ public static class SchedulingEvents
             if(type=="LessonCompleted")data["scheduledDurationMinutes"]=(int)(lesson.EndsAt-lesson.StartsAt).TotalMinutes;
             if(type=="LessonRescheduled"){data["previousStartsAt"]=previousStart??throw new ArgumentException("Previous interval is required.");data["previousEndsAt"]=previousEnd??throw new ArgumentException("Previous interval is required.");}
         }
-        return new() {Id=Guid.NewGuid(),SchoolId=lesson.SchoolId,AggregateId=lesson.Id,AggregateVersion=lesson.Revision,EventType=type,OccurredAt=now,AvailableAt=now,Payload=Wire.Save(data)};
+        return new() {Id=Guid.NewGuid(),SchoolId=lesson.SchoolId,AggregateId=lesson.Id,AggregateVersion=lesson.Revision,EventType=type,OccurredAt=now,AvailableAt=now,Payload=Wire.Save(data),
+            CorrelationId=CorrelationScope.Current,TraceParent=System.Diagnostics.Activity.Current?.Id};
     }
 }

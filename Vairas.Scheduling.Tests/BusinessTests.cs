@@ -167,6 +167,18 @@ public sealed class BusinessTests
         w.Admin=false;Assert.ThrowsAsync<ForbiddenException>(async()=>await s.SchoolLessonsAsync(w.School,from,to,w.Actor,default));
     }
     [Test]
+    public async Task Events_carry_the_correlation_id_of_the_request_that_caused_them()
+    {
+        var w=new TestWorld();var s=w.Service;
+        using(CorrelationScope.Begin("corr-2030-01-07-001"))await s.CreateAsync(w.Practical(),LessonKind.Practical,Guid.NewGuid(),w.Actor,default);
+        Assert.That(CorrelationScope.Current,Is.Null);
+        // Work that no request or message caused has no correlation to copy; the sender then falls back to the event ID.
+        await s.CreateAsync(w.Practical(DateTimeOffset.Parse("2030-01-08T08:00:00Z")),LessonKind.Practical,Guid.NewGuid(),w.Actor,default);
+        var events=w.Store.Rows.OfType<OutboxMessage>().Where(x=>x.EventType=="LessonScheduled").ToArray();
+        Assert.That(events.Select(x=>x.CorrelationId),Is.EquivalentTo(new[]{"corr-2030-01-07-001",null}));
+        using(CorrelationScope.Begin(new string('x',300)))Assert.That(CorrelationScope.Current!.Length,Is.EqualTo(128));
+    }
+    [Test]
     public void Real_person_cross_school_processing_stays_disabled_until_it_is_approved()
     {
         // AC-099: outside the synthetic prototype, cross-school processing is refused until the privacy decisions are approved.

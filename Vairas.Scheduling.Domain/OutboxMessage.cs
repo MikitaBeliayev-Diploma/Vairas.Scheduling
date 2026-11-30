@@ -14,4 +14,10 @@ public sealed class OutboxMessage
     public DateTimeOffset? LeaseUntil { get; set; }
     public DateTimeOffset? PublishedAt { get; set; }
     public int Attempts { get; set; }
+    /// <summary>Correlation ID of the request or message that caused the event; carried to subscribers unchanged.</summary>
+    [System.ComponentModel.DataAnnotations.MaxLength(128)]
+    public string? CorrelationId { get; set; }
+    /// <summary>W3C trace context of the causing operation, so the publication continues the same trace.</summary>
+    [System.ComponentModel.DataAnnotations.MaxLength(64)]
+    public string? TraceParent { get; set; }
 }
