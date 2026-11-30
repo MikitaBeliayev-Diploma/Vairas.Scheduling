@@ -27,6 +27,21 @@ public sealed class GateTests
         Assert.That(await w.Gates.BlockAsync(request,"vehicle-management",default),Is.EqualTo(result with {Replayed=true}));Assert.That(w.Store.Rows.OfType<VehicleBlock>(),Is.Empty);
     }
     [Test]
+    public async Task Roster_update_never_rebinds_an_enrollment_to_another_person()
+    {
+        // AC-087: an enrollment's trusted person binding is never silently replaced or merged; a roster that names a different
+        // person for an existing enrollment is refused and the booked participant and reservation stay as they were.
+        var w=new TestWorld();var lesson=await w.Service.CreateAsync(w.Theory(w.Clock.Now.AddDays(1)),LessonKind.Theory,Guid.NewGuid(),w.Actor,default);
+        var impostor=new Participant(w.Enrollment,Guid.NewGuid());var op=Guid.NewGuid();
+        var request=new SchoolTransitionRequest(w.School,op,w.Actor.UserId,1,2,"Group",w.Group,w.Clock.Now,false,null,null,[new(lesson.LessonId,1,2,[impostor])]);
+        Assert.That((await w.Gates.PrepareAsync(request,default)).Status,Is.EqualTo("Prepared"));
+        w.Decision=new(w.School,op,1,2,GateService.Hash(request),true,"LocalApplied");
+        var error=Business.ThrowsBusinessAsync(async()=>await w.Gates.TransitionAsync(w.School,op,"commit",default));
+        Assert.That(error.Code,Is.EqualTo("IDENTITY_CHANGED"));Assert.That(error.HttpStatus(),Is.EqualTo(409));
+        Assert.That(w.Store.Rows.OfType<LessonParticipant>().Single(x=>x.EnrollmentId==w.Enrollment).StudentId,Is.EqualTo(w.Student));
+        Assert.That(w.Store.Rows.OfType<Lesson>().Single().Revision,Is.EqualTo(1));
+    }
+    [Test]
     public async Task Roster_addition_protects_both_bases_until_authoritative_School_commit()
     {
         var w=new TestWorld();var lesson=await w.Service.CreateAsync(w.Theory(w.Clock.Now.AddDays(1)),LessonKind.Theory,Guid.NewGuid(),w.Actor,default);
