@@ -5,14 +5,14 @@ namespace Vairas.Scheduling.Business;
 
 public sealed partial class SchedulingService : IConfirmedLessonService
 {
-    private static CreateLessonRequest BookingInput(LessonAction action) => SchedulingRules.LessonReason(Wire.Read<CreateLessonRequest>(action.Arguments.GetRawText()), LessonKind.Practical);
+    private static CreateLessonRequest BookingInput(LessonAction action) { var request = Wire.Read<CreateLessonRequest>(action.Arguments.GetRawText()); return SchedulingRules.LessonReason(request, KindOf(request)); }
     private static RescheduleLessonRequest MoveInput(LessonAction action)
     {
         var a = action.Arguments;
         return new(a.GetProperty("expectedVersion").GetInt32(), a.GetProperty("startsAt").GetDateTimeOffset(), a.GetProperty("endsAt").GetDateTimeOffset(), a.GetProperty("reason").GetString()!);
     }
     private static (string Action, Guid? Target, object Payload) OwnerCommand(LessonAction action) => action.Binding.Kind == "Booking"
-        ? ("CreateLesson", null, new { request = BookingInput(action), kind = LessonKind.Practical })
+        ? ("CreateLesson", null, new { request = BookingInput(action), kind = KindOf(BookingInput(action)) })
         : ("Reschedule", action.Arguments.GetProperty("lessonId").GetGuid(), MoveInput(action));
     private async Task VerifyConfirmedBasis(LessonAction action, SchedulingActor actor, CancellationToken ct)
     {
@@ -30,7 +30,7 @@ public sealed partial class SchedulingService : IConfirmedLessonService
         try
         {
             var result = b.Kind == "Booking"
-                ? await CreateAsync(BookingInput(action), LessonKind.Practical, b.OperationId, actor, ct)
+                ? await CreateAsync(BookingInput(action), KindOf(BookingInput(action)), b.OperationId, actor, ct)
                 : await RescheduleAsync(b.SchoolId, action.Arguments.GetProperty("lessonId").GetGuid(), MoveInput(action), b.OperationId, actor, ct);
             return new(b.OperationId, "Committed", result.LessonId, result.Version, "COMMITTED", b.Kind == "Booking" ? 201 : 200);
         }

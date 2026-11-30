@@ -25,6 +25,32 @@ public sealed class ConfirmedLessonTests
     }
     private static SchedulingActor Actor(TestWorld w,LessonAction a)=>w.Actor with {Channel="MCP",Workload="mcp-server",ConfirmationId=a.Binding.PreviewId};
     [Test]
+    public async Task Theory_lesson_is_previewed_created_and_moved_through_the_same_confirmed_path()
+    {
+        // US-019 "create or reschedule a lesson" includes the group theory lesson of US-008, not only practical driving.
+        var w=new TestWorld();var service=Service(w,new(w));var input=w.Theory(DateTimeOffset.Parse("2030-02-04T09:00:00Z"));
+        var preview=await service.BookingPreviewAsync(input,w.Actor,default);
+        Assert.That(preview.Kind,Is.EqualTo("Booking"));Assert.That(preview.Display.GetProperty("lessonKind").GetString(),Is.EqualTo("Theory"));
+        Assert.That(preview.Arguments.GetProperty("groupId").GetGuid(),Is.EqualTo(w.Group));Assert.That(preview.Arguments.GetProperty("vehicleId").ValueKind,Is.EqualTo(JsonValueKind.Null));
+        // A theory preview does not depend on vehicle eligibility at all.
+        w.VehicleEligible=false;Assert.That((await service.BookingPreviewAsync(input,w.Actor,default)).SourceRevisions.GetProperty("basis").GetString(),Is.EqualTo(preview.SourceRevisions.GetProperty("basis").GetString()));
+        var booking=Action(preview,w);var created=await service.ExecuteConfirmedAsync(booking,Actor(w,booking),default);
+        Assert.That(created.Status,Is.EqualTo("Committed"));Assert.That(created.HttpStatus,Is.EqualTo(201));
+        Assert.That(await service.ExecuteConfirmedAsync(booking,Actor(w,booking),default),Is.EqualTo(created));
+        var request=new RescheduleLessonRequest(1,input.StartsAt.AddHours(2),input.EndsAt.AddHours(2),"Agreed with the group");
+        var movePreview=await service.ReschedulingPreviewAsync(w.School,created.LessonId!.Value,request,w.Actor,default);
+        Assert.That(movePreview.Arguments.GetProperty("groupId").GetGuid(),Is.EqualTo(w.Group));
+        var move=Action(movePreview,w);var moved=await service.ExecuteConfirmedAsync(move,Actor(w,move),default);
+        Assert.That(moved.Status,Is.EqualTo("Committed"));Assert.That(moved.Version,Is.EqualTo(2));
+        await using var db=pg.OwnerDb();var lesson=await db.Set<Lesson>().SingleAsync(l=>l.Id==created.LessonId);
+        Assert.That((lesson.Kind,lesson.GroupId,lesson.VehicleId,lesson.StartsAt),Is.EqualTo((LessonKind.Theory,(Guid?)w.Group,(Guid?)null,request.StartsAt)));
+        Assert.That(await db.Set<SchedulingOperation>().CountAsync(o=>o.SchoolId==w.School && o.Channel=="MCP" && o.Status==OperationStatus.Committed && o.UserConfirmedAt!=null),Is.EqualTo(2));
+        // Mixing the two shapes is refused: a group lesson cannot also name a vehicle.
+        Business.ThrowsBusinessAsync(async()=>await service.BookingPreviewAsync(input with {VehicleId=w.Vehicle},w.Actor,default));
+        // A non-administrator cannot preview a theory lesson either.
+        w.Admin=false;Business.ThrowsBusinessAsync(async()=>await service.BookingPreviewAsync(w.Theory(DateTimeOffset.Parse("2030-02-05T09:00:00Z")),w.Actor,default));
+    }
+    [Test]
     public async Task Create_and_move_commit_owner_receipt_claims_history_outbox_and_exact_replay()
     {
         var w=new TestWorld();var service=Service(w,new(w));var booking=Action(await service.BookingPreviewAsync(w.Practical(),w.Actor,default),w);

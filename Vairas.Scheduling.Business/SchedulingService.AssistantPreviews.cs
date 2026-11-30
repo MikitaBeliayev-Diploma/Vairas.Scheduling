@@ -7,23 +7,32 @@ namespace Vairas.Scheduling.Business;
 
 public sealed partial class SchedulingService : ISchedulingPreviewService
 {
-    public Task<LessonPreviewResponse> BookingPreviewAsync(CreateLessonRequest request, SchedulingActor actor, CancellationToken ct) => PreviewAsync(SchedulingRules.LessonReason(request, LessonKind.Practical), null, null, actor, ct);
+    /// <summary>A practical lesson names one learner and a vehicle; a theory lesson names the group instead (US-019 covers both).</summary>
+    private static LessonKind KindOf(CreateLessonRequest request) => request.GroupId is null ? LessonKind.Practical : LessonKind.Theory;
+
+    public Task<LessonPreviewResponse> BookingPreviewAsync(CreateLessonRequest request, SchedulingActor actor, CancellationToken ct) => PreviewAsync(SchedulingRules.LessonReason(request, KindOf(request)), null, null, actor, ct);
 
     public async Task<LessonPreviewResponse> ReschedulingPreviewAsync(Guid school, Guid lesson, RescheduleLessonRequest request, SchedulingActor actor, CancellationToken ct)
     {
         SchedulingRules.Revision(request.ExpectedVersion); SchedulingRules.Reason(request.Reason);
         var original = await Read(school, lesson, ct, actor);
-        if (original.Kind != LessonKind.Practical || original.Status != LessonStatus.Scheduled || original.Revision != request.ExpectedVersion) throw SchedulingErrors.Conflict();
+        if (original.Status != LessonStatus.Scheduled || original.Revision != request.ExpectedVersion) throw SchedulingErrors.Conflict();
         return await PreviewAsync(SchedulingRules.Input(original) with { StartsAt = request.StartsAt, EndsAt = request.EndsAt }, original, request, actor, ct);
     }
 
     private async Task<LessonPreviewResponse> PreviewAsync(CreateLessonRequest input, Lesson? original, RescheduleLessonRequest? move, SchedulingActor actor, CancellationToken ct)
     {
-        var snapshot = await Authorize(input, LessonKind.Practical, actor, ct, false);
+        var kind = KindOf(input);
+        var snapshot = await Authorize(input, kind, actor, ct, false);
         if (!snapshot.Administrator) throw SchedulingErrors.Denied();
-        var vehicle = await owners.VehicleAsync(input, ct);
-        if (vehicle.VehicleId != input.VehicleId || vehicle.SchoolId != input.SchoolId || vehicle.TeacherId != input.TeacherId || vehicle.BranchId != input.BranchId || vehicle.Category != input.Category || vehicle.Revision < 1 || vehicle.ValidUntil <= clock.GetUtcNow() || !vehicle.GateSupported) throw SchedulingErrors.Dependency("VEHICLE_GATE_REQUIRED");
-        if (!vehicle.Eligible) throw SchedulingErrors.Conflict("RESOURCE_UNAVAILABLE");
+        // Only a practical lesson reserves a vehicle; a theory lesson has no vehicle evidence to bind.
+        VehicleSnapshot? vehicle = null;
+        if (kind == LessonKind.Practical)
+        {
+            vehicle = await owners.VehicleAsync(input, ct);
+            if (vehicle.VehicleId != input.VehicleId || vehicle.SchoolId != input.SchoolId || vehicle.TeacherId != input.TeacherId || vehicle.BranchId != input.BranchId || vehicle.Category != input.Category || vehicle.Revision < 1 || vehicle.ValidUntil <= clock.GetUtcNow() || !vehicle.GateSupported) throw SchedulingErrors.Dependency("VEHICLE_GATE_REQUIRED");
+            if (!vehicle.Eligible) throw SchedulingErrors.Conflict("RESOURCE_UNAVAILABLE");
+        }
         await using var session = await store.OpenAsync(input.SchoolId, false, ct);
         await Barrier(session, snapshot, ct);
         if (original is not null)
@@ -32,7 +41,7 @@ public sealed partial class SchedulingService : ISchedulingPreviewService
             if (current.Revision != original.Revision || current.Status != LessonStatus.Scheduled) throw SchedulingErrors.Conflict();
         }
         var rules = (await session.ListAsync<SchedulingRuleVersion>(r => r.SchoolId == input.SchoolId || r.SchoolId == null, ct)).OrderBy(r => r.Id).Select(SchedulingRules.Rule).ToArray();
-        var lesson = Build(input, LessonKind.Practical, snapshot, clock.GetUtcNow());
+        var lesson = Build(input, kind, snapshot, clock.GetUtcNow());
         var proposed = SchedulingRules.Session(lesson, Students(lesson, snapshot));
         var range = SchedulingRules.AccountingWindow([proposed], rules);
         var rows = await authority.ReadAsync(input.SchoolId, proposed.StudentIds, range.From, range.To, ct, [proposed.TeacherId], proposed.VehicleId is Guid vehicleId ? [vehicleId] : []);
@@ -41,16 +50,16 @@ public sealed partial class SchedulingService : ISchedulingPreviewService
         var evaluation = new SchedulingRuleEngine().Evaluate(new(input.SchoolId, relevant.Append(proposed).ToArray(), rules, true, true, true));
         if (!evaluation.CanCommit && evaluation.Problems.Any(p => p.Code.Contains("UNVERIFIED", StringComparison.Ordinal))) throw SchedulingErrors.Dependency("PREVIEW_NOT_AVAILABLE");
         if (!evaluation.CanCommit) throw SchedulingErrors.Conflict(SchedulingRules.RejectionCode(input.SchoolId, relevant.Append(proposed).ToArray(), rules, "PREVIEW_NOT_AVAILABLE"));
-        if ((await session.ListAsync<VehicleBlock>(b => b.VehicleId == vehicle.VehicleId && b.Status == "Active", ct)).Count > 0) throw SchedulingErrors.Conflict("RESOURCE_UNAVAILABLE");
+        if (vehicle is not null && (await session.ListAsync<VehicleBlock>(b => b.VehicleId == vehicle.VehicleId && b.Status == "Active", ct)).Count > 0) throw SchedulingErrors.Conflict("RESOURCE_UNAVAILABLE");
         SchedulingRules.Fresh(actor, clock.GetUtcNow());
-        if (snapshot.ValidUntil <= clock.GetUtcNow() || vehicle.ValidUntil <= clock.GetUtcNow()) throw SchedulingErrors.Dependency("AUTHORIZATION_EXPIRED");
+        if (snapshot.ValidUntil <= clock.GetUtcNow() || vehicle is not null && vehicle.ValidUntil <= clock.GetUtcNow()) throw SchedulingErrors.Dependency("AUTHORIZATION_EXPIRED");
         // The basis binds only this school's occupied sessions. Hashing foreign learner sessions let a caller detect
         // non-conflicting foreign calendar changes by re-previewing; any foreign change that matters is re-checked under
         // the write lock at execution and rejected as generic unavailability.
-        var basis = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { snapshot.SchoolRevision, snapshot.MembershipRevision, vehicle.Revision, lessonRevision = original?.Revision, rules, occupied = relevant.Where(r => r.SchoolId == input.SchoolId) }, Wire.Json)));
-        var arguments = original is null ? JsonSerializer.SerializeToElement(input, Wire.Json) : JsonSerializer.SerializeToElement(new { schoolId = input.SchoolId, lessonId = original.Id, enrollmentId = input.EnrollmentId, expectedVersion = move!.ExpectedVersion, startsAt = move.StartsAt.ToUniversalTime(), endsAt = move.EndsAt.ToUniversalTime(), move.Reason }, Wire.Json);
+        var basis = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { snapshot.SchoolRevision, snapshot.MembershipRevision, vehicle?.Revision, lessonRevision = original?.Revision, rules, occupied = relevant.Where(r => r.SchoolId == input.SchoolId) }, Wire.Json)));
+        var arguments = original is null ? JsonSerializer.SerializeToElement(input, Wire.Json) : JsonSerializer.SerializeToElement(new { schoolId = input.SchoolId, lessonId = original.Id, enrollmentId = input.EnrollmentId, groupId = input.GroupId, expectedVersion = move!.ExpectedVersion, startsAt = move.StartsAt.ToUniversalTime(), endsAt = move.EndsAt.ToUniversalTime(), move.Reason }, Wire.Json);
         return new("scheduling-preview/1", original is null ? "Booking" : "Rescheduling", arguments,
-            JsonSerializer.SerializeToElement(new { snapshot.SchoolRevision, snapshot.MembershipRevision, vehicleRevision = vehicle.Revision, lessonRevision = original?.Revision, basis }, Wire.Json),
-            JsonSerializer.SerializeToElement(new { input.SchoolId, input.BranchId, input.EnrollmentId, input.StudentId, input.TeacherId, input.VehicleId, input.Category, startsAt = input.StartsAt.ToUniversalTime(), endsAt = input.EndsAt.ToUniversalTime(), notice = "Advisory preview; no reservation or business change." }, Wire.Json));
+            JsonSerializer.SerializeToElement(new { snapshot.SchoolRevision, snapshot.MembershipRevision, vehicleRevision = vehicle?.Revision, lessonRevision = original?.Revision, basis }, Wire.Json),
+            JsonSerializer.SerializeToElement(new { lessonKind = kind.ToString(), input.SchoolId, input.BranchId, input.EnrollmentId, input.StudentId, input.GroupId, input.TeacherId, input.VehicleId, input.Category, startsAt = input.StartsAt.ToUniversalTime(), endsAt = input.EndsAt.ToUniversalTime(), notice = "Advisory preview; no reservation or business change." }, Wire.Json));
     }
 }
