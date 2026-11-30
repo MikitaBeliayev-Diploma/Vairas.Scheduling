@@ -38,9 +38,8 @@ public sealed class Owners(IDependencyTransport transport,IOptions<DependencyOpt
             if(!permission.Allowed || permission.ConfirmedAt is null || permission.ExpiresAt<=clock.GetUtcNow() || action.Binding.OperationId!=operation)throw new UnprocessableEntityException("CONFIRMATION_INVALID");
             return permission.ConfirmedAt.Value;
         }
-        var result=await transport.SendAsync<Confirmation>(Required(options.ChatBaseUrl),"internal/v1/confirmations/validate",new {confirmationId=actor.ConfirmationId,identityId=actor.IdentityId,operationId=operation,fingerprint},null,ct);
-        if(!result.Valid || result.ConfirmationId!=actor.ConfirmationId || result.IdentityId!=actor.IdentityId || result.OperationId!=operation || result.Fingerprint!=fingerprint || result.ConfirmedAt==default || result.ConfirmedAt>clock.GetUtcNow() || result.ValidUntil<=clock.GetUtcNow())throw new UnprocessableEntityException("CONFIRMATION_INVALID");
-        return result.ConfirmedAt;
+        // Only a confirmed lesson action carries a confirmation the Chat service can vouch for.
+        throw new UnprocessableEntityException("CONFIRMATION_INVALID");
     }
     public async Task ConfirmRuleScopeAsync(SchoolRuleRequest request,SchedulingActor actor,CancellationToken ct)
     {
@@ -50,6 +49,5 @@ public sealed class Owners(IDependencyTransport transport,IOptions<DependencyOpt
         if(!result.Allowed || result.SchoolId!=request.SchoolId || result.ActorUserId!=actor.UserId || result.ScopeKind!=request.ScopeKind || result.ScopeResourceId!=request.ScopeResourceId)throw SchedulingErrors.Denied();
     }
     public Task<SchoolDecision> DecisionAsync(Guid school,Guid operation,CancellationToken ct)=>transport.SendAsync<SchoolDecision>(options.SchoolBaseUrl,$"internal/v1/scheduling/coordination/{operation:D}?schoolId={school:D}",null,null,ct);
-    private sealed record Confirmation(bool Valid,Guid ConfirmationId,Guid IdentityId,Guid OperationId,string Fingerprint,DateTimeOffset ConfirmedAt,DateTimeOffset ValidUntil);
     private sealed record RuleScope(bool Allowed,Guid SchoolId,Guid ActorUserId,string ScopeKind,Guid? ScopeResourceId);
 }
