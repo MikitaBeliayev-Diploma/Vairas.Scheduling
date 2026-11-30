@@ -3,6 +3,16 @@ using Microsoft.OpenApi;
 namespace Vairas.Scheduling.Configuration;
 public sealed class ApiDocumentTransformer:IOpenApiDocumentTransformer
 {
+    /// <summary>Operations whose action serves more than one route cannot carry a route name; they are named here.</summary>
+    private static readonly Dictionary<string, string> OperationIds = new(StringComparer.Ordinal)
+    {
+        ["POST /internal/v1/lesson-actions/resolve"] = "resolveLessonAction",
+        ["POST /internal/v1/delegated/practical-lessons"] = "createPracticalLessonDelegated",
+        ["POST /internal/v1/delegated/theory-lessons"] = "createTheoryLessonDelegated",
+        ["POST /internal/v1/delegated/lessons/{lessonId}/rescheduling"] = "rescheduleLessonDelegated",
+        ["POST /internal/v1/delegated/lessons/{lessonId}/cancellation"] = "cancelLessonDelegated",
+        ["POST /internal/v1/delegated/scheduling-requests/{requestId}/confirmations"] = "confirmScheduleProposalDelegated",
+    };
     public Task TransformAsync(OpenApiDocument d,OpenApiDocumentTransformerContext context,CancellationToken ct)
     {
         d.Info.Title="Vairas Scheduling API";d.Info.Version="1.0.0";d.Info.Description="School-scoped scheduling, atomic reservations, physical lifecycle and durable owner coordination. Learning credit and vehicle lifecycle belong to their owners.";
@@ -22,6 +32,11 @@ public sealed class ApiDocumentTransformer:IOpenApiDocumentTransformer
         }
         Describe(d,"CreateLessonRequest","reason","Optional, practical lessons only (US-010 additional lesson). Trimmed; blank is treated as omitted; at most 500 characters after trimming, otherwise 400 VALIDATION_FAILED. Part of the operation intent: retrying the same Idempotency-Key with a different reason is 409 IDEMPOTENCY_KEY_REUSED.",500);
         Describe(d,"LessonResponse","reason","Immutable reason recorded when the practical lesson was scheduled; null when none was given.",null);
+        foreach (var (namedPath, namedItem) in d.Paths)
+            foreach (var (namedMethod, named) in namedItem.Operations ?? [])
+            {
+                if (string.IsNullOrEmpty(named.OperationId) && OperationIds.TryGetValue(namedMethod.Method + " " + namedPath, out var operationId)) named.OperationId = operationId;
+            }
         return Task.CompletedTask;
     }
     private static void Describe(OpenApiDocument d,string schema,string property,string description,int? maxLength)
