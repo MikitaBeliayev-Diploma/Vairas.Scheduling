@@ -50,7 +50,7 @@ dotnet test Vairas.Scheduling.slnx          # PostgreSQL tests use Testcontainer
 ```
 
 Contract notes: [CONTRACT-NOTES.md](CONTRACT-NOTES.md). API exports: `api/`. Extended notes, validation reports and
-evidence: `../../Documentation/Backend/Vairas.Scheduling/`.
+evidence: `../../Documentation/Communication/Api/scheduling.openapi.yaml` (published contract) and `../../Documentation/Database/scheduling/` (database).
 
 ## Tests and coverage
 
