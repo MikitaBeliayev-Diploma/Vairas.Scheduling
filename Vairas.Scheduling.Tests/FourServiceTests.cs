@@ -88,6 +88,13 @@ public sealed class FourServiceTests
         Assert.That(enrollmentData.GetProperty("state").GetString(),Is.EqualTo("Committed"));
         using var self=await SchoolEnvironment.Send(api,HttpMethod.Get,$"/api/v1/users/me/lessons?schoolId={school}&from=2026-11-25T00:00:00Z&to=2026-11-26T00:00:00Z",env.Outsider.Tokens.AccessToken);
         Assert.That(self.StatusCode,Is.EqualTo(HttpStatusCode.OK),await self.Content.ReadAsStringAsync());
+        // The same route serves the assistant: the school scope is answered to administrators only.
+        using var schoolScope=await SchoolEnvironment.Send(api,HttpMethod.Get,$"/api/v1/users/me/lessons?schoolId={school}&from=2026-11-25T00:00:00Z&to=2026-11-26T00:00:00Z&scope=school",env.Administrator.Tokens.AccessToken);
+        Assert.That(schoolScope.StatusCode,Is.EqualTo(HttpStatusCode.OK),await schoolScope.Content.ReadAsStringAsync());
+        using var foreignScope=await SchoolEnvironment.Send(api,HttpMethod.Get,$"/api/v1/users/me/lessons?schoolId={school}&from=2026-11-25T00:00:00Z&to=2026-11-26T00:00:00Z&scope=school",env.Outsider.Tokens.AccessToken);
+        Assert.That(foreignScope.StatusCode,Is.EqualTo(HttpStatusCode.Forbidden));
+        using var unknownScope=await SchoolEnvironment.Send(api,HttpMethod.Get,$"/api/v1/users/me/lessons?schoolId={school}&from=2026-11-25T00:00:00Z&to=2026-11-26T00:00:00Z&scope=everyone",env.Administrator.Tokens.AccessToken);
+        Assert.That(unknownScope.StatusCode,Is.EqualTo(HttpStatusCode.BadRequest));
 
         using var branchResponse=await env.Request(HttpMethod.Post,$"/api/v1/schools/{school}/branches",env.Administrator,new{name="Synthetic branch"},Guid.NewGuid());
         Assert.That(branchResponse.StatusCode,Is.EqualTo(HttpStatusCode.Created),await branchResponse.Content.ReadAsStringAsync());

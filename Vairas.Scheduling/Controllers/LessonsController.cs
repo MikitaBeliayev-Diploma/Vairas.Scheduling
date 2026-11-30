@@ -37,9 +37,18 @@ public sealed class LessonsController(ISchedulingService service,ISchedulingActo
     [HttpPatch("api/v1/lessons/{lessonId:guid}/actual-interval",Name="correctLessonActualInterval")]
     public async Task<ActionResult<LessonResponse>> Correct(Guid lessonId,[FromQuery]Guid schoolId,CorrectIntervalRequest request,[FromHeader(Name="Idempotency-Key")]Guid operation,CancellationToken ct)=>
         Ok(await service.CorrectAsync(schoolId,lessonId,request,operation,await actors.CreateAsync(HttpContext,ct),ct));
-    /// <summary>List only the authenticated student's or assigned teacher's lessons.</summary>
+    /// <summary>List the authenticated student's or assigned teacher's own lessons; with scope "school" an administrator lists every lesson of the School.</summary>
     [HttpGet("api/v1/users/me/lessons",Name="getMyLessons")]
-    public async Task<ActionResult<IReadOnlyList<LessonResponse>>> Mine(Guid schoolId,DateTimeOffset from,DateTimeOffset to,CancellationToken ct)=>Ok(await service.MyLessonsAsync(schoolId,from,to,await actors.CreateAsync(HttpContext,ct),ct));
+    public async Task<ActionResult<IReadOnlyList<LessonResponse>>> Mine(Guid schoolId,DateTimeOffset from,DateTimeOffset to,string? scope,CancellationToken ct)
+    {
+        var actor=await actors.CreateAsync(HttpContext,ct);
+        return scope switch
+        {
+            null or "mine"=>Ok(await service.MyLessonsAsync(schoolId,from,to,actor,ct)),
+            "school"=>Ok(await service.SchoolLessonsAsync(schoolId,from,to,actor,ct)),
+            _=>throw SchedulingErrors.Invalid()
+        };
+    }
     /// <summary>List every lesson of the School in a bounded window. Administrators only.</summary>
     [HttpGet("api/v1/schools/{schoolId:guid}/lessons",Name="listSchoolLessons")]
     public async Task<ActionResult<IReadOnlyList<LessonResponse>>> School(Guid schoolId,DateTimeOffset from,DateTimeOffset to,CancellationToken ct)=>Ok(await service.SchoolLessonsAsync(schoolId,from,to,await actors.CreateAsync(HttpContext,ct),ct));
