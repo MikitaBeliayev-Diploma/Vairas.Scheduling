@@ -26,6 +26,7 @@ public interface ISchedulingService
     Task<AssessmentResponse> GetAssessmentAsync(Guid school,Guid id,SchedulingActor actor,CancellationToken ct);
     Task<AssessmentResponse> CancelAssessmentAsync(Guid school,Guid id,CancelLessonRequest request,Guid operation,SchedulingActor actor,CancellationToken ct);
     Task<IReadOnlyList<LessonResponse>> MyLessonsAsync(Guid school,DateTimeOffset from,DateTimeOffset to,SchedulingActor actor,CancellationToken ct);
+    Task<IReadOnlyList<LessonResponse>> SchoolLessonsAsync(Guid school,DateTimeOffset from,DateTimeOffset to,SchedulingActor actor,CancellationToken ct);
     Task<AvailabilityResponse> AvailabilityAsync(CreateLessonRequest template,DateTimeOffset from,DateTimeOffset to,SchedulingActor actor,CancellationToken ct);
 }
 

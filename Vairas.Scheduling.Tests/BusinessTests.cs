@@ -152,6 +152,21 @@ public sealed class BusinessTests
         var available=await s.AvailabilityAsync(input,input.StartsAt,input.EndsAt.AddMinutes(45),w.Actor,default);Assert.That(available.Slots.Count,Is.EqualTo(1));Assert.That(w.Store.Rows.OfType<Lesson>().Count(),Is.EqualTo(1));
     }
     [Test]
+    public async Task Administrator_lists_every_lesson_of_the_school_and_nobody_else_can()
+    {
+        var w=new TestWorld();var s=w.Service;var first=w.Practical();var second=w.Theory(first.StartsAt.AddDays(1));
+        await s.CreateAsync(first,LessonKind.Practical,Guid.NewGuid(),w.Actor,default);await s.CreateAsync(second,LessonKind.Theory,Guid.NewGuid(),w.Actor,default);
+        // The administrator is neither the teacher nor a learner of these lessons.
+        w.Actor=w.Actor with {TeacherId=null,StudentId=null};var from=first.StartsAt.AddHours(-1);var to=second.EndsAt.AddHours(1);
+        Assert.That(await s.MyLessonsAsync(w.School,from,to,w.Actor,default),Is.Empty);
+        var all=await s.SchoolLessonsAsync(w.School,from,to,w.Actor,default);
+        Assert.That(all.Select(x=>x.StartsAt),Is.EqualTo(new[]{first.StartsAt,second.StartsAt}));
+        Assert.That((await s.SchoolLessonsAsync(w.School,from,first.EndsAt,w.Actor,default)).Count,Is.EqualTo(1));
+        Assert.That(await s.SchoolLessonsAsync(Guid.NewGuid(),from,to,w.Actor,default),Is.Empty);
+        Assert.ThrowsAsync<BadRequestException>(async()=>await s.SchoolLessonsAsync(w.School,from,from.AddDays(32),w.Actor,default));
+        w.Admin=false;Assert.ThrowsAsync<ForbiddenException>(async()=>await s.SchoolLessonsAsync(w.School,from,to,w.Actor,default));
+    }
+    [Test]
     public void Real_person_cross_school_processing_stays_disabled_until_it_is_approved()
     {
         // AC-099: outside the synthetic prototype, cross-school processing is refused until the privacy decisions are approved.

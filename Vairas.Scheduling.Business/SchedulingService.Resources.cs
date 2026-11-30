@@ -126,6 +126,15 @@ public sealed partial class SchedulingService
         if(rows.Count>1000)throw new UnprocessableEntityException("RESULT_LIMIT_EXCEEDED");
         return rows.OrderBy(x=>x.StartsAt).ThenBy(x=>x.Id).Select(SchedulingRules.LessonDto).ToArray();
     }
+    /// <summary>Every lesson of the School in the window. Administrators only: they reschedule and cancel any lesson.</summary>
+    public async Task<IReadOnlyList<LessonResponse>> SchoolLessonsAsync(Guid school,DateTimeOffset from,DateTimeOffset to,SchedulingActor actor,CancellationToken ct)
+    {
+        if(to<=from || to-from>TimeSpan.FromDays(31))throw SchedulingErrors.Invalid("QUERY_WINDOW_EXCEEDED");
+        var access=await AdminAccess(school,actor,ct);await using var s=await store.OpenAsync(school,false,ct);await Barrier(s,access,ct);
+        var rows=await s.ListAsync<Lesson>(x=>x.SchoolId==school && x.StartsAt<to && x.EndsAt>from,ct);
+        if(rows.Count>1000)throw new UnprocessableEntityException("RESULT_LIMIT_EXCEEDED");
+        return rows.OrderBy(x=>x.StartsAt).ThenBy(x=>x.Id).Select(SchedulingRules.LessonDto).ToArray();
+    }
     public async Task<AvailabilityResponse> AvailabilityAsync(CreateLessonRequest template,DateTimeOffset from,DateTimeOffset to,SchedulingActor actor,CancellationToken ct)
     {
         Admission(actor);if(to<=from || to-from>TimeSpan.FromDays(31) || template.EndsAt<=template.StartsAt)throw SchedulingErrors.Invalid("QUERY_WINDOW_EXCEEDED");

@@ -40,6 +40,9 @@ public sealed class LessonsController(ISchedulingService service,ISchedulingActo
     /// <summary>List only the authenticated student's or assigned teacher's lessons.</summary>
     [HttpGet("api/v1/users/me/lessons",Name="getMyLessons")]
     public async Task<ActionResult<IReadOnlyList<LessonResponse>>> Mine(Guid schoolId,DateTimeOffset from,DateTimeOffset to,CancellationToken ct)=>Ok(await service.MyLessonsAsync(schoolId,from,to,await actors.CreateAsync(HttpContext,ct),ct));
+    /// <summary>List every lesson of the School in a bounded window. Administrators only.</summary>
+    [HttpGet("api/v1/schools/{schoolId:guid}/lessons",Name="listSchoolLessons")]
+    public async Task<ActionResult<IReadOnlyList<LessonResponse>>> School(Guid schoolId,DateTimeOffset from,DateTimeOffset to,CancellationToken ct)=>Ok(await service.SchoolLessonsAsync(schoolId,from,to,await actors.CreateAsync(HttpContext,ct),ct));
     /// <summary>Reconcile an ambiguous command using the same operation identity.</summary>
     [HttpGet("api/v1/scheduling-operations/{operationId:guid}",Name="getSchedulingOperation")]
     public async Task<ActionResult<OperationResponse>> Operation(Guid operationId,Guid schoolId,CancellationToken ct)=>Ok(await service.OperationAsync(schoolId,operationId,await actors.CreateAsync(HttpContext,ct),ct));

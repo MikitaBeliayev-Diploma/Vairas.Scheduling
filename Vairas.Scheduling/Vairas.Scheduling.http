@@ -337,6 +337,10 @@ Content-Type: application/json
 GET {{baseUrl}}/api/v1/users/me/lessons?schoolId={{schoolId}}&from=2030-01-07T08:00:00Z&to=2030-01-07T08:45:00Z
 Authorization: Bearer {{userToken}}
 
+### List every lesson of the School in a bounded window. Administrators only.
+GET {{baseUrl}}/api/v1/schools/{{schoolId}}/lessons?from=2030-01-07T00:00:00Z&to=2030-01-14T00:00:00Z
+Authorization: Bearer {{userToken}}
+
 ### Reconcile an ambiguous command using the same operation identity.
 GET {{baseUrl}}/api/v1/scheduling-operations/{{operationId}}?schoolId={{schoolId}}
 Authorization: Bearer {{userToken}}
