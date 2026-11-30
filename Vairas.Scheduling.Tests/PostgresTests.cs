@@ -51,7 +51,7 @@ public sealed class PostgresTests
     [Test]
     public async Task Migrations_are_repeatable_and_runtime_roles_are_isolated()
     {
-        await using var db=pg.OwnerDb();await db.Database.MigrateAsync();Assert.That((await db.Database.GetAppliedMigrationsAsync()).Count(),Is.EqualTo(5));
+        await using var db=pg.OwnerDb();await db.Database.MigrateAsync();Assert.That((await db.Database.GetAppliedMigrationsAsync()).Count(),Is.EqualTo(6));
         Assert.That(await PostgresFixture.Scalar(pg.Owner,"SELECT relrowsecurity FROM pg_class WHERE relname='lesson_review'"),Is.True);
         Assert.That(await PostgresFixture.Scalar(pg.Runtime,"SELECT count(*) FROM lesson"),Is.EqualTo(0L));
         Assert.ThrowsAsync<PostgresException>(async()=>await PostgresFixture.Sql(pg.Runtime,"CREATE TABLE forbidden(id integer)"));

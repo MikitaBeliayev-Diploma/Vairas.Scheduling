@@ -31,8 +31,8 @@ public sealed partial class SchedulingService
     {
         var prior=await TrySaved<RequestResponse>(request.SchoolId,operation,id is null?"CreateDraft":"ReviseDraft",id,request,actor,ct);if(prior.Found)return prior.Value!;
         var access=await AdminAccess(request.SchoolId,actor,ct);
-        if(request.Windows?.Any(x=>x is null || x.StartsAt>=x.EndsAt)==true || (request.Preferences?.Any(x=>x is null || x.Length>500)??false) ||
-            (request.Windows?.Length??0)>1000 || (request.Preferences?.Length??0)>100 || (request.Recurrences?.Any(x=>x is null)??false) ||
+        if(request.Windows?.Any(x=>x is null || x.StartsAt>=x.EndsAt)==true ||
+            (request.Windows?.Length??0)>1000 || (request.Recurrences?.Any(x=>x is null)??false) ||
             new[]{request.EnrollmentIds,request.GroupIds,request.TeacherIds,request.VehicleIds,request.RuleVersionIds}.Any(ids=>ids is not null && (ids.Length>1000 || ids.Any(x=>x==Guid.Empty) || ids.Distinct().Count()!=ids.Length)))throw SchedulingErrors.Invalid();
         if(request.PlanningStart is DateOnly first && request.PlanningEnd is DateOnly last && last.DayNumber-first.DayNumber>=options.MaximumPlanningDays)throw SchedulingErrors.Invalid("PLANNING_HORIZON_EXCEEDED");
         return await Execute(request.SchoolId,operation,id is null?"CreateDraft":"ReviseDraft",id,request,actor,access,async(s,now)=>

@@ -1,0 +1,91 @@
+{
+  "catalogueId": "synthetic-demo-2020-01",
+  "synthetic": true,
+  "description": "Synthetic demonstration values for isolated Development and Testing. They are NOT a verified statement of Lithuanian law and must be replaced by a catalogue a competent person has verified before any real school uses the system.",
+  "jurisdiction": "LT",
+  "verification": {
+    "decision": "Verified",
+    "decidedByUserId": "00000000-0000-4000-8000-0000000000a1",
+    "decidedAt": "2020-01-01T00:00:00Z",
+    "note": "Synthetic decision for the demonstration dataset only."
+  },
+  "rules": [
+    {
+      "ruleId": "5e9a1000-0000-4000-8000-000000000001",
+      "revision": 1,
+      "ruleCode": "LEGAL_TRAINING_HOUR_MINUTES",
+      "categoryCode": null,
+      "numericLimit": 45,
+      "unit": "Minutes",
+      "effectiveFrom": "2020-01-01T00:00:00Z",
+      "effectiveTo": null,
+      "sourceReference": "urn:synthetic:compose-policy"
+    },
+    {
+      "ruleId": "5e9a1000-0000-4000-8000-000000000002",
+      "revision": 1,
+      "ruleCode": "LEGAL_MAX_PRACTICAL_MINUTES_PER_DAY",
+      "categoryCode": null,
+      "numericLimit": 135,
+      "unit": "Minutes",
+      "effectiveFrom": "2020-01-01T00:00:00Z",
+      "effectiveTo": null,
+      "sourceReference": "urn:synthetic:compose-policy"
+    },
+    {
+      "ruleId": "5e9a1000-0000-4000-8000-000000000003",
+      "revision": 1,
+      "ruleCode": "LEGAL_MAX_THEORY_MINUTES_PER_DAY",
+      "categoryCode": null,
+      "numericLimit": 180,
+      "unit": "Minutes",
+      "effectiveFrom": "2020-01-01T00:00:00Z",
+      "effectiveTo": null,
+      "sourceReference": "urn:synthetic:compose-policy"
+    },
+    {
+      "ruleId": "5e9a1000-0000-4000-8000-000000000004",
+      "revision": 1,
+      "ruleCode": "LEGAL_MINIMUM_BREAK_MINUTES",
+      "categoryCode": null,
+      "numericLimit": 15,
+      "unit": "Minutes",
+      "effectiveFrom": "2020-01-01T00:00:00Z",
+      "effectiveTo": null,
+      "sourceReference": "urn:synthetic:compose-policy"
+    },
+    {
+      "ruleId": "5e9a1000-0000-4000-8000-000000000005",
+      "revision": 1,
+      "ruleCode": "LEGAL_PRACTICAL_INDIVIDUAL",
+      "categoryCode": null,
+      "numericLimit": null,
+      "unit": null,
+      "effectiveFrom": "2020-01-01T00:00:00Z",
+      "effectiveTo": null,
+      "sourceReference": "urn:synthetic:compose-policy"
+    },
+    {
+      "ruleId": "5e9a1000-0000-4000-8000-000000000006",
+      "revision": 1,
+      "ruleCode": "LEGAL_INSTRUCTOR_ELIGIBILITY",
+      "categoryCode": null,
+      "numericLimit": null,
+      "unit": null,
+      "effectiveFrom": "2020-01-01T00:00:00Z",
+      "effectiveTo": null,
+      "sourceReference": "urn:synthetic:compose-policy"
+    },
+    {
+      "ruleId": "5e9a1000-0000-4000-8000-000000000007",
+      "revision": 1,
+      "ruleCode": "LEGAL_CATEGORY_ELIGIBILITY",
+      "categoryCode": null,
+      "numericLimit": null,
+      "unit": null,
+      "effectiveFrom": "2020-01-01T00:00:00Z",
+      "effectiveTo": null,
+      "sourceReference": "urn:synthetic:compose-policy"
+    }
+  ]
+}
