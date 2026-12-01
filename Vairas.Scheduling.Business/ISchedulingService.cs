@@ -4,6 +4,7 @@ public interface ISchedulingService
 {
     Task<LessonResponse> CreateAsync(CreateLessonRequest request,LessonKind kind,Guid operation,SchedulingActor actor,CancellationToken ct);
     Task<LessonResponse> GetAsync(Guid school,Guid id,SchedulingActor actor,CancellationToken ct);
+    Task<IReadOnlyList<LessonChangeResponse>> ChangesAsync(Guid school,Guid id,SchedulingActor actor,CancellationToken ct);
     Task<LessonResponse> RescheduleAsync(Guid school,Guid id,RescheduleLessonRequest request,Guid operation,SchedulingActor actor,CancellationToken ct);
     Task<LessonResponse> CancelAsync(Guid school,Guid id,CancelLessonRequest request,Guid operation,SchedulingActor actor,CancellationToken ct);
     Task<LessonResponse> CompleteAsync(Guid school,Guid id,CompleteLessonRequest request,Guid operation,SchedulingActor actor,CancellationToken ct);

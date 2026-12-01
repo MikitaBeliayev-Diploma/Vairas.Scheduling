@@ -25,3 +25,23 @@ public sealed class ClockRegressionTests
         Assert.That(released.All(x=>x.ReleasedAt>=x.CreatedAt),Is.True);
     }
 }
+
+/// <summary>US-009 / AC-021: the earlier states of a lesson are retained and readable by whoever may read the lesson.</summary>
+[TestFixture,Category("Unit")]
+public sealed class LessonHistoryTests
+{
+    [Test]
+    public async Task A_moved_and_cancelled_lesson_shows_what_it_was_before_each_change()
+    {
+        var w=new TestWorld();var service=w.Service;
+        var lesson=await service.CreateAsync(w.Practical(),LessonKind.Practical,Guid.NewGuid(),w.Actor,default);
+        Assert.That(await service.ChangesAsync(w.School,lesson.LessonId,w.Actor,default),Is.Empty);
+        await service.RescheduleAsync(w.School,lesson.LessonId,new(1,lesson.StartsAt.AddHours(2),lesson.EndsAt.AddHours(2),"Moved"),Guid.NewGuid(),w.Actor,default);
+        await service.CancelAsync(w.School,lesson.LessonId,new(2,"Cancelled"),Guid.NewGuid(),w.Actor,default);
+        var history=await service.ChangesAsync(w.School,lesson.LessonId,w.Actor,default);
+        Assert.That(history.Select(x=>x.Revision),Is.Ordered.Ascending);Assert.That(history,Has.Count.EqualTo(2));
+        Assert.That(history[0].PreviousStartsAt,Is.EqualTo(lesson.StartsAt));
+        Assert.That(history[1].PreviousStartsAt,Is.EqualTo(lesson.StartsAt.AddHours(2)));
+        Assert.That(history.All(x=>x.PreviousStatus==LessonStatus.Scheduled),Is.True);
+    }
+}

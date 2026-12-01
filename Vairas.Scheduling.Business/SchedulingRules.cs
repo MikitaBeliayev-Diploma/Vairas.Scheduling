@@ -13,11 +13,12 @@ public static class SchedulingRules
     public static void Revision(int revision) { if (revision < 1) throw SchedulingErrors.Invalid(); }
     public static void Reason(string value) { if (string.IsNullOrWhiteSpace(value) || value.Length > 500) throw SchedulingErrors.Invalid(); }
     public const int MaximumReasonLength = 500;
-    /// <summary>Trim an optional creation reason; blank becomes omitted. Only practical lessons carry a reason.</summary>
+    /// <summary>Trim an optional creation reason; blank becomes omitted. A practical or a theory lesson may carry one (AC-024).</summary>
     public static CreateLessonRequest LessonReason(CreateLessonRequest value, LessonKind kind)
     {
         var reason = string.IsNullOrWhiteSpace(value.Reason) ? null : value.Reason.Trim();
-        if (reason is { Length: > MaximumReasonLength } || reason is not null && kind != LessonKind.Practical) throw SchedulingErrors.Invalid();
+        _ = kind;
+        if (reason is { Length: > MaximumReasonLength }) throw SchedulingErrors.Invalid();
         return value with { Reason = reason };
     }
     public static void Interval(DateTimeOffset from, DateTimeOffset to)

@@ -122,7 +122,7 @@ public sealed class LessonReviewTests
         w.Admin = false;
         Assert.That((await w.Service.GetAsync(w.School, lesson.LessonId, w.Actor, default)).LessonId, Is.EqualTo(lesson.LessonId));
         w.ParticipantsEligible = false;
-        Assert.That(Business.ThrowsBusinessAsync(async () => await w.Service.GetAsync(w.School, lesson.LessonId, w.Actor, default)).HttpStatus(), Is.EqualTo(403));
+        Assert.That(Business.ThrowsBusinessAsync(async () => await w.Service.GetAsync(w.School, lesson.LessonId, w.Actor, default)).HttpStatus(), Is.EqualTo(404), "AC-045: a lesson the caller is not part of is not disclosed");
         Assert.That(Business.ThrowsBusinessAsync(async () => await w.Service.CancelAsync(w.School, lesson.LessonId, new(1, "x"), Guid.NewGuid(), w.Actor, default)).HttpStatus(), Is.EqualTo(403));
     }
 

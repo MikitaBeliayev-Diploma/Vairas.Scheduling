@@ -419,7 +419,7 @@ namespace Vairas.Scheduling.Persistance.Migrations
 
                             t.HasCheckConstraint("lesson_membership_basis", "(kind = 'Practical' AND group_membership_revision IS NULL) OR (kind = 'Theory' AND group_membership_revision IS NOT NULL AND group_membership_revision > 0)");
 
-                            t.HasCheckConstraint("lesson_reason", "reason IS NULL OR (kind = 'Practical' AND reason = btrim(reason) AND reason <> '')");
+                            t.HasCheckConstraint("lesson_reason", "reason IS NULL OR (reason = btrim(reason) AND reason <> '')");
 
                             t.HasCheckConstraint("lesson_revision_positive", "revision > 0");
 

@@ -33,6 +33,10 @@ public sealed class LessonsController(ISchedulingService service,ISchedulingActo
     [HttpPost("api/v1/practical-lessons/{lessonId:guid}/completion",Name="completePracticalLesson"),HttpPost("api/v1/theory-lessons/{lessonId:guid}/completion",Name="completeTheoryLesson")]
     public async Task<ActionResult<LessonResponse>> Complete(Guid lessonId,[FromQuery]Guid schoolId,CompleteLessonRequest request,[FromHeader(Name="Idempotency-Key")]Guid operation,CancellationToken ct)=>
         Ok(await service.CompleteAsync(schoolId,lessonId,request,operation,await actors.CreateAsync(HttpContext,ct),ct));
+    /// <summary>Read the earlier states of a lesson: what it was before each move, cancellation, completion or correction.</summary>
+    [HttpGet("api/v1/lessons/{lessonId:guid}/changes",Name="getLessonChanges")]
+    public async Task<ActionResult<IReadOnlyList<LessonChangeResponse>>> Changes(Guid lessonId,[FromQuery]Guid schoolId,CancellationToken ct)=>
+        Ok(await service.ChangesAsync(schoolId,lessonId,await actors.CreateAsync(HttpContext,ct),ct));
     /// <summary>Correct a completed physical interval with explicit School correction authority and reason.</summary>
     [HttpPatch("api/v1/lessons/{lessonId:guid}/actual-interval",Name="correctLessonActualInterval")]
     public async Task<ActionResult<LessonResponse>> Correct(Guid lessonId,[FromQuery]Guid schoolId,CorrectIntervalRequest request,[FromHeader(Name="Idempotency-Key")]Guid operation,CancellationToken ct)=>

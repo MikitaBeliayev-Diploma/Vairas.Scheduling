@@ -273,7 +273,7 @@ public sealed partial class SchedulingDbContext : DbContext
                 tb.HasCheckConstraint("lesson_membership_basis", @"(kind = 'Practical' AND group_membership_revision IS NULL) OR (kind = 'Theory' AND group_membership_revision IS NOT NULL AND group_membership_revision > 0)");
                 tb.HasCheckConstraint("lesson_interval", @"ends_at > starts_at");
                 tb.HasCheckConstraint("lesson_type", @"(kind = 'Practical' AND enrollment_id IS NOT NULL AND student_id IS NOT NULL AND vehicle_id IS NOT NULL AND group_id IS NULL) OR (kind = 'Theory' AND group_id IS NOT NULL AND enrollment_id IS NULL AND student_id IS NULL AND vehicle_id IS NULL)");
-                tb.HasCheckConstraint("lesson_reason", @"reason IS NULL OR (kind = 'Practical' AND reason = btrim(reason) AND reason <> '')");
+                tb.HasCheckConstraint("lesson_reason", @"reason IS NULL OR (reason = btrim(reason) AND reason <> '')");
             });
             e.HasKey(e => e.Id);
             e.Property(x => x.Id).HasColumnName("id").IsRequired();

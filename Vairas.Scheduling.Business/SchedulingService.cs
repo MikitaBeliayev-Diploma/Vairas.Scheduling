@@ -162,7 +162,7 @@ public sealed partial class SchedulingService(ISchedulingStore store, IOwners ow
         var prior=await TrySaved<LessonResponse>(request.SchoolId,operation,"CreateLesson",null,new{request,kind},actor,ct);if(prior.Found)return prior.Value!;
         var snapshot=await Authorize(request,kind,actor,ct);
         if(!snapshot.Administrator)throw SchedulingErrors.Denied();
-        await RequireOutstandingRequirement(request,kind,actor,ct);
+        await RequireOutstandingRequirement(request,kind,actor,snapshot,ct);
         return await Execute(request.SchoolId,operation,"CreateLesson",null,new {request,kind},actor,snapshot,async(s,now)=>
         {
             var lesson=Build(request,kind,snapshot,now);lesson.Reason=request.Reason;
@@ -174,18 +174,38 @@ public sealed partial class SchedulingService(ISchedulingStore store, IOwners ow
     /// US-010 / AC-024–025: a practical lesson that states an additional-training reason must address a requirement Learning Tracking
     /// still reports as outstanding for that exact enrollment; the free-text reason alone is not proof of applicability.
     /// </summary>
-    private async Task RequireOutstandingRequirement(CreateLessonRequest request,LessonKind kind,SchedulingActor actor,CancellationToken ct)
+    private async Task RequireOutstandingRequirement(CreateLessonRequest request,LessonKind kind,SchedulingActor actor,SchoolSnapshot snapshot,CancellationToken ct)
     {
-        if(request.Reason is null || kind!=LessonKind.Practical || request.EnrollmentId is not Guid enrollment)return;
-        var evidence=await owners.RequirementAsync(request.SchoolId,enrollment,kind,actor,ct);
-        if(evidence.SchoolId!=request.SchoolId || evidence.EnrollmentId!=enrollment || evidence.Kind!=kind || evidence.ValidUntil<=clock.GetUtcNow())throw SchedulingErrors.Dependency("INVALID_REQUIREMENT_EVIDENCE");
-        if(!evidence.Outstanding)throw new UnprocessableEntityException("REQUIREMENT_NOT_APPLICABLE");
+        if(request.Reason is null)return;
+        // A practical lesson is linked to its one enrollment. An additional theory lesson is held for a group, so it is linked
+        // to the enrollments of its participants: at least one of them must still owe theory training.
+        var enrollments=kind==LessonKind.Practical?request.EnrollmentId is Guid one?[one]:[]:(snapshot.Participants??[]).Select(x=>x.EnrollmentId).Distinct().Order().ToArray();
+        if(enrollments.Length==0)return;
+        var outstanding=false;
+        foreach(var enrollment in enrollments)
+        {
+            var evidence=await owners.RequirementAsync(request.SchoolId,enrollment,kind,actor,ct);
+            if(evidence.SchoolId!=request.SchoolId || evidence.EnrollmentId!=enrollment || evidence.Kind!=kind || evidence.ValidUntil<=clock.GetUtcNow())throw SchedulingErrors.Dependency("INVALID_REQUIREMENT_EVIDENCE");
+            if(evidence.Outstanding){outstanding=true;break;}
+        }
+        if(!outstanding)throw new UnprocessableEntityException("REQUIREMENT_NOT_APPLICABLE");
+    }
+    /// <summary>AC-021: the retained history of a lesson, readable by whoever may read the lesson itself.</summary>
+    public async Task<IReadOnlyList<LessonChangeResponse>> ChangesAsync(Guid school,Guid id,SchedulingActor actor,CancellationToken ct)
+    {
+        await GetAsync(school,id,actor,ct);
+        await using var s=await store.OpenAsync(school,false,ct);
+        return (await s.ListAsync<LessonChange>(x=>x.SchoolId==school && x.LessonId==id,ct)).OrderBy(x=>x.Revision)
+            .Select(x=>new LessonChangeResponse(x.Revision,x.ChangedAt,x.PreviousStatus,x.PreviousStart,x.PreviousEnd,x.PreviousTeacherId,x.PreviousVehicleId,x.PreviousBranchId,x.PreviousActualStart,x.PreviousActualEnd)).ToArray();
     }
     public async Task<LessonResponse> GetAsync(Guid school,Guid id,SchedulingActor actor,CancellationToken ct)
     {
         var lesson=await Read(school,id,ct,actor);
         // Administrators read under school authority, so a booking whose participant later lost eligibility stays visible.
-        var snapshot=await AdministratorAccess(school,actor,ct)??await Authorize(SchedulingRules.Input(lesson),lesson.Kind,actor,ct,false);
+        SchoolSnapshot snapshot;
+        // AC-045: a lesson the caller is not part of is not disclosed, not even as "forbidden".
+        try { snapshot=await AdministratorAccess(school,actor,ct)??await Authorize(SchedulingRules.Input(lesson),lesson.Kind,actor,ct,false); }
+        catch(ForbiddenException) { throw SchedulingErrors.Missing(); }
         await using var s=await store.OpenAsync(school,false,ct);await Barrier(s,snapshot,ct);
         return SchedulingRules.LessonDto(lesson);
     }

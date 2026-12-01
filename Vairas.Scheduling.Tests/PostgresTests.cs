@@ -51,7 +51,7 @@ public sealed class PostgresTests
     [Test]
     public async Task Migrations_are_repeatable_and_runtime_roles_are_isolated()
     {
-        await using var db=pg.OwnerDb();await db.Database.MigrateAsync();Assert.That((await db.Database.GetAppliedMigrationsAsync()).Count(),Is.EqualTo(7));
+        await using var db=pg.OwnerDb();await db.Database.MigrateAsync();Assert.That((await db.Database.GetAppliedMigrationsAsync()).Count(),Is.EqualTo(8));
         Assert.That(await PostgresFixture.Scalar(pg.Owner,"SELECT relrowsecurity FROM pg_class WHERE relname='lesson_review'"),Is.True);
         Assert.That(await PostgresFixture.Scalar(pg.Runtime,"SELECT count(*) FROM lesson"),Is.EqualTo(0L));
         Assert.ThrowsAsync<PostgresException>(async()=>await PostgresFixture.Sql(pg.Runtime,"CREATE TABLE forbidden(id integer)"));
@@ -81,8 +81,9 @@ public sealed class PostgresTests
         Assert.ThrowsAsync<PostgresException>(async()=>await PostgresFixture.Sql(pg.Runtime,scope+$"UPDATE lesson SET reason='rewritten' WHERE id='{created.LessonId}'"));
         await using(var other=await pg.Store.OpenAsync(Guid.NewGuid(),false,default))Assert.That(await other.FindAsync<Lesson>(x=>x.Id==created.LessonId,default),Is.Null);
         Assert.ThrowsAsync<PostgresException>(async()=>await PostgresFixture.Sql(pg.Owner,$"UPDATE lesson SET reason=' padded' WHERE id='{created.LessonId}'"));
-        var theory=await s.CreateAsync(w.Theory(start.AddHours(3)),LessonKind.Theory,Guid.NewGuid(),w.Actor,default);
-        Assert.ThrowsAsync<PostgresException>(async()=>await PostgresFixture.Sql(pg.Owner,$"UPDATE lesson SET reason='theory' WHERE id='{theory.LessonId}'"));
+        // AC-024: an additional theory lesson carries its reason as well.
+        var theory=await s.CreateAsync(w.Theory(start.AddHours(3)) with {Reason="Repeat of the road signs topic"},LessonKind.Theory,Guid.NewGuid(),w.Actor,default);
+        Assert.That(await PostgresFixture.Scalar(pg.Owner,$"SELECT reason FROM lesson WHERE id='{theory.LessonId}'"),Is.EqualTo("Repeat of the road signs topic"));
     }
     [Test]
     public async Task Concurrent_cross_school_same_student_commits_at_most_one_booking()

@@ -65,7 +65,7 @@ public sealed class LessonReasonTests
     public async Task Invalid_reasons_are_rejected_before_any_write()
     {
         var w=new TestWorld();var s=w.Service;
-        foreach(var (request,kind) in new[]{(w.Practical() with {Reason=new string('r',SchedulingRules.MaximumReasonLength+1)},LessonKind.Practical),(w.Theory() with {Reason=Reason},LessonKind.Theory)})
+        foreach(var (request,kind) in new[]{(w.Practical() with {Reason=new string('r',SchedulingRules.MaximumReasonLength+1)},LessonKind.Practical),(w.Theory() with {Reason=new string('r',SchedulingRules.MaximumReasonLength+1)},LessonKind.Theory)})
         {
             var error=Business.ThrowsBusinessAsync(async()=>await s.CreateAsync(request,kind,Guid.NewGuid(),w.Actor,default));
             Assert.That((error.HttpStatus(),error.Code),Is.EqualTo((400,"VALIDATION_FAILED")));
@@ -73,6 +73,12 @@ public sealed class LessonReasonTests
         Assert.That(w.Store.Rows.OfType<Lesson>(),Is.Empty);Assert.That(w.Store.Rows.OfType<SchedulingOperation>(),Is.Empty);
         Assert.That((await s.CreateAsync(w.Practical() with {Reason=new string('r',SchedulingRules.MaximumReasonLength)},LessonKind.Practical,Guid.NewGuid(),w.Actor,default)).Reason!.Length,Is.EqualTo(500));
         Assert.That((await s.CreateAsync(w.Theory(DateTimeOffset.Parse("2030-01-08T08:00:00Z")) with {Reason=" "},LessonKind.Theory,Guid.NewGuid(),w.Actor,default)).Reason,Is.Null);
+        // AC-024: an additional theory lesson with a reason is linked to its participants' enrollments and needs one of them to owe theory.
+        var checks=w.RequirementChecks;
+        Assert.That((await s.CreateAsync(w.Theory(DateTimeOffset.Parse("2030-01-09T08:00:00Z")) with {Reason=Reason},LessonKind.Theory,Guid.NewGuid(),w.Actor,default)).Reason,Is.EqualTo(Reason));
+        Assert.That(w.RequirementChecks,Is.GreaterThan(checks));
+        w.RequirementOutstanding=false;
+        Assert.That(Business.ThrowsBusinessAsync(async()=>await s.CreateAsync(w.Theory(DateTimeOffset.Parse("2030-01-10T08:00:00Z")) with {Reason=Reason},LessonKind.Theory,Guid.NewGuid(),w.Actor,default)).Code,Is.EqualTo("REQUIREMENT_NOT_APPLICABLE"));
     }
 
     [Test]
