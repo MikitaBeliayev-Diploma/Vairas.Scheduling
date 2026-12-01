@@ -140,6 +140,9 @@ public sealed partial class SchedulingService
         Admission(actor);if(to<=from || to-from>TimeSpan.FromDays(31) || template.EndsAt<=template.StartsAt)throw SchedulingErrors.Invalid("QUERY_WINDOW_EXCEEDED");
         var duration=template.EndsAt-template.StartsAt;
         if(Math.Ceiling((to-from).TotalMinutes/duration.TotalMinutes)>1000)throw new UnprocessableEntityException("QUERY_VOLUME_EXCEEDED");
+        // AC-090: staff permission comes first; a learner does not read the free and busy pattern of instructors and vehicles.
+        var staff=await owners.AccessAsync(template.SchoolId,actor,ct);
+        if(!staff.Allowed || staff.SchoolId!=template.SchoolId || staff.ActingUserId!=actor.UserId || !(staff.Administrator || staff.TeacherMember))throw SchedulingErrors.Denied();
         var slots=new List<TimeWindow>();
         for(var start=from;start+duration<=to;start=start.Add(duration))
         {

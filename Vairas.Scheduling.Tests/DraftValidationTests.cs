@@ -129,3 +129,19 @@ public sealed class InfeasibilityTests
         Assert.That(proposal.Issues,Does.Contain("TOO_FEW_TIME_OPTIONS"));
     }
 }
+
+/// <summary>AC-090: availability is asked by school staff; staff permission is verified before anything is evaluated.</summary>
+[TestFixture,Category("Unit")]
+public sealed class AvailabilityPermissionTests
+{
+    [Test]
+    public async Task A_caller_without_access_to_the_school_gets_no_availability_and_no_owner_is_asked()
+    {
+        var w=new TestWorld();var slot=DateTimeOffset.Parse("2030-01-07T08:00:00Z");
+        Assert.That((await w.Service.AvailabilityAsync(w.Practical(slot),slot,slot.AddMinutes(45),w.Actor,default)).Slots,Is.Not.Null);
+        w.Allowed=false;w.LastSchoolRequest=null;
+        var denied=Business.ThrowsBusinessAsync(async()=>await w.Service.AvailabilityAsync(w.Practical(slot),slot,slot.AddMinutes(45),w.Actor,default));
+        Assert.That(denied.HttpStatus(),Is.EqualTo(403));
+        Assert.That(w.LastSchoolRequest,Is.Null,"the learner, teacher and vehicle were not evaluated");
+    }
+}
