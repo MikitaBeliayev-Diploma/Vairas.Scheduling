@@ -11,7 +11,7 @@ internal sealed class TestWorld:IOwners,IReservationAuthority,ISchoolTransitionA
     public bool ParticipantsEligible=true;
     public bool Allowed=true,Admin=true,RuleOwner=true,Correct=true,VehicleEligible=true,VehicleGate=true,PlanComplete=true,AssessmentAllowed=true,LegalAssessment=true;
     public long SchoolRevision=1,MembershipRevision=1;public int Reads,Confirms;public string PlanVersion="1";
-    public SchoolDecision? Decision;public Participant[] Participants;public LearningPlan? PlanOverride;public BusinessException? PlanRefusal;
+    public SchoolDecision? Decision;public Participant[] Participants;public LearningPlan? PlanOverride;public BusinessException? PlanRefusal {get;set;}
     public TestWorld(){Actor=Actor with {TeacherId=Teacher,StudentId=Student};Participants=[new(Enrollment,Student)];SeedRules();}
     public SchedulingService Service=>new(Store,this,this,Clock,new(){SyntheticMode=true});
     public GateService Gates=>new(Store,this,this,Clock,this);
