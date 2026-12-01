@@ -122,8 +122,8 @@ public sealed class LessonActionPolicyTests
     [Test]
     public void Owner_refuses_confirmed_commands_while_the_feature_is_disabled()
     {
-        var w = new TestWorld();
-        var error = Business.ThrowsBusinessAsync(async () => await w.Service.ExecuteConfirmedAsync(new(Binding(), Arguments, Sources), w.Actor, default));
+        var w = new TestWorld(); var off = new SchedulingService(w.Store, w, w, w.Clock, new() { SyntheticMode = true, ConfirmedLessonActionsEnabled = false });
+        var error = Business.ThrowsBusinessAsync(async () => await off.ExecuteConfirmedAsync(new(Binding(), Arguments, Sources), w.Actor, default));
         Assert.That(error!.Code, Is.EqualTo("LESSON_ACTIONS_DISABLED"));
     }
 
