@@ -203,7 +203,7 @@ public sealed partial class SchedulingService(ISchedulingStore store, IOwners ow
             await Evaluate(s,school,[SchedulingRules.Session(changed,Students(changed,snapshot))],[id],operation,ct);
             s.Add(LessonRevisionPolicy.BeginMaterialChange(lesson,request.ExpectedVersion,operation,now));
             lesson.StartsAt=request.StartsAt;lesson.EndsAt=request.EndsAt;
-            foreach(var claim in await s.ListAsync<ReservationClaim>(x=>x.LessonId==id && x.Status==ReservationStatus.Active,ct)) {claim.Status=ReservationStatus.Released;claim.ReleasedAt=now;}
+            foreach(var claim in await s.ListAsync<ReservationClaim>(x=>x.LessonId==id && x.Status==ReservationStatus.Active,ct)) {claim.Status=ReservationStatus.Released;claim.ReleasedAt=SchedulingRules.NotBefore(now,claim.CreatedAt);}
             await s.FlushAsync(ct);
             var participants=await s.ListAsync<LessonParticipant>(x=>x.LessonId==id && x.IsActive,ct);
             if(lesson.Kind==LessonKind.Theory && (lesson.GroupMembershipRevision!=snapshot.MembershipRevision || !participants.Select(x=>x.StudentId).Order().SequenceEqual(snapshot.Participants.Select(x=>x.StudentId).Order())))throw SchedulingErrors.Conflict("ROSTER_CHANGED");
@@ -223,7 +223,7 @@ public sealed partial class SchedulingService(ISchedulingStore store, IOwners ow
             var row=await s.FindAsync<Lesson>(x=>x.Id==id && x.SchoolId==school,ct)??throw SchedulingErrors.Missing();
             if(row.Revision!=request.ExpectedVersion || row.Status!=LessonStatus.Scheduled)throw SchedulingErrors.Conflict();
             s.Add(LessonRevisionPolicy.BeginMaterialChange(row,request.ExpectedVersion,operation,now));row.Status=LessonStatus.Cancelled;
-            foreach(var claim in await s.ListAsync<ReservationClaim>(x=>x.LessonId==id && x.Status==ReservationStatus.Active,ct)) {claim.Status=ReservationStatus.Released;claim.ReleasedAt=now;}
+            foreach(var claim in await s.ListAsync<ReservationClaim>(x=>x.LessonId==id && x.Status==ReservationStatus.Active,ct)) {claim.Status=ReservationStatus.Released;claim.ReleasedAt=SchedulingRules.NotBefore(now,claim.CreatedAt);}
             Event(s,row,"LessonCancelled",now);return SchedulingRules.LessonDto(row);
         },ct);
     }

@@ -111,7 +111,7 @@ public sealed partial class SchedulingService
             var row=await s.FindAsync<AssessmentAppointment>(x=>x.Id==id && x.SchoolId==school,ct)??throw SchedulingErrors.Missing();
             if(row.Revision!=request.ExpectedVersion || row.Status!=LessonStatus.Scheduled)throw SchedulingErrors.Conflict();
             row.Revision++;row.Status=LessonStatus.Cancelled;
-            foreach(var claim in await s.ListAsync<ReservationClaim>(x=>x.AssessmentAppointmentId==id && x.Status==ReservationStatus.Active,ct)) {claim.Status=ReservationStatus.Released;claim.ReleasedAt=now;}
+            foreach(var claim in await s.ListAsync<ReservationClaim>(x=>x.AssessmentAppointmentId==id && x.Status==ReservationStatus.Active,ct)) {claim.Status=ReservationStatus.Released;claim.ReleasedAt=SchedulingRules.NotBefore(now,claim.CreatedAt);}
             return AssessmentDto(row);
         },ct);
     }

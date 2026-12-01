@@ -7,6 +7,8 @@ namespace Vairas.Scheduling.Business;
 
 public static class SchedulingRules
 {
+    /// <summary>The system clock can step back. A closing time is never recorded earlier than the time it closes.</summary>
+    public static DateTimeOffset NotBefore(DateTimeOffset now,DateTimeOffset floor)=>now<floor?floor:now;
     public static void Id(Guid id) { if (id == Guid.Empty) throw SchedulingErrors.Invalid(); }
     public static void Revision(int revision) { if (revision < 1) throw SchedulingErrors.Invalid(); }
     public static void Reason(string value) { if (string.IsNullOrWhiteSpace(value) || value.Length > 500) throw SchedulingErrors.Invalid(); }

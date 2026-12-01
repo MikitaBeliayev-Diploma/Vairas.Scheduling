@@ -128,10 +128,10 @@ public sealed class GateService(ISchedulingStore store,ISchoolTransitionAuthorit
                     else{if(current.StudentId!=p.StudentId)throw SchedulingErrors.Conflict("IDENTITY_CHANGED");current.IsActive=true;current.MembershipRevision=delta.MembershipRevision;}
                 }
                 foreach(var claim in await s.ListAsync<ReservationClaim>(x=>x.LessonId==lesson.Id && x.ResourceKind=="Student" && x.Status==ReservationStatus.Active,ct))
-                    if(!delta.Participants.Any(x=>x.StudentId==claim.ResourceKey)){claim.Status=ReservationStatus.Released;claim.ReleasedAt=now;}
+                    if(!delta.Participants.Any(x=>x.StudentId==claim.ResourceKey)){claim.Status=ReservationStatus.Released;claim.ReleasedAt=SchedulingRules.NotBefore(now,claim.CreatedAt);}
                 s.Add(SchedulingEvents.Create(lesson,"LessonParticipantsChanged",now));
             }
-            else foreach(var claim in await s.ListAsync<ReservationClaim>(x=>x.LessonId==lesson.Id && x.OperationId==operation && x.Status==ReservationStatus.Active,ct)) {claim.Status=ReservationStatus.Released;claim.ReleasedAt=now;}
+            else foreach(var claim in await s.ListAsync<ReservationClaim>(x=>x.LessonId==lesson.Id && x.OperationId==operation && x.Status==ReservationStatus.Active,ct)) {claim.Status=ReservationStatus.Released;claim.ReleasedAt=SchedulingRules.NotBefore(now,claim.CreatedAt);}
         }
         row.Status=decision=="commit"?"Committed":"Aborted";
         var barrier=await s.FindAsync<SchoolBarrier>(x=>x.SchoolId==school,ct)??throw SchedulingErrors.Dependency();

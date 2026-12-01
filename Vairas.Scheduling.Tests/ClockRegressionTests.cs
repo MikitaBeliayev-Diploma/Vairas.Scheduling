@@ -1,0 +1,27 @@
+using NUnit.Framework;
+using Vairas.Scheduling.Business;
+using Vairas.Scheduling.Domain;
+
+namespace Vairas.Scheduling.Tests;
+
+/// <summary>
+/// The system clock can step back (time synchronisation). The database requires released_at >= created_at,
+/// so a release must never carry a time earlier than the claim it releases.
+/// </summary>
+[TestFixture,Category("Unit")]
+public sealed class ClockRegressionTests
+{
+    [TestCase("cancel")]
+    [TestCase("reschedule")]
+    public async Task A_release_after_the_clock_stepped_back_is_not_recorded_before_the_claim(string command)
+    {
+        var w=new TestWorld();var service=w.Service;
+        var lesson=await service.CreateAsync(w.Practical(),LessonKind.Practical,Guid.NewGuid(),w.Actor,default);
+        w.Clock.Now=w.Clock.Now.AddSeconds(-2);
+        if(command=="cancel")await service.CancelAsync(w.School,lesson.LessonId,new(1,"Cancelled"),Guid.NewGuid(),w.Actor,default);
+        else await service.RescheduleAsync(w.School,lesson.LessonId,new(1,lesson.StartsAt.AddHours(2),lesson.EndsAt.AddHours(2),"Moved"),Guid.NewGuid(),w.Actor,default);
+        var released=w.Store.Rows.OfType<ReservationClaim>().Where(x=>x.Status==ReservationStatus.Released).ToArray();
+        Assert.That(released,Is.Not.Empty);
+        Assert.That(released.All(x=>x.ReleasedAt>=x.CreatedAt),Is.True);
+    }
+}

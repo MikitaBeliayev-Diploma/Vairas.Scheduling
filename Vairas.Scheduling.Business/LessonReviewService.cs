@@ -76,7 +76,7 @@ public sealed class LessonReviewService(ISchedulingStore store, IOwners owners, 
         var row = await s.FindAsync<LessonReview>(x => x.Id == review && x.SchoolId == school, ct) ?? throw SchedulingErrors.Missing();
         if (row.ResolvedAt is not null)
             return row.ResolvedByUserId == actor.UserId && row.ResolutionNote == note ? Dto(row) : throw SchedulingErrors.Conflict("REVIEW_ALREADY_RESOLVED");
-        row.ResolvedAt = clock.GetUtcNow(); row.ResolvedByUserId = actor.UserId; row.ResolutionNote = note;
+        row.ResolvedAt = SchedulingRules.NotBefore(clock.GetUtcNow(), row.RaisedAt); row.ResolvedByUserId = actor.UserId; row.ResolutionNote = note;
         await s.CommitAsync(ct);
         return Dto(row);
     }
