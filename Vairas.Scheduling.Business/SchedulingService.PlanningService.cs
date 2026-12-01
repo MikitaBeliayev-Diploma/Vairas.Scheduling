@@ -26,11 +26,13 @@ public sealed partial class SchedulingService
         if(x.Windows is null || x.Windows.Length==0)list.Add("TimeWindows");
         // AC-009/AC-084: a draft with a wrong window is kept and reported, it is not refused.
         else if(x.Windows.Any(w=>w is null || w.StartsAt>=w.EndsAt))list.Add("InvalidTimeWindow");
+        list.AddRange(x.Issues??[]);
         return list.ToArray();
     }
     private static RequestResponse RequestDto(SchedulingRequest x)=>new(x.Id,x.Revision,x.SchoolId,x.Status,Missing(Wire.Read<DraftInputs>(x.InputsJson)));
     public async Task<RequestResponse> DraftAsync(Guid? id,DraftInputs request,Guid operation,SchedulingActor actor,CancellationToken ct)
     {
+        request=request with {Issues=null};
         var prior=await TrySaved<RequestResponse>(request.SchoolId,operation,id is null?"CreateDraft":"ReviseDraft",id,request,actor,ct);if(prior.Found)return prior.Value!;
         var access=await AdminAccess(request.SchoolId,actor,ct);
         if((request.Windows?.Length??0)>1000 || (request.Recurrences?.Any(x=>x is null)??false) ||
@@ -45,6 +47,7 @@ public sealed partial class SchedulingService
             if(named.Any(x=>!known.Contains(x)))throw SchedulingErrors.Denied();
         }
         var reversed=request.PlanningStart is DateOnly from && request.PlanningEnd is DateOnly to && to<from;
+        var stored=request with {Issues=await DraftIssues(request,actor,ct)};
         return await Execute(request.SchoolId,operation,id is null?"CreateDraft":"ReviseDraft",id,request,actor,access,async(s,now)=>
         {
             SchedulingRequest? previous=id is Guid key?await Latest(s,request.SchoolId,key,ct):null;
@@ -56,7 +59,7 @@ public sealed partial class SchedulingService
                 else if(previous.Status==RequestStatus.Submitted)previous.Status=RequestStatus.Superseded;
             }
             var row=new SchedulingRequest {Id=id??Guid.NewGuid(),Revision=(previous?.Revision??0)+1,SchoolId=request.SchoolId,Status=RequestStatus.Draft,
-                InputsJson=Wire.Save(request),BasisJson="",PlanningStart=reversed?null:request.PlanningStart,PlanningEnd=reversed?null:request.PlanningEnd,CreatedAt=now,CreatedByUserId=actor.UserId,SchoolRevision=access.SchoolRevision};
+                InputsJson=Wire.Save(stored),BasisJson="",PlanningStart=reversed?null:request.PlanningStart,PlanningEnd=reversed?null:request.PlanningEnd,CreatedAt=now,CreatedByUserId=actor.UserId,SchoolRevision=access.SchoolRevision};
             s.Add(row);
             foreach(var enrollment in request.EnrollmentIds??[])s.Add(new SchedulingRequestEnrollment {RequestId=row.Id,RequestRevision=row.Revision,EnrollmentId=enrollment});
             foreach(var group in request.GroupIds??[])s.Add(new SchedulingRequestGroup {RequestId=row.Id,RequestRevision=row.Revision,GroupId=group});
@@ -65,6 +68,24 @@ public sealed partial class SchedulingService
                 s.Add(new SchedulingRequestResource {RequestId=row.Id,RequestRevision=row.Revision,ResourceKind=item.Kind,ResourceId=item.Id});
             return RequestDto(row);
         },ct);
+    }
+    /// <summary>
+    /// AC-007 / AC-009: a draft that has every input is checked against the owners the way a submission would be, and what
+    /// they refuse is kept with the draft as a named problem: a category that does not match the programme, a learner on
+    /// another programme version, a group nobody can be planned for. The draft is saved either way and stays unsubmitted.
+    /// </summary>
+    private async Task<string[]?> DraftIssues(DraftInputs draft,SchedulingActor actor,CancellationToken ct)
+    {
+        if(Missing(draft).Length>0)return null;
+        try
+        {
+            var plan=await owners.PlanAsync(draft,actor,ct);
+            return plan.Complete && plan.ProgramVersionId==draft.ProgramVersionId?null:["Planning:PLANNING_INPUTS_INCOMPLETE"];
+        }
+        catch(UnprocessableEntityException e){return ["Planning:"+e.Code];}
+        catch(ConflictException e){return ["Planning:"+e.Code];}
+        catch(NotFoundException){return ["Planning:PROGRAMME_OR_TRAINING_NOT_FOUND"];}
+        catch(ServiceUnavailableException){return ["Planning:CHECK_UNAVAILABLE"];}
     }
     public async Task<DraftInputs> RequestInputsAsync(Guid school, Guid id, SchedulingActor actor, CancellationToken ct)
     {
@@ -105,6 +126,8 @@ public sealed partial class SchedulingService
     }
     private async Task<PlanningBasis> ResolvePlan(DraftInputs inputs,SchedulingActor actor,CancellationToken ct)
     {
+        // What the owners said when the draft was saved is advice; the submission asks them again.
+        inputs=inputs with {Issues=null};
         if(Missing(inputs).Length>0)throw SchedulingErrors.Invalid("DRAFT_INCOMPLETE");
         var plan=await owners.PlanAsync(inputs,actor,ct);
         if(plan.Demands is null || plan.Demands.Any(x=>x is null || x.Options is null || x.Options.Any(o=>o is null)) || !plan.Complete || plan.SchoolId!=inputs.SchoolId || plan.ProgramVersionId!=inputs.ProgramVersionId || string.IsNullOrWhiteSpace(plan.Version) || plan.Demands.Select(x=>x.DemandId).Distinct().Count()!=plan.Demands.Length)throw SchedulingErrors.Dependency("PLANNING_INPUTS_UNAVAILABLE");

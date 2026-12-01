@@ -5074,6 +5074,15 @@
             "items": {
               "$ref": "#/components/schemas/RecurrenceRequest"
             }
+          },
+          "issues": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

@@ -69,4 +69,24 @@ public sealed class DraftValidationTests
         Assert.That(error!.Code,Is.EqualTo("ACCESS_DENIED"));
         Assert.That(w.Store.Rows.OfType<SchedulingRequest>(),Is.Empty);
     }
+    [Test]
+    public async Task A_complete_draft_is_saved_with_the_problem_the_owner_names_and_a_corrected_one_loses_it()
+    {
+        // AC-007 / AC-009: a category that does not match the programme is named when the draft is saved, not at submission.
+        var w=new TestWorld();w.PlanRefusal=new UnprocessableEntityException("CATEGORY_MISMATCH");
+        var saved=await w.Service.DraftAsync(null,w.Inputs,Guid.NewGuid(),w.Actor,default);
+        Assert.That(saved.Status,Is.EqualTo(RequestStatus.Draft));
+        Assert.That(saved.MissingItems,Is.EqualTo(new[]{"Planning:CATEGORY_MISMATCH"}));
+        Assert.That((await w.Service.RequestAsync(w.School,saved.RequestId,w.Actor,default)).MissingItems,Does.Contain("Planning:CATEGORY_MISMATCH"));
+        w.PlanRefusal=null;
+        var corrected=await w.Service.DraftAsync(saved.RequestId,w.Inputs with {ExpectedRevision=saved.Revision},Guid.NewGuid(),w.Actor,default);
+        Assert.That(corrected.MissingItems,Is.Empty);
+    }
+    [Test]
+    public async Task A_caller_cannot_plant_or_hide_problems_of_a_draft()
+    {
+        var w=new TestWorld();
+        var saved=await w.Service.DraftAsync(null,w.Inputs with {Issues=["Planning:INVENTED"]},Guid.NewGuid(),w.Actor,default);
+        Assert.That(saved.MissingItems,Is.Empty);
+    }
 }
