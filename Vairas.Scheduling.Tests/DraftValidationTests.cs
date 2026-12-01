@@ -90,3 +90,32 @@ public sealed class DraftValidationTests
         Assert.That(saved.MissingItems,Is.Empty);
     }
 }
+
+/// <summary>US-005: an infeasible outcome is explained in categories that disclose nothing about other people or schools.</summary>
+[TestFixture,Category("Unit")]
+public sealed class InfeasibilityTests
+{
+    [Test]
+    public async Task A_request_whose_only_time_is_already_taken_says_that_the_time_is_unavailable()
+    {
+        var w=new TestWorld();var s=w.Service;
+        await s.CreateAsync(w.Practical(),LessonKind.Practical,Guid.NewGuid(),w.Actor,default);
+        w.PlanOverride=new LearningPlan(w.School,w.Programme,w.PlanVersion,true,[new(Guid.NewGuid(),LessonKind.Practical,45,1,[w.Practical()])]);
+        var draft=await s.DraftAsync(null,w.Inputs,Guid.NewGuid(),w.Actor,default);
+        await s.SubmitAsync(w.School,draft.RequestId,new(1),Guid.NewGuid(),w.Actor,default);
+        var proposal=await s.GenerateAsync(w.School,draft.RequestId,new(1),Guid.NewGuid(),w.Actor,default);
+        Assert.That(proposal.Status,Is.EqualTo(RequestStatus.Infeasible));
+        Assert.That(proposal.Issues,Is.EqualTo(new[]{"HARD_CONSTRAINTS_UNSATISFIED","TIME_OPTIONS_UNAVAILABLE"}));
+        Assert.That(proposal.Lessons,Is.Empty);Assert.That(w.Store.Rows.OfType<CandidateLesson>(),Is.Empty);
+    }
+    [Test]
+    public async Task A_request_that_offers_fewer_times_than_lessons_says_so()
+    {
+        var w=new TestWorld();var s=w.Service;
+        w.PlanOverride=new LearningPlan(w.School,w.Programme,w.PlanVersion,true,[new(Guid.NewGuid(),LessonKind.Practical,45,2,[w.Practical()])]);
+        var draft=await s.DraftAsync(null,w.Inputs,Guid.NewGuid(),w.Actor,default);
+        await s.SubmitAsync(w.School,draft.RequestId,new(1),Guid.NewGuid(),w.Actor,default);
+        var proposal=await s.GenerateAsync(w.School,draft.RequestId,new(1),Guid.NewGuid(),w.Actor,default);
+        Assert.That(proposal.Issues,Does.Contain("TOO_FEW_TIME_OPTIONS"));
+    }
+}

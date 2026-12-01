@@ -196,6 +196,7 @@ public sealed partial class SchedulingService
         var range=SchedulingRules.AccountingWindow(allOptions,rules);var existing=await authority.ReadAsync(school,allOptions.SelectMany(x=>x.StudentIds).Distinct().ToArray(),range.From,range.To,ct,allOptions.Select(x=>x.TeacherId).Distinct().ToArray(),allOptions.Where(x=>x.VehicleId.HasValue).Select(x=>x.VehicleId!.Value).Distinct().ToArray());
         var selected=ScheduleGenerator.Generate(current.Plan,allOptions,existing,rules,school,inputs.Recurrences??[],options,ct);
         var unmetPreferences=selected is null?[]:ScheduleGenerator.UnmetPreferences(selected,allOptions,existing,rules,school);
+        string[] infeasible=selected is null?["HARD_CONSTRAINTS_UNSATISFIED",..ScheduleGenerator.InfeasibilityReasons(current.Plan,allOptions,existing,rules,school)]:[];
         return await Execute(school,operation,"GenerateProposal",id,request,actor,access,async(s,now)=>
         {
             var row=await Latest(s,school,id,ct);
@@ -222,7 +223,7 @@ public sealed partial class SchedulingService
                 if(template.Kind==LessonKind.Theory)foreach(var p in snapshot.Participants)s.Add(new CandidateLessonParticipant {CandidateLessonId=candidate.Id,EnrollmentId=p.EnrollmentId,StudentId=p.StudentId,MembershipRevision=snapshot.MembershipRevision!.Value});
                 (template.Kind==LessonKind.Practical?practical:theory).Add(template.Input);
             }
-            return new ProposalResponse(id,row.Revision,row.Status,practical,theory,selected is null?["HARD_CONSTRAINTS_UNSATISFIED"]:[],unmetPreferences);
+            return new ProposalResponse(id,row.Revision,row.Status,practical,theory,infeasible,unmetPreferences);
         },ct);
     }
     public async Task<OperationResponse> ConfirmAsync(Guid school,Guid id,RevisionRequest request,Guid operation,SchedulingActor actor,CancellationToken ct)
