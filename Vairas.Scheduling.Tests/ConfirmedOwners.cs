@@ -16,7 +16,7 @@ internal sealed class ConfirmedOwners(TestWorld fixture) : IOwners
 {
     public bool Permission=true;
     public Task<LessonAuthorization> AuthorizeActionAsync(LessonAuthorizationQuery query,CancellationToken ct)=>Task.FromResult(new LessonAuthorization(Permission,fixture.Clock.Now.AddSeconds(-1),fixture.Clock.Now.AddMinutes(1)));
-    public Task<SchoolSnapshot> SchoolAsync(CreateLessonRequest r,SchedulingActor a,CancellationToken ct)=>fixture.SchoolAsync(r,a,ct);
+    public Task<SchoolSnapshot> SchoolAsync(CreateLessonRequest r,SchedulingActor a,CancellationToken ct,bool allocating=true)=>fixture.SchoolAsync(r,a,ct,allocating);
     public Task<SchoolSnapshot> AccessAsync(Guid school,SchedulingActor a,CancellationToken ct)=>fixture.AccessAsync(school,a,ct);
     public Task<VehicleSnapshot> VehicleAsync(CreateLessonRequest r,CancellationToken ct)=>fixture.VehicleAsync(r,ct);
     public Task<LearningPlan> PlanAsync(DraftInputs i,SchedulingActor a,CancellationToken ct)=>fixture.PlanAsync(i,a,ct);

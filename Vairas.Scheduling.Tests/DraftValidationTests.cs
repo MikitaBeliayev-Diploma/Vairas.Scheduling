@@ -81,6 +81,14 @@ public sealed class DraftValidationTests
         w.PlanRefusal=null;
         var corrected=await w.Service.DraftAsync(saved.RequestId,w.Inputs with {ExpectedRevision=saved.Revision},Guid.NewGuid(),w.Actor,default);
         Assert.That(corrected.MissingItems,Is.Empty);
+        // A problem named at save time is advice: once the owner accepts the plan, the same draft can be submitted, and the
+        // submitted request no longer shows it.
+        w.PlanRefusal=new UnprocessableEntityException("CATEGORY_MISMATCH");
+        var again=await w.Service.DraftAsync(saved.RequestId,w.Inputs with {ExpectedRevision=corrected.Revision},Guid.NewGuid(),w.Actor,default);
+        Assert.That(again.MissingItems,Is.Not.Empty);
+        w.PlanRefusal=null;
+        var submitted=await w.Service.SubmitAsync(w.School,saved.RequestId,new(again.Revision),Guid.NewGuid(),w.Actor,default);
+        Assert.That((submitted.Status,submitted.MissingItems.Count),Is.EqualTo((RequestStatus.Submitted,0)));
     }
     [Test]
     public async Task A_caller_cannot_plant_or_hide_problems_of_a_draft()

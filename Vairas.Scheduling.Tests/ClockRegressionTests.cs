@@ -35,7 +35,10 @@ public sealed class LessonHistoryTests
     {
         var w=new TestWorld();var service=w.Service;
         var lesson=await service.CreateAsync(w.Practical(),LessonKind.Practical,Guid.NewGuid(),w.Actor,default);
+        Assert.That(w.LastAllocating,Is.True,"a booking is a new allocation: an identity hold applies to it");
         Assert.That(await service.ChangesAsync(w.School,lesson.LessonId,w.Actor,default),Is.Empty);
+        // Reading as a participant asks School without the allocation flag, so an identity hold does not hide an existing lesson.
+        w.Admin=false;await service.GetAsync(w.School,lesson.LessonId,w.Actor,default);Assert.That(w.LastAllocating,Is.False);w.Admin=true;
         await service.RescheduleAsync(w.School,lesson.LessonId,new(1,lesson.StartsAt.AddHours(2),lesson.EndsAt.AddHours(2),"Moved"),Guid.NewGuid(),w.Actor,default);
         await service.CancelAsync(w.School,lesson.LessonId,new(2,"Cancelled"),Guid.NewGuid(),w.Actor,default);
         var history=await service.ChangesAsync(w.School,lesson.LessonId,w.Actor,default);

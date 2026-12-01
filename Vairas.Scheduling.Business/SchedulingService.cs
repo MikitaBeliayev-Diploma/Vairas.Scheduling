@@ -10,11 +10,11 @@ public sealed partial class SchedulingService(ISchedulingStore store, IOwners ow
         SchedulingRules.Fresh(actor,clock.GetUtcNow());
         if(!options.RealPersonProcessingApproved && !options.SyntheticMode)throw SchedulingErrors.Dependency("CROSS_SCHOOL_PROCESSING_DISABLED");
     }
-    private async Task<SchoolSnapshot> Authorize(CreateLessonRequest request,LessonKind kind,SchedulingActor actor,CancellationToken ct,bool requireVehicle=true)
+    private async Task<SchoolSnapshot> Authorize(CreateLessonRequest request,LessonKind kind,SchedulingActor actor,CancellationToken ct,bool requireVehicle=true,bool allocating=true)
     {
         Admission(actor);SchedulingRules.Shape(request,kind);
         // The free-text reason is Scheduling-owned; School receives only the exact resource/interval basis.
-        var snapshot=await owners.SchoolAsync(request with {Reason=null},actor,ct);
+        var snapshot=await owners.SchoolAsync(request with {Reason=null},actor,ct,allocating);
         SchedulingRules.Snapshot(snapshot,request,actor,clock.GetUtcNow());
         if(kind==LessonKind.Practical && requireVehicle)
         {
@@ -204,7 +204,7 @@ public sealed partial class SchedulingService(ISchedulingStore store, IOwners ow
         // Administrators read under school authority, so a booking whose participant later lost eligibility stays visible.
         SchoolSnapshot snapshot;
         // AC-045: a lesson the caller is not part of is not disclosed, not even as "forbidden".
-        try { snapshot=await AdministratorAccess(school,actor,ct)??await Authorize(SchedulingRules.Input(lesson),lesson.Kind,actor,ct,false); }
+        try { snapshot=await AdministratorAccess(school,actor,ct)??await Authorize(SchedulingRules.Input(lesson),lesson.Kind,actor,ct,false,false); }
         catch(ForbiddenException) { throw SchedulingErrors.Missing(); }
         await using var s=await store.OpenAsync(school,false,ct);await Barrier(s,snapshot,ct);
         return SchedulingRules.LessonDto(lesson);
@@ -255,10 +255,10 @@ public sealed partial class SchedulingService(ISchedulingStore store, IOwners ow
     {
         var prior=await TrySaved<LessonResponse>(school,operation,reason is null?"CompleteLesson":"CorrectActualInterval",id,new{version,from,to,reason},actor,ct);if(prior.Found)return prior.Value!;
         SchedulingRules.Revision(version);SchedulingRules.Interval(from,to);if(to>clock.GetUtcNow())throw SchedulingErrors.Invalid("FUTURE_ACTUAL_INTERVAL");
-        var old=await Read(school,id,ct,actor);var snapshot=await Authorize(SchedulingRules.Input(old),old.Kind,actor,ct,false);
+        var old=await Read(school,id,ct,actor);var snapshot=await Authorize(SchedulingRules.Input(old),old.Kind,actor,ct,false,false);
         if(reason is null ? actor.TeacherId!=old.TeacherId : !snapshot.CanCorrect)throw SchedulingErrors.Denied();
         var factualInput=SchedulingRules.Input(old) with {StartsAt=from,EndsAt=to};
-        var factualSnapshot=await owners.SchoolAsync(factualInput,actor,ct);
+        var factualSnapshot=await owners.SchoolAsync(factualInput,actor,ct,false);
         SchedulingRules.Snapshot(factualSnapshot,factualInput,actor,clock.GetUtcNow());
         if(factualSnapshot.SchoolRevision!=snapshot.SchoolRevision || factualSnapshot.MembershipRevision!=snapshot.MembershipRevision)throw SchedulingErrors.Conflict("SOURCE_STALE");
         return await Execute(school,operation,reason is null?"CompleteLesson":"CorrectActualInterval",id,new {version,from,to,reason},actor,snapshot,async(s,now)=>

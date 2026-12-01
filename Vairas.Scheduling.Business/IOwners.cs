@@ -8,7 +8,8 @@ namespace Vairas.Scheduling.Business;
 public interface IOwners
 {
     Task<Vairas.ConfirmedActions.LessonAuthorization> AuthorizeActionAsync(Vairas.ConfirmedActions.LessonAuthorizationQuery query, CancellationToken ct) => throw SchedulingErrors.Dependency("CONFIRMED_ACTIONS_NOT_CONFIGURED");
-    Task<SchoolSnapshot> SchoolAsync(CreateLessonRequest request, SchedulingActor actor, CancellationToken ct);
+    /// <param name="allocating">False when an existing lesson is only read or completed: an identity hold blocks new allocations, not those.</param>
+    Task<SchoolSnapshot> SchoolAsync(CreateLessonRequest request, SchedulingActor actor, CancellationToken ct, bool allocating = true);
     Task<SchoolSnapshot> AccessAsync(Guid school, SchedulingActor actor, CancellationToken ct);
     Task<VehicleSnapshot> VehicleAsync(CreateLessonRequest request, CancellationToken ct);
     Task<LearningPlan> PlanAsync(DraftInputs inputs, SchedulingActor actor, CancellationToken ct);

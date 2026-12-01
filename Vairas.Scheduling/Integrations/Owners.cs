@@ -17,8 +17,8 @@ public sealed class Owners(IDependencyTransport transport,IOptions<DependencyOpt
         if(proof.SchoolId!=school || proof.VehicleId!=vehicle || proof.Revision<1 || !proof.GateSupported || proof.ValidUntil<=clock.GetUtcNow())throw SchedulingErrors.Dependency("INVALID_VEHICLE_OWNERSHIP");
     }
     private sealed record VehicleOwnership(Guid SchoolId,Guid VehicleId,long Revision,bool GateSupported,DateTimeOffset ValidUntil);
-    public Task<SchoolSnapshot> SchoolAsync(CreateLessonRequest request,SchedulingActor actor,CancellationToken ct)=>
-        transport.SendAsync<SchoolSnapshot>(options.SchoolBaseUrl,"internal/v1/scheduling/snapshots",new {request,actorUserId=actor.UserId},null,ct);
+    public Task<SchoolSnapshot> SchoolAsync(CreateLessonRequest request,SchedulingActor actor,CancellationToken ct,bool allocating=true)=>
+        transport.SendAsync<SchoolSnapshot>(options.SchoolBaseUrl,"internal/v1/scheduling/snapshots",new {request,actorUserId=actor.UserId,allocating},null,ct);
     public Task<SchoolSnapshot> AccessAsync(Guid school,SchedulingActor actor,CancellationToken ct)=>
         transport.SendAsync<SchoolSnapshot>(options.SchoolBaseUrl,$"internal/v1/scheduling/access?schoolId={school:D}&actorUserId={actor.UserId:D}",null,null,ct);
     private static string Required(string url)=>Uri.TryCreate(url,UriKind.Absolute,out var uri) && uri.Scheme=="https"?url:throw SchedulingErrors.Dependency("PROVIDER_NOT_CONFIGURED");

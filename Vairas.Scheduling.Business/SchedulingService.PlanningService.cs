@@ -29,7 +29,8 @@ public sealed partial class SchedulingService
         list.AddRange(x.Issues??[]);
         return list.ToArray();
     }
-    private static RequestResponse RequestDto(SchedulingRequest x)=>new(x.Id,x.Revision,x.SchoolId,x.Status,Missing(Wire.Read<DraftInputs>(x.InputsJson)));
+    // What the owners said at save time concerns the draft only: a submitted request passed their checks again.
+    private static RequestResponse RequestDto(SchedulingRequest x)=>new(x.Id,x.Revision,x.SchoolId,x.Status,Missing(x.Status==RequestStatus.Draft?Wire.Read<DraftInputs>(x.InputsJson):Wire.Read<DraftInputs>(x.InputsJson) with {Issues=null}));
     public async Task<RequestResponse> DraftAsync(Guid? id,DraftInputs request,Guid operation,SchedulingActor actor,CancellationToken ct)
     {
         request=request with {Issues=null};
