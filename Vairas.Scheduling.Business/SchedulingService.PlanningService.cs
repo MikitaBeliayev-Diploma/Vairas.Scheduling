@@ -112,9 +112,19 @@ public sealed partial class SchedulingService
         var row=await s.FindAsync<SchedulingRequest>(x=>x.SchoolId==school && x.Id==id && x.Revision==revision,ct)??throw SchedulingErrors.Missing();
         if(row.GeneratedAt is null)throw SchedulingErrors.Missing();
         var candidates=await s.ListAsync<CandidateLesson>(x=>x.RequestId==id && x.RequestRevision==revision,ct);
+        // The reasons of an infeasible outcome were established when the proposal was generated; they are read back from the
+        // result kept with that operation, so a later read says the same as the generation did.
+        IReadOnlyList<string> issues=[];
+        if(row.Status==RequestStatus.Infeasible)
+        {
+            var generated=(await s.ListAsync<SchedulingOperation>(x=>x.SchoolId==school && x.RequestId==id && x.ActionType=="GenerateProposal" && x.Status==OperationStatus.Committed,ct))
+                .OrderByDescending(x=>x.FinishedAt).FirstOrDefault(x=>x.ResultJson.Length>0);
+            var kept=generated is null?null:Wire.Read<ProposalResponse>(generated.ResultJson);
+            issues=kept is {Revision:var r,Issues.Count:>0} && r==revision?kept.Issues:["HARD_CONSTRAINTS_UNSATISFIED"];
+        }
         CreateLessonRequest Dto(CandidateLesson x)=>new(school,x.BranchId,x.TeacherId,x.CategoryCode,x.StartsAt,x.EndsAt,x.EnrollmentId,x.StudentId,x.VehicleId,x.GroupId);
         return new(id,revision,row.Status,candidates.Where(x=>x.Kind==LessonKind.Practical).OrderBy(x=>x.StartsAt).Select(Dto).ToArray(),
-            candidates.Where(x=>x.Kind==LessonKind.Theory).OrderBy(x=>x.StartsAt).Select(Dto).ToArray(),row.Status==RequestStatus.Infeasible?["HARD_CONSTRAINTS_UNSATISFIED"]:[]);
+            candidates.Where(x=>x.Kind==LessonKind.Theory).OrderBy(x=>x.StartsAt).Select(Dto).ToArray(),issues);
     }
     public async Task<RequestResponse> RequestAsync(Guid school,Guid id,SchedulingActor actor,CancellationToken ct)
     {

@@ -115,6 +115,8 @@ public sealed class InfeasibilityTests
         Assert.That(proposal.Status,Is.EqualTo(RequestStatus.Infeasible));
         Assert.That(proposal.Issues,Is.EqualTo(new[]{"HARD_CONSTRAINTS_UNSATISFIED","TIME_OPTIONS_UNAVAILABLE"}));
         Assert.That(proposal.Lessons,Is.Empty);Assert.That(w.Store.Rows.OfType<CandidateLesson>(),Is.Empty);
+        // A later read of the proposal gives the same reasons as the generation did.
+        Assert.That((await s.ProposalAsync(w.School,draft.RequestId,1,w.Actor,default)).Issues,Is.EqualTo(proposal.Issues));
     }
     [Test]
     public async Task A_request_that_offers_fewer_times_than_lessons_says_so()
