@@ -17,6 +17,8 @@ public interface IOwners
     Task<TrainingRequirementEvidence> RequirementAsync(Guid school, Guid enrollment, LessonKind kind, SchedulingActor actor, CancellationToken ct) => throw SchedulingErrors.Dependency("TRAINING_REQUIREMENT_UNAVAILABLE");
     Task<DateTimeOffset> ConfirmAsync(SchedulingActor actor, Guid operation, string fingerprint, CancellationToken ct);
     Task ConfirmRuleScopeAsync(SchoolRuleRequest request, SchedulingActor actor, CancellationToken ct);
+    /// <summary>Every enrollment, group, teacher and vehicle a draft names must belong to its school; otherwise the call is denied.</summary>
+    Task ConfirmDraftReferencesAsync(DraftInputs draft, SchedulingActor actor, CancellationToken ct);
     /// <summary>Resolve a global user's role identifiers for deactivation reconciliation (User Management, profiles.binding.read).</summary>
     Task<UserRoleProfiles> UserProfilesAsync(Guid user, CancellationToken ct) => throw SchedulingErrors.Dependency("USER_PROFILES_UNAVAILABLE");
 }

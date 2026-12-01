@@ -24,6 +24,8 @@ public sealed partial class SchedulingService
         if(x.TeacherIds is null || x.TeacherIds.Length==0)list.Add("Teachers");
         if(x.PlanningStart is null || x.PlanningEnd is null || x.PlanningEnd<x.PlanningStart)list.Add("PlanningPeriod");
         if(x.Windows is null || x.Windows.Length==0)list.Add("TimeWindows");
+        // AC-009/AC-084: a draft with a wrong window is kept and reported, it is not refused.
+        else if(x.Windows.Any(w=>w is null || w.StartsAt>=w.EndsAt))list.Add("InvalidTimeWindow");
         return list.ToArray();
     }
     private static RequestResponse RequestDto(SchedulingRequest x)=>new(x.Id,x.Revision,x.SchoolId,x.Status,Missing(Wire.Read<DraftInputs>(x.InputsJson)));
@@ -31,10 +33,18 @@ public sealed partial class SchedulingService
     {
         var prior=await TrySaved<RequestResponse>(request.SchoolId,operation,id is null?"CreateDraft":"ReviseDraft",id,request,actor,ct);if(prior.Found)return prior.Value!;
         var access=await AdminAccess(request.SchoolId,actor,ct);
-        if(request.Windows?.Any(x=>x is null || x.StartsAt>=x.EndsAt)==true ||
-            (request.Windows?.Length??0)>1000 || (request.Recurrences?.Any(x=>x is null)??false) ||
+        if((request.Windows?.Length??0)>1000 || (request.Recurrences?.Any(x=>x is null)??false) ||
             new[]{request.EnrollmentIds,request.GroupIds,request.TeacherIds,request.VehicleIds,request.RuleVersionIds}.Any(ids=>ids is not null && (ids.Length>1000 || ids.Any(x=>x==Guid.Empty) || ids.Distinct().Count()!=ids.Length)))throw SchedulingErrors.Invalid();
         if(request.PlanningStart is DateOnly first && request.PlanningEnd is DateOnly last && last.DayNumber-first.DayNumber>=options.MaximumPlanningDays)throw SchedulingErrors.Invalid("PLANNING_HORIZON_EXCEEDED");
+        // AC-010: a foreign or unknown enrollment, group, teacher, vehicle or rule is denied when the draft is saved, not later.
+        await owners.ConfirmDraftReferencesAsync(request,actor,ct);
+        if(request.RuleVersionIds is {Length:>0} named)
+        {
+            await using var check=await store.OpenAsync(request.SchoolId,false,ct);
+            var known=(await check.ListAsync<SchedulingRuleVersion>(x=>x.SchoolId==request.SchoolId || x.SchoolId==null,ct)).Select(x=>x.Id).ToHashSet();
+            if(named.Any(x=>!known.Contains(x)))throw SchedulingErrors.Denied();
+        }
+        var reversed=request.PlanningStart is DateOnly from && request.PlanningEnd is DateOnly to && to<from;
         return await Execute(request.SchoolId,operation,id is null?"CreateDraft":"ReviseDraft",id,request,actor,access,async(s,now)=>
         {
             SchedulingRequest? previous=id is Guid key?await Latest(s,request.SchoolId,key,ct):null;
@@ -46,11 +56,11 @@ public sealed partial class SchedulingService
                 else if(previous.Status==RequestStatus.Submitted)previous.Status=RequestStatus.Superseded;
             }
             var row=new SchedulingRequest {Id=id??Guid.NewGuid(),Revision=(previous?.Revision??0)+1,SchoolId=request.SchoolId,Status=RequestStatus.Draft,
-                InputsJson=Wire.Save(request),BasisJson="",PlanningStart=request.PlanningStart,PlanningEnd=request.PlanningEnd,CreatedAt=now,CreatedByUserId=actor.UserId,SchoolRevision=access.SchoolRevision};
+                InputsJson=Wire.Save(request),BasisJson="",PlanningStart=reversed?null:request.PlanningStart,PlanningEnd=reversed?null:request.PlanningEnd,CreatedAt=now,CreatedByUserId=actor.UserId,SchoolRevision=access.SchoolRevision};
             s.Add(row);
             foreach(var enrollment in request.EnrollmentIds??[])s.Add(new SchedulingRequestEnrollment {RequestId=row.Id,RequestRevision=row.Revision,EnrollmentId=enrollment});
             foreach(var group in request.GroupIds??[])s.Add(new SchedulingRequestGroup {RequestId=row.Id,RequestRevision=row.Revision,GroupId=group});
-            foreach(var window in request.Windows??[])s.Add(new SchedulingRequestWindow {Id=Guid.NewGuid(),RequestId=row.Id,RequestRevision=row.Revision,StartsAt=window.StartsAt,EndsAt=window.EndsAt});
+            foreach(var window in (request.Windows??[]).Where(w=>w is not null && w.StartsAt<w.EndsAt))s.Add(new SchedulingRequestWindow {Id=Guid.NewGuid(),RequestId=row.Id,RequestRevision=row.Revision,StartsAt=window.StartsAt,EndsAt=window.EndsAt});
             foreach(var item in (request.TeacherIds??[]).Select(x=>(Kind:"Instructor",Id:x)).Concat((request.VehicleIds??[]).Select(x=>(Kind:"Vehicle",Id:x))).Distinct())
                 s.Add(new SchedulingRequestResource {RequestId=row.Id,RequestRevision=row.Revision,ResourceKind=item.Kind,ResourceId=item.Id});
             return RequestDto(row);
@@ -149,6 +159,10 @@ public sealed partial class SchedulingService
         var access=await AdminAccess(school,actor,ct);var (source,inputs)=await PlanningRead(school,id,request.ExpectedRevision,ct);
         // AC-088: a saved draft has no frozen basis; a proposal is generated only from a submitted snapshot.
         if(source.Status==RequestStatus.Draft || string.IsNullOrEmpty(source.BasisJson))throw SchedulingErrors.Conflict("REQUEST_NOT_SUBMITTED");
+        // AC-088: an out-of-date request and a request that already has its proposal are told apart from an unsubmitted one.
+        if(source.Status==RequestStatus.Confirmed)throw SchedulingErrors.Conflict("REQUEST_CONFIRMED");
+        if(source.Status is RequestStatus.Stale or RequestStatus.Superseded)throw SchedulingErrors.Conflict("REQUEST_STALE");
+        if(source.Status is RequestStatus.Ready or RequestStatus.Infeasible)throw SchedulingErrors.Conflict("PROPOSAL_ALREADY_GENERATED");
         var frozen=Wire.Read<PlanningBasis>(source.BasisJson);var current=await ResolvePlan(inputs,actor,ct);
         if(frozen.Plan.Version!=current.Plan.Version || source.SchoolRevision!=access.SchoolRevision)throw SchedulingErrors.Conflict("SOURCE_STALE");
         IReadOnlyList<RuleVersion> rules;
@@ -193,6 +207,7 @@ public sealed partial class SchedulingService
         var prior=await TrySaved<OperationResponse>(school,operation,"ConfirmSchedule",id,request,actor,ct);if(prior.Found)return prior.Value!;
         var access=await AdminAccess(school,actor,ct);var (source,inputs)=await PlanningRead(school,id,request.ExpectedRevision,ct);
         if(source.Status==RequestStatus.Draft || string.IsNullOrEmpty(source.BasisJson))throw SchedulingErrors.Conflict("REQUEST_NOT_SUBMITTED");
+        if(source.Status is RequestStatus.Stale or RequestStatus.Superseded)throw SchedulingErrors.Conflict("REQUEST_STALE");
         var frozen=Wire.Read<PlanningBasis>(source.BasisJson);var plan=await owners.PlanAsync(inputs,actor,ct);
         if(plan.Version!=frozen.Plan.Version || !plan.Complete || plan.SchoolId!=school || plan.ProgramVersionId!=inputs.ProgramVersionId)throw SchedulingErrors.Conflict("SOURCE_STALE");
         CandidateLesson[] candidates;

@@ -32,8 +32,9 @@ public static class DatabaseExceptionTranslator
             {
                 PostgresErrorCodes.UniqueViolation when postgres.ConstraintName is { } unique && UniqueConflicts.Contains(unique) =>
                     new ConflictException("RELATIONSHIP_CONFLICT", "The command conflicts with existing state.", exception),
+                // AC-083/AC-089: losing a race for a slot is the same generic unavailability as finding the slot taken.
                 PostgresErrorCodes.ExclusionViolation when postgres.ConstraintName is { } exclusion && ExclusionConflicts.Contains(exclusion) =>
-                    new ConflictException("RELATIONSHIP_CONFLICT", "The command conflicts with existing state.", exception),
+                    new ConflictException("RESOURCE_UNAVAILABLE", "The requested time is not available.", exception),
                 PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.LockNotAvailable =>
                     new ServiceUnavailableException("RETRY_REQUIRED", "Retry the same operation.", exception),
                 PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.CheckViolation when postgres.ConstraintName is { } name && BusinessConstraints.Contains(name) =>

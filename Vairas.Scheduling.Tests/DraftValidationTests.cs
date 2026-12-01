@@ -1,0 +1,72 @@
+using NUnit.Framework;
+using Vairas.Scheduling.Business;
+using Vairas.Scheduling.Domain;
+
+namespace Vairas.Scheduling.Tests;
+
+/// <summary>
+/// AC-009, AC-010, AC-084: a draft never keeps a resource of another school, and a draft with a wrong time window is
+/// saved with the problem named instead of being refused; such a draft cannot be submitted.
+/// </summary>
+[TestFixture,Category("Unit")]
+public sealed class DraftValidationTests
+{
+    [TestCase("enrollment")]
+    [TestCase("group")]
+    [TestCase("teacher")]
+    [TestCase("vehicle")]
+    public void A_draft_that_names_a_foreign_resource_is_denied_and_nothing_is_stored(string kind)
+    {
+        var w=new TestWorld();var foreign=Guid.NewGuid();w.ForeignReferences.Add(foreign);
+        var inputs=kind switch
+        {
+            "enrollment"=>w.Inputs with {EnrollmentIds=[foreign]},
+            "group"=>w.Inputs with {GroupIds=[foreign]},
+            "teacher"=>w.Inputs with {TeacherIds=[foreign]},
+            _=>w.Inputs with {VehicleIds=[foreign]}
+        };
+        var error=Business.ThrowsBusinessAsync(async()=>await w.Service.DraftAsync(null,inputs,Guid.NewGuid(),w.Actor,default));
+        Assert.That(error!.Code,Is.EqualTo("ACCESS_DENIED"));
+        Assert.That(w.Store.Rows.OfType<SchedulingRequest>(),Is.Empty);
+    }
+    [Test]
+    public async Task A_draft_with_a_wrong_time_window_is_saved_with_the_problem_named_and_cannot_be_submitted()
+    {
+        var w=new TestWorld();var start=DateTimeOffset.Parse("2030-01-08T10:00:00Z");
+        var draft=await w.Service.DraftAsync(null,w.Inputs with {Windows=[new(start,start.AddHours(-1))]},Guid.NewGuid(),w.Actor,default);
+        Assert.That(draft.Status,Is.EqualTo(RequestStatus.Draft));
+        Assert.That(draft.MissingItems,Does.Contain("InvalidTimeWindow"));
+        Assert.That(w.Store.Rows.OfType<SchedulingRequestWindow>(),Is.Empty,"an invalid interval is kept only in the draft inputs");
+        var error=Business.ThrowsBusinessAsync(async()=>await w.Service.SubmitAsync(w.School,draft.RequestId,new(1),Guid.NewGuid(),w.Actor,default));
+        Assert.That(error!.Code,Is.EqualTo("DRAFT_INCOMPLETE"));
+        var fixedDraft=await w.Service.DraftAsync(draft.RequestId,w.Inputs with {ExpectedRevision=1},Guid.NewGuid(),w.Actor,default);
+        Assert.That(fixedDraft.MissingItems,Is.Empty);
+    }
+    [Test]
+    public async Task A_request_made_stale_is_told_apart_from_an_unsubmitted_one()
+    {
+        var w=new TestWorld();var s=w.Service;var d=await s.DraftAsync(null,w.Inputs,Guid.NewGuid(),w.Actor,default);
+        Assert.That(Business.ThrowsBusinessAsync(async()=>await s.GenerateAsync(w.School,d.RequestId,new(1),Guid.NewGuid(),w.Actor,default))!.Code,Is.EqualTo("REQUEST_NOT_SUBMITTED"));
+        await s.SubmitAsync(w.School,d.RequestId,new(1),Guid.NewGuid(),w.Actor,default);
+        w.Store.Rows.OfType<SchedulingRequest>().Single().Status=RequestStatus.Stale;
+        Assert.That(Business.ThrowsBusinessAsync(async()=>await s.GenerateAsync(w.School,d.RequestId,new(1),Guid.NewGuid(),w.Actor,default))!.Code,Is.EqualTo("REQUEST_STALE"));
+        Assert.That(Business.ThrowsBusinessAsync(async()=>await s.ConfirmAsync(w.School,d.RequestId,new(1),Guid.NewGuid(),w.Actor,default))!.Code,Is.EqualTo("REQUEST_STALE"));
+    }
+    [Test]
+    public async Task A_draft_with_a_reversed_period_is_saved_with_the_problem_named()
+    {
+        var w=new TestWorld();
+        var draft=await w.Service.DraftAsync(null,w.Inputs with {PlanningStart=new(2030,1,9),PlanningEnd=new(2030,1,7)},Guid.NewGuid(),w.Actor,default);
+        Assert.That(draft.MissingItems,Does.Contain("PlanningPeriod"));
+        var row=w.Store.Rows.OfType<SchedulingRequest>().Single();
+        Assert.That((row.PlanningStart,row.PlanningEnd),Is.EqualTo(((DateOnly?)null,(DateOnly?)null)),"the constrained columns hold only a valid period");
+    }
+    [Test]
+    public void A_draft_that_names_an_unknown_rule_version_is_denied()
+    {
+        var w=new TestWorld();
+        var error=Business.ThrowsBusinessAsync(async()=>await w.Service.DraftAsync(null,w.Inputs with {RuleVersionIds=[Guid.NewGuid()]},Guid.NewGuid(),w.Actor,default));
+        Assert.That(error!.Code,Is.EqualTo("ACCESS_DENIED"));
+        Assert.That(w.Store.Rows.OfType<SchedulingRequest>(),Is.Empty);
+    }
+}

@@ -32,7 +32,7 @@ public sealed class ExceptionHandlingTests
         var original = Update(state, constraint);
         var translated = DatabaseExceptionTranslator.Translate(original);
         Assert.That(translated, Is.TypeOf<ConflictException>());
-        Assert.That(((BusinessException)translated!).Code, Is.EqualTo("RELATIONSHIP_CONFLICT"));
+        Assert.That(((BusinessException)translated!).Code, Is.EqualTo(state == PostgresErrorCodes.ExclusionViolation ? "RESOURCE_UNAVAILABLE" : "RELATIONSHIP_CONFLICT"));
         Assert.That(translated!.InnerException, Is.SameAs(original));
     }
 

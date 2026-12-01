@@ -28,6 +28,9 @@ internal sealed class TestWorld:IOwners,IReservationAuthority,ISchoolTransitionA
     public Task<TrainingRequirementEvidence> RequirementAsync(Guid school,Guid enrollment,LessonKind kind,SchedulingActor a,CancellationToken ct){RequirementChecks++;return Task.FromResult(new TrainingRequirementEvidence(school,enrollment,kind,RequirementOutstanding,Clock.Now.AddMinutes(1)));}
     public Task<DateTimeOffset> ConfirmAsync(SchedulingActor a,Guid op,string fingerprint,CancellationToken ct){Confirms++;return Task.FromResult(Clock.Now.AddMinutes(-1));}
     public Task ConfirmRuleScopeAsync(SchoolRuleRequest r,SchedulingActor a,CancellationToken ct)=>Task.CompletedTask;
+    public HashSet<Guid> ForeignReferences {get;}=[];
+    public Task ConfirmDraftReferencesAsync(DraftInputs d,SchedulingActor a,CancellationToken ct)=>
+        new[]{d.EnrollmentIds,d.GroupIds,d.TeacherIds,d.VehicleIds}.Any(ids=>ids?.Any(ForeignReferences.Contains)==true)?throw SchedulingErrors.Denied():Task.CompletedTask;
     public UserRoleProfiles? Profiles = null;
     public Task<UserRoleProfiles> UserProfilesAsync(Guid user,CancellationToken ct)=>Task.FromResult(Profiles??throw SchedulingErrors.Missing());
     public LessonReviewService Reviews=>new(Store,this,this,Clock);
