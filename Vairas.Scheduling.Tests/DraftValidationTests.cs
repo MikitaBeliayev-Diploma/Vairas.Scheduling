@@ -91,6 +91,17 @@ public sealed class DraftValidationTests
         Assert.That((submitted.Status,submitted.MissingItems.Count),Is.EqualTo((RequestStatus.Submitted,0)));
     }
     [Test]
+    public async Task An_ineligible_vehicle_is_named_when_the_draft_is_saved()
+    {
+        // AC-009: the vehicle the submission would refuse is a named, non-sensitive problem of the saved draft.
+        var w=new TestWorld();w.VehicleEligible=false;
+        var saved=await w.Service.DraftAsync(null,w.Inputs,Guid.NewGuid(),w.Actor,default);
+        Assert.That(saved.Status,Is.EqualTo(RequestStatus.Draft));Assert.That(saved.MissingItems,Is.EqualTo(new[]{"Planning:VEHICLE_NOT_ELIGIBLE"}));
+        w.VehicleEligible=true;
+        var corrected=await w.Service.DraftAsync(saved.RequestId,w.Inputs with {ExpectedRevision=saved.Revision},Guid.NewGuid(),w.Actor,default);
+        Assert.That(corrected.MissingItems,Is.Empty);
+    }
+    [Test]
     public async Task A_caller_cannot_plant_or_hide_problems_of_a_draft()
     {
         var w=new TestWorld();

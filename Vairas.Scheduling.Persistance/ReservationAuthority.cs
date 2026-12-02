@@ -9,6 +9,14 @@ public sealed class ReservationAuthority(string connection) : IReservationAuthor
     public async Task<IReadOnlyList<Session>> ReadAsync(Guid school,IReadOnlyCollection<Guid> students,DateTimeOffset from,DateTimeOffset to,CancellationToken ct,IReadOnlyCollection<Guid>? instructors=null,IReadOnlyCollection<Guid>? vehicles=null)
     {
         if(string.IsNullOrWhiteSpace(connection))throw SchedulingErrors.Dependency("RESERVATION_AUTHORITY_UNAVAILABLE");
+        // AC-096: any failure to read the cross-school authority (connection, credentials, permissions) fails closed as a
+        // non-disclosing 503; the caller's transaction is rolled back and nothing is allocated.
+        try { return await ReadCoreAsync(school,students,from,to,ct,instructors,vehicles); }
+        catch(Exception e) when(e is NpgsqlException or TimeoutException or System.Net.Sockets.SocketException && !ct.IsCancellationRequested)
+        { throw SchedulingErrors.Dependency("RESERVATION_AUTHORITY_UNAVAILABLE"); }
+    }
+    private async Task<IReadOnlyList<Session>> ReadCoreAsync(Guid school,IReadOnlyCollection<Guid> students,DateTimeOffset from,DateTimeOffset to,CancellationToken ct,IReadOnlyCollection<Guid>? instructors,IReadOnlyCollection<Guid>? vehicles)
+    {
         await using var db=new NpgsqlConnection(connection);await db.OpenAsync(ct);
         await using var command=new NpgsqlCommand("""
             SELECT l.id,l.school_id,l.kind::text,l.teacher_id,l.branch_id,l.vehicle_id,l.student_id,l.group_id,l.category_code,l.starts_at,l.ends_at,

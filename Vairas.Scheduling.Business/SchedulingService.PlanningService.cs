@@ -81,7 +81,20 @@ public sealed partial class SchedulingService
         try
         {
             var plan=await owners.PlanAsync(draft,actor,ct);
-            return plan.Complete && plan.ProgramVersionId==draft.ProgramVersionId?null:["Planning:PLANNING_INPUTS_INCOMPLETE"];
+            if(!plan.Complete || plan.ProgramVersionId!=draft.ProgramVersionId)return ["Planning:PLANNING_INPUTS_INCOMPLETE"];
+            // AC-009: an ineligible vehicle (category, instructor assignment, status) is named at draft time, as the
+            // submission would refuse it. Each vehicle/instructor/branch/category combination is asked once.
+            var now=clock.GetUtcNow();
+            foreach(var option in (plan.Demands??[]).Where(d=>d?.Kind==LessonKind.Practical).SelectMany(d=>d.Options??[]).Where(o=>o?.VehicleId is not null)
+                .DistinctBy(o=>(o.VehicleId,o.TeacherId,o.BranchId,o.Category)).Take(50))
+            {
+                VehicleSnapshot vehicle;
+                try{vehicle=await owners.VehicleAsync(option,ct);}
+                catch(ForbiddenException){return ["Planning:VEHICLE_NOT_ELIGIBLE"];}
+                if(vehicle.VehicleId!=option.VehicleId || vehicle.SchoolId!=option.SchoolId || vehicle.Revision<1 || vehicle.ValidUntil<=now || !vehicle.GateSupported)return ["Planning:CHECK_UNAVAILABLE"];
+                if(!vehicle.Eligible || vehicle.TeacherId!=option.TeacherId || vehicle.BranchId!=option.BranchId || vehicle.Category!=option.Category)return ["Planning:VEHICLE_NOT_ELIGIBLE"];
+            }
+            return null;
         }
         catch(UnprocessableEntityException e){return ["Planning:"+e.Code];}
         catch(ConflictException e){return ["Planning:"+e.Code];}
