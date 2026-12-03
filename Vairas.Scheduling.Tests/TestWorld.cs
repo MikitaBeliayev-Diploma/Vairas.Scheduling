@@ -30,8 +30,10 @@ internal sealed class TestWorld:IOwners,IReservationAuthority,ISchoolTransitionA
     public Task<DateTimeOffset> ConfirmAsync(SchedulingActor a,Guid op,string fingerprint,CancellationToken ct){Confirms++;return Task.FromResult(Clock.Now.AddMinutes(-1));}
     public Task ConfirmRuleScopeAsync(SchoolRuleRequest r,SchedulingActor a,CancellationToken ct)=>Task.CompletedTask;
     public HashSet<Guid> ForeignReferences {get;}=[];
-    public Task ConfirmDraftReferencesAsync(DraftInputs d,SchedulingActor a,CancellationToken ct)=>
-        new[]{d.EnrollmentIds,d.GroupIds,d.TeacherIds,d.VehicleIds}.Any(ids=>ids?.Any(ForeignReferences.Contains)==true)?throw SchedulingErrors.Denied():Task.CompletedTask;
+    public HashSet<Guid> EndedTeachers{get;}=[];
+    public Task<string[]> ConfirmDraftReferencesAsync(DraftInputs d,SchedulingActor a,CancellationToken ct)=>
+        new[]{d.EnrollmentIds,d.GroupIds,d.TeacherIds,d.VehicleIds}.Any(ids=>ids?.Any(ForeignReferences.Contains)==true)?throw SchedulingErrors.Denied():
+        Task.FromResult((d.TeacherIds??[]).Any(EndedTeachers.Contains)?new[]{"Planning:TEACHER_NOT_CURRENT"}:Array.Empty<string>());
     public UserRoleProfiles? Profiles = null;
     public Task<UserRoleProfiles> UserProfilesAsync(Guid user,CancellationToken ct)=>Task.FromResult(Profiles??throw SchedulingErrors.Missing());
     public LessonReviewService Reviews=>new(Store,this,this,Clock);

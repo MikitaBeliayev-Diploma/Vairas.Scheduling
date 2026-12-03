@@ -16,6 +16,7 @@ public sealed partial class SchedulingService
     }
     private static async Task<SchedulingRequest> Latest(ISchedulingSession s,Guid school,Guid id,CancellationToken ct) =>
         (await s.ListAsync<SchedulingRequest>(x=>x.Id==id && x.SchoolId==school,ct)).OrderByDescending(x=>x.Revision).FirstOrDefault()??throw SchedulingErrors.Missing();
+    private bool TooLong(DraftInputs x)=>x.PlanningStart is DateOnly first && x.PlanningEnd is DateOnly last && last.DayNumber-first.DayNumber>=options.MaximumPlanningDays;
     private static string[] Missing(DraftInputs x)
     {
         var list=new List<string>();
@@ -38,9 +39,12 @@ public sealed partial class SchedulingService
         var access=await AdminAccess(request.SchoolId,actor,ct);
         if((request.Windows?.Length??0)>1000 || (request.Recurrences?.Any(x=>x is null)??false) ||
             new[]{request.EnrollmentIds,request.GroupIds,request.TeacherIds,request.VehicleIds,request.RuleVersionIds}.Any(ids=>ids is not null && (ids.Length>1000 || ids.Any(x=>x==Guid.Empty) || ids.Distinct().Count()!=ids.Length)))throw SchedulingErrors.Invalid();
-        if(request.PlanningStart is DateOnly first && request.PlanningEnd is DateOnly last && last.DayNumber-first.DayNumber>=options.MaximumPlanningDays)throw SchedulingErrors.Invalid("PLANNING_HORIZON_EXCEEDED");
+        // AC-084: a planning period longer than allowed is a problem of the draft, kept with it; the submission refuses it.
+        var early=new List<string>();
+        if(TooLong(request))early.Add("Planning:PLANNING_HORIZON_EXCEEDED");
         // AC-010: a foreign or unknown enrollment, group, teacher, vehicle or rule is denied when the draft is saved, not later.
-        await owners.ConfirmDraftReferencesAsync(request,actor,ct);
+        // An own teacher who cannot be planned now (AC-009) is named instead.
+        early.AddRange(await owners.ConfirmDraftReferencesAsync(request,actor,ct));
         if(request.RuleVersionIds is {Length:>0} named)
         {
             await using var check=await store.OpenAsync(request.SchoolId,false,ct);
@@ -48,7 +52,7 @@ public sealed partial class SchedulingService
             if(named.Any(x=>!known.Contains(x)))throw SchedulingErrors.Denied();
         }
         var reversed=request.PlanningStart is DateOnly from && request.PlanningEnd is DateOnly to && to<from;
-        var stored=request with {Issues=await DraftIssues(request,actor,ct)};
+        var stored=request with {Issues=early.Count>0?early.ToArray():await DraftIssues(request,actor,ct)};
         return await Execute(request.SchoolId,operation,id is null?"CreateDraft":"ReviseDraft",id,request,actor,access,async(s,now)=>
         {
             SchedulingRequest? previous=id is Guid key?await Latest(s,request.SchoolId,key,ct):null;
@@ -99,6 +103,9 @@ public sealed partial class SchedulingService
         catch(UnprocessableEntityException e){return ["Planning:"+e.Code];}
         catch(ConflictException e){return ["Planning:"+e.Code];}
         catch(NotFoundException){return ["Planning:PROGRAMME_OR_TRAINING_NOT_FOUND"];}
+        // References were confirmed as this school's when the draft was saved; an owner refusing one now means it cannot be
+        // planned (for example an enrollment without an active group association), which the draft names (AC-009).
+        catch(ForbiddenException){return ["Planning:ENROLLMENT_NOT_ELIGIBLE"];}
         catch(ServiceUnavailableException){return ["Planning:CHECK_UNAVAILABLE"];}
     }
     public async Task<DraftInputs> RequestInputsAsync(Guid school, Guid id, SchedulingActor actor, CancellationToken ct)
@@ -153,6 +160,7 @@ public sealed partial class SchedulingService
         // What the owners said when the draft was saved is advice; the submission asks them again.
         inputs=inputs with {Issues=null};
         if(Missing(inputs).Length>0)throw SchedulingErrors.Invalid("DRAFT_INCOMPLETE");
+        if(TooLong(inputs))throw SchedulingErrors.Invalid("PLANNING_HORIZON_EXCEEDED");
         var plan=await owners.PlanAsync(inputs,actor,ct);
         if(plan.Demands is null || plan.Demands.Any(x=>x is null || x.Options is null || x.Options.Any(o=>o is null)) || !plan.Complete || plan.SchoolId!=inputs.SchoolId || plan.ProgramVersionId!=inputs.ProgramVersionId || string.IsNullOrWhiteSpace(plan.Version) || plan.Demands.Select(x=>x.DemandId).Distinct().Count()!=plan.Demands.Length)throw SchedulingErrors.Dependency("PLANNING_INPUTS_UNAVAILABLE");
         if(plan.Demands.Length==0)throw new UnprocessableEntityException("NO_REMAINING_TRAINING_DEMAND");

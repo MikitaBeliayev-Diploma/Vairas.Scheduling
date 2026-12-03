@@ -41,15 +41,22 @@ public sealed class Owners(IDependencyTransport transport,IOptions<DependencyOpt
         // Only a confirmed lesson action carries a confirmation the Chat service can vouch for.
         throw new UnprocessableEntityException("CONFIRMATION_INVALID");
     }
-    public async Task ConfirmDraftReferencesAsync(DraftInputs draft,SchedulingActor actor,CancellationToken ct)
+    public async Task<string[]> ConfirmDraftReferencesAsync(DraftInputs draft,SchedulingActor actor,CancellationToken ct)
     {
+        var issues=new List<string>();
         if((draft.EnrollmentIds?.Length??0)+(draft.GroupIds?.Length??0)+(draft.TeacherIds?.Length??0)>0)
         {
             var result=await transport.SendAsync<DraftReferences>(options.SchoolBaseUrl,"internal/v1/scheduling/planning-references",
                 new {schoolId=draft.SchoolId,actorUserId=actor.UserId,enrollmentIds=draft.EnrollmentIds??[],groupIds=draft.GroupIds??[],teacherIds=draft.TeacherIds??[]},null,ct);
             if(!result.Allowed || result.SchoolId!=draft.SchoolId || result.ActorUserId!=actor.UserId)throw SchedulingErrors.Denied();
+            if(result.IneligibleTeacherIds is {Length:>0} ended)
+            {
+                if(ended.Any(x=>!(draft.TeacherIds??[]).Contains(x)))throw SchedulingErrors.Dependency("INVALID_REFERENCE_BASIS");
+                issues.Add("Planning:TEACHER_NOT_CURRENT");
+            }
         }
         foreach(var vehicle in (draft.VehicleIds??[]).Distinct())await RequireOwnershipAsync(draft.SchoolId,vehicle,ct);
+        return issues.ToArray();
     }
     public async Task ConfirmRuleScopeAsync(SchoolRuleRequest request,SchedulingActor actor,CancellationToken ct)
     {
@@ -59,6 +66,6 @@ public sealed class Owners(IDependencyTransport transport,IOptions<DependencyOpt
         if(!result.Allowed || result.SchoolId!=request.SchoolId || result.ActorUserId!=actor.UserId || result.ScopeKind!=request.ScopeKind || result.ScopeResourceId!=request.ScopeResourceId)throw SchedulingErrors.Denied();
     }
     public Task<SchoolDecision> DecisionAsync(Guid school,Guid operation,CancellationToken ct)=>transport.SendAsync<SchoolDecision>(options.SchoolBaseUrl,$"internal/v1/scheduling/coordination/{operation:D}?schoolId={school:D}",null,null,ct);
-    private sealed record DraftReferences(bool Allowed,Guid SchoolId,Guid ActorUserId);
+    private sealed record DraftReferences(bool Allowed,Guid SchoolId,Guid ActorUserId,Guid[]? IneligibleTeacherIds=null);
     private sealed record RuleScope(bool Allowed,Guid SchoolId,Guid ActorUserId,string ScopeKind,Guid? ScopeResourceId);
 }

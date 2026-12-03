@@ -23,7 +23,7 @@ internal sealed class ConfirmedOwners(TestWorld fixture) : IOwners
     public Task<AssessmentEvidence> AssessmentAsync(AssessmentRequest r,SchedulingActor a,CancellationToken ct)=>fixture.AssessmentAsync(r,a,ct);
     public Task<TrainingRequirementEvidence> RequirementAsync(Guid school,Guid enrollment,LessonKind kind,SchedulingActor a,CancellationToken ct)=>fixture.RequirementAsync(school,enrollment,kind,a,ct);
     public Task ConfirmRuleScopeAsync(SchoolRuleRequest r,SchedulingActor a,CancellationToken ct)=>fixture.ConfirmRuleScopeAsync(r,a,ct);
-    public Task ConfirmDraftReferencesAsync(DraftInputs d,SchedulingActor a,CancellationToken ct)=>fixture.ConfirmDraftReferencesAsync(d,a,ct);
+    public Task<string[]> ConfirmDraftReferencesAsync(DraftInputs d,SchedulingActor a,CancellationToken ct)=>fixture.ConfirmDraftReferencesAsync(d,a,ct);
     public async Task<DateTimeOffset> ConfirmAsync(SchedulingActor actor,Guid operation,string fingerprint,CancellationToken ct)
     {
         if(!Permission)throw new UnprocessableEntityException("CONFIRMATION_INVALID");

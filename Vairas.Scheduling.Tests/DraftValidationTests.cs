@@ -102,6 +102,24 @@ public sealed class DraftValidationTests
         Assert.That(corrected.MissingItems,Is.Empty);
     }
     [Test]
+    public async Task Own_but_currently_ineligible_inputs_are_saved_as_named_problems_and_refused_at_submission()
+    {
+        // AC-009 / AC-084: an instructor whose membership ended, a planning period beyond the limit and an enrollment the
+        // owner cannot plan are problems of the draft: it is saved, versioned and unsubmitted, and the submission refuses it.
+        var w=new TestWorld();w.EndedTeachers.Add(w.Teacher);
+        var ended=await w.Service.DraftAsync(null,w.Inputs,Guid.NewGuid(),w.Actor,default);
+        Assert.That((ended.Status,ended.MissingItems.Single()),Is.EqualTo((RequestStatus.Draft,"Planning:TEACHER_NOT_CURRENT")));
+        w.EndedTeachers.Clear();
+        var longPeriod=await w.Service.DraftAsync(null,w.Inputs with {PlanningEnd=new DateOnly(2030,6,1)},Guid.NewGuid(),w.Actor,default);
+        Assert.That(longPeriod.MissingItems,Is.EqualTo(new[]{"Planning:PLANNING_HORIZON_EXCEEDED"}));
+        var refused=Business.ThrowsBusinessAsync(async()=>await w.Service.SubmitAsync(w.School,longPeriod.RequestId,new(longPeriod.Revision),Guid.NewGuid(),w.Actor,default));
+        Assert.That(refused.Code,Is.EqualTo("PLANNING_HORIZON_EXCEEDED"));
+        w.PlanRefusal=new ForbiddenException("ACCESS_DENIED");
+        var notEligible=await w.Service.DraftAsync(null,w.Inputs,Guid.NewGuid(),w.Actor,default);
+        Assert.That(notEligible.MissingItems,Is.EqualTo(new[]{"Planning:ENROLLMENT_NOT_ELIGIBLE"}));
+        Assert.That(w.Store.Rows.OfType<Lesson>(),Is.Empty);
+    }
+    [Test]
     public async Task A_caller_cannot_plant_or_hide_problems_of_a_draft()
     {
         var w=new TestWorld();
