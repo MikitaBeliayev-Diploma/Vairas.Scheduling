@@ -13,7 +13,7 @@ internal sealed class TestWorld:IOwners,IReservationAuthority,ISchoolTransitionA
     public long SchoolRevision=1,MembershipRevision=1;public int Reads,Confirms;public string PlanVersion="1";
     public SchoolDecision? Decision;public Participant[] Participants;public LearningPlan? PlanOverride;public BusinessException? PlanRefusal {get;set;}
     public TestWorld(){Actor=Actor with {TeacherId=Teacher,StudentId=Student};Participants=[new(Enrollment,Student)];SeedRules();}
-    public SchedulingService Service=>new(Store,this,this,Clock,new(){SyntheticMode=true});
+    public SchedulingService Service=>new(Store,this,this,Clock,new());
     public GateService Gates=>new(Store,this,this,Clock,this);
     public CreateLessonRequest Practical(DateTimeOffset? start=null)=>new(School,Branch,Teacher,"B",start??DateTimeOffset.Parse("2030-01-07T08:00:00Z"),(start??DateTimeOffset.Parse("2030-01-07T08:00:00Z")).AddMinutes(45),Enrollment,Student,Vehicle);
     public CreateLessonRequest Theory(DateTimeOffset? start=null)=>Practical(start) with {EnrollmentId=null,StudentId=null,VehicleId=null,GroupId=Group};

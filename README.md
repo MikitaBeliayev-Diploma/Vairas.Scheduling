@@ -30,7 +30,7 @@ Options are bound and validated at startup (`Configuration/ConfigureOptions.cs`)
 | `ConnectionStrings:Outbox` / `ConnectionStrings:ReservationAuthority` | only when `Outbox:Enabled` / `Inbox:Enabled` |
 | `Authentication` | HTTPS `Authority` and `Issuer`, audiences, `WorkloadClients` allowlist |
 | `Dependencies` | HTTPS `AuthBaseUrl`, `UserManagementBaseUrl`, `SchoolBaseUrl`; `ClientId`/`ClientSecret`/`Scope` |
-| `Scheduling` | limits; `SyntheticMode` is rejected in Production |
+| `Scheduling` | limits and `ConfirmedLessonActionsEnabled`; the cross-school learner conflict check is always on and has no switch |
 | `Outbox`, `Inbox` | broker `ConnectionString`, topics; disabled integrations need no credentials |
 
 ## Run locally

@@ -41,7 +41,7 @@ internal sealed class PostgresFixture:IAsyncDisposable
     public SchedulingDbContext OwnerDb()=>new(new DbContextOptionsBuilder<SchedulingDbContext>().UseScheduling(Owner).Options);
     public SchedulingStore Store=>new(new PooledDbContextFactory<SchedulingDbContext>(new DbContextOptionsBuilder<SchedulingDbContext>().UseScheduling(Runtime).Options));
     public ReservationAuthority Reader=>new(Authority);
-    public SchedulingService Service(TestWorld w)=>new(Store,w,Reader,w.Clock,new(){SyntheticMode=true});
+    public SchedulingService Service(TestWorld w)=>new(Store,w,Reader,w.Clock,new());
     public GateService Gates(TestWorld w)=>new(Store,w,Reader,w.Clock,w);
     public static async Task Sql(string connection,string sql){await using var db=new NpgsqlConnection(connection);await db.OpenAsync();await using var command=new NpgsqlCommand(sql,db);await command.ExecuteNonQueryAsync();}
     public static async Task<object?> Scalar(string connection,string sql){await using var db=new NpgsqlConnection(connection);await db.OpenAsync();await using var command=new NpgsqlCommand(sql,db);return await command.ExecuteScalarAsync();}

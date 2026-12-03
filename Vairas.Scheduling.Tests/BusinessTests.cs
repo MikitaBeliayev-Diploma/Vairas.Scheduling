@@ -179,15 +179,12 @@ public sealed class BusinessTests
         using(CorrelationScope.Begin(new string('x',300)))Assert.That(CorrelationScope.Current!.Length,Is.EqualTo(128));
     }
     [Test]
-    public void Real_person_cross_school_processing_stays_disabled_until_it_is_approved()
+    public void Cross_school_learner_conflict_check_always_runs_with_default_options()
     {
-        // AC-099: outside the synthetic prototype, cross-school processing is refused until the privacy decisions are approved.
-        var w=new TestWorld();var gated=new SchedulingService(w.Store,w,w,w.Clock,new(){SyntheticMode=false,RealPersonProcessingApproved=false});
-        var error=Business.ThrowsBusinessAsync(async()=>await gated.CreateAsync(w.Practical(),LessonKind.Practical,Guid.NewGuid(),w.Actor,default));
-        Assert.That(error.Code,Is.EqualTo("CROSS_SCHOOL_PROCESSING_DISABLED"));Assert.That(error.HttpStatus(),Is.EqualTo(503));
-        Assert.That(w.Reads,Is.Zero,"No global availability lookup before approval.");Assert.That(w.Store.Rows.OfType<Lesson>(),Is.Empty);
-        var approved=new SchedulingService(w.Store,w,w,w.Clock,new(){SyntheticMode=false,RealPersonProcessingApproved=true});
-        Assert.DoesNotThrowAsync(async()=>await approved.CreateAsync(w.Practical(),LessonKind.Practical,Guid.NewGuid(),w.Actor,default));
+        // AC-018/AC-083/AC-099: no configuration switch exists; default options check the learner across all schools before committing.
+        var w=new TestWorld();var service=new SchedulingService(w.Store,w,w,w.Clock,new());
+        Assert.DoesNotThrowAsync(async()=>await service.CreateAsync(w.Practical(),LessonKind.Practical,Guid.NewGuid(),w.Actor,default));
+        Assert.That(w.Reads,Is.GreaterThan(0),"The global availability lookup ran.");Assert.That(w.Store.Rows.OfType<Lesson>(),Has.Exactly(1).Items);
     }
     [TestCase("denied"),TestCase("vehicle"),TestCase("gate"),TestCase("expired"),TestCase("roster"),TestCase("barrier")]
     public void Untrusted_or_missing_authority_cannot_reach_global_lookup(string mode)

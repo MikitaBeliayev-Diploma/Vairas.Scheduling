@@ -5,11 +5,8 @@ namespace Vairas.Scheduling.Business;
 /// <summary>Transactional commands use trusted owner snapshots and one authoritative claim ledger.</summary>
 public sealed partial class SchedulingService(ISchedulingStore store, IOwners owners, IReservationAuthority authority, TimeProvider clock, SchedulingOptions options) : ISchedulingService
 {
-    private void Admission(SchedulingActor actor)
-    {
-        SchedulingRules.Fresh(actor,clock.GetUtcNow());
-        if(!options.RealPersonProcessingApproved && !options.SyntheticMode)throw SchedulingErrors.Dependency("CROSS_SCHOOL_PROCESSING_DISABLED");
-    }
+    // AC-018/AC-083/AC-099: the global learner conflict check across all schools is always on; no configuration disables it.
+    private void Admission(SchedulingActor actor) => SchedulingRules.Fresh(actor,clock.GetUtcNow());
     private async Task<SchoolSnapshot> Authorize(CreateLessonRequest request,LessonKind kind,SchedulingActor actor,CancellationToken ct,bool requireVehicle=true,bool allocating=true)
     {
         Admission(actor);SchedulingRules.Shape(request,kind);

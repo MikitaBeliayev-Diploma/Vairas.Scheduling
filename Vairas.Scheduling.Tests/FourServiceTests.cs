@@ -46,7 +46,7 @@ public sealed class FourServiceTests
         var settings=new Dictionary<string,string?>
         {
             ["ConnectionStrings:Scheduling"]=pg.Runtime,["ConnectionStrings:ReservationAuthority"]=pg.Authority,
-            ["Scheduling:SyntheticMode"]="true",["Dependencies:ClientSecret"]=env.Secret,["Dependencies:Scope"]="identity.validate school.scheduling.read school.coordination.read",
+            ["Dependencies:ClientSecret"]=env.Secret,["Dependencies:Scope"]="identity.validate school.scheduling.read school.coordination.read",
             ["Authentication:WorkloadClients:school-management:0"]="scheduling.school-gate"
         };
         factory=new(settings,env);api=factory.CreateClient(new(){BaseAddress=new("https://localhost:7300")});env.Scheduling=api;

@@ -34,7 +34,7 @@ internal sealed class SideChannelHost : WebApplicationFactory<SchedulingProgram>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing"); builder.UseContentRoot(Path.Combine(PostgresFixture.Root, "Vairas.Scheduling"));
-        builder.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Scheduling"] = "Host=unused.invalid", ["Scheduling:SyntheticMode"] = "true" }));
+        builder.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Scheduling"] = "Host=unused.invalid" }));
         builder.ConfigureTestServices(services =>
         {
             services.AddScoped<ISchedulingService>(_ => World.Service); services.AddScoped<ISchedulingPreviewService>(_ => World.Service);

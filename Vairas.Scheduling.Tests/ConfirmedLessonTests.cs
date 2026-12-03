@@ -17,7 +17,7 @@ public sealed class ConfirmedLessonTests
     private PostgresFixture pg=null!;
     [OneTimeSetUp] public async Task Start(){pg=new();await pg.Start();}
     [OneTimeTearDown] public async Task Stop(){await pg.DisposeAsync();}
-    private SchedulingService Service(TestWorld w,ConfirmedOwners owners)=>new(pg.Store,owners,pg.Reader,w.Clock,new(){SyntheticMode=true,ConfirmedLessonActionsEnabled=true});
+    private SchedulingService Service(TestWorld w,ConfirmedOwners owners)=>new(pg.Store,owners,pg.Reader,w.Clock,new(){ConfirmedLessonActionsEnabled=true});
     private static LessonAction Action(LessonPreviewResponse preview,TestWorld w)
     {
         var b=new LessonActionBinding(w.School,Guid.NewGuid(),Guid.NewGuid(),Guid.NewGuid(),w.Actor.IdentityId,w.Actor.UserId,Guid.NewGuid(),preview.Kind,new('a',64),LessonActions.Digest(preview.Kind,preview.Arguments,preview.SourceRevisions));
