@@ -120,6 +120,14 @@ public sealed class DraftValidationTests
         Assert.That(w.Store.Rows.OfType<Lesson>(),Is.Empty);
     }
     [Test]
+    public async Task Problems_named_by_different_owners_are_kept_together()
+    {
+        // R.33: the draft lists every problem at once, not only the first one found.
+        var w=new TestWorld();w.EndedTeachers.Add(w.Teacher);w.VehicleEligible=false;
+        var saved=await w.Service.DraftAsync(null,w.Inputs,Guid.NewGuid(),w.Actor,default);
+        Assert.That(saved.MissingItems,Is.EquivalentTo(new[]{"Planning:TEACHER_NOT_CURRENT","Planning:VEHICLE_NOT_ELIGIBLE"}));
+    }
+    [Test]
     public async Task A_caller_cannot_plant_or_hide_problems_of_a_draft()
     {
         var w=new TestWorld();

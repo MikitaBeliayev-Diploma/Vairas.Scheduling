@@ -52,7 +52,10 @@ public sealed partial class SchedulingService
             if(named.Any(x=>!known.Contains(x)))throw SchedulingErrors.Denied();
         }
         var reversed=request.PlanningStart is DateOnly from && request.PlanningEnd is DateOnly to && to<from;
-        var stored=request with {Issues=early.Count>0?early.ToArray():await DraftIssues(request,actor,ct)};
+        // R.33: every problem the owners name is kept together: references and period from School and Scheduling, the
+        // programme check of Learning Tracking and the vehicle checks of Vehicle Management.
+        var all=early.Concat(await DraftIssues(request,actor,ct)??[]).Distinct().ToArray();
+        var stored=request with {Issues=all.Length>0?all:null};
         return await Execute(request.SchoolId,operation,id is null?"CreateDraft":"ReviseDraft",id,request,actor,access,async(s,now)=>
         {
             SchedulingRequest? previous=id is Guid key?await Latest(s,request.SchoolId,key,ct):null;
@@ -88,17 +91,17 @@ public sealed partial class SchedulingService
             if(!plan.Complete || plan.ProgramVersionId!=draft.ProgramVersionId)return ["Planning:PLANNING_INPUTS_INCOMPLETE"];
             // AC-009: an ineligible vehicle (category, instructor assignment, status) is named at draft time, as the
             // submission would refuse it. Each vehicle/instructor/branch/category combination is asked once.
-            var now=clock.GetUtcNow();
+            var now=clock.GetUtcNow();var issues=new List<string>();
             foreach(var option in (plan.Demands??[]).Where(d=>d?.Kind==LessonKind.Practical).SelectMany(d=>d.Options??[]).Where(o=>o?.VehicleId is not null)
                 .DistinctBy(o=>(o.VehicleId,o.TeacherId,o.BranchId,o.Category)).Take(50))
             {
                 VehicleSnapshot vehicle;
                 try{vehicle=await owners.VehicleAsync(option,ct);}
-                catch(ForbiddenException){return ["Planning:VEHICLE_NOT_ELIGIBLE"];}
-                if(vehicle.VehicleId!=option.VehicleId || vehicle.SchoolId!=option.SchoolId || vehicle.Revision<1 || vehicle.ValidUntil<=now || !vehicle.GateSupported)return ["Planning:CHECK_UNAVAILABLE"];
-                if(!vehicle.Eligible || vehicle.TeacherId!=option.TeacherId || vehicle.BranchId!=option.BranchId || vehicle.Category!=option.Category)return ["Planning:VEHICLE_NOT_ELIGIBLE"];
+                catch(ForbiddenException){issues.Add("Planning:VEHICLE_NOT_ELIGIBLE");continue;}
+                if(vehicle.VehicleId!=option.VehicleId || vehicle.SchoolId!=option.SchoolId || vehicle.Revision<1 || vehicle.ValidUntil<=now || !vehicle.GateSupported)issues.Add("Planning:CHECK_UNAVAILABLE");
+                else if(!vehicle.Eligible || vehicle.TeacherId!=option.TeacherId || vehicle.BranchId!=option.BranchId || vehicle.Category!=option.Category)issues.Add("Planning:VEHICLE_NOT_ELIGIBLE");
             }
-            return null;
+            return issues.Count>0?issues.Distinct().ToArray():null;
         }
         catch(UnprocessableEntityException e){return ["Planning:"+e.Code];}
         catch(ConflictException e){return ["Planning:"+e.Code];}
