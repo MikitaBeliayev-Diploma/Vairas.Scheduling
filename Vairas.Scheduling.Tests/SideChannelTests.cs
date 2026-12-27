@@ -217,7 +217,8 @@ public sealed class SideChannelTests
         }
         var reference = observed["own-learner-overlap"];
         Assert.That(reference.Status, Is.EqualTo(409));
-        Assert.That(reference.Body, Does.Contain("\"code\":\"RESOURCE_UNAVAILABLE\""));
+        Assert.That(reference.Body, Does.Contain("\"code\":\"RESOURCE_CONFLICT\""));
+        Assert.That(reference.Body, Does.Contain("\"reason\":\"RESOURCE_UNAVAILABLE\""));
         foreach (var (name, value) in observed)
         {
             Assert.That(value, Is.EqualTo(reference), name);

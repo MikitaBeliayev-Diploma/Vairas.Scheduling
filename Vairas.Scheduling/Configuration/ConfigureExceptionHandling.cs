@@ -11,17 +11,17 @@ public static class ConfigureExceptionHandling
             options.InvalidModelStateResponseFactory = context => new BadRequestObjectResult(
                 new ProblemDetails
                 {
-                    Status = 400,
-                    Title = "The request is invalid.",
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = ApiConstants.InvalidRequestTitle,
                     Extensions =
                     {
-                        { "code", "VALIDATION_FAILED" },
-                        { "correlationId", CorrelationMiddleware.Id(context.HttpContext) },
+                        { ApiConstants.ProblemCodeField, ApiErrorCodes.ValidationFailed },
+                        { ApiConstants.ProblemCorrelationIdField, CorrelationMiddleware.Id(context.HttpContext) },
                     },
                 }
             )
             {
-                ContentTypes = { "application/problem+json" },
+                ContentTypes = { ApiConstants.ProblemContentType },
             }
         );
         services.AddProblemDetails();

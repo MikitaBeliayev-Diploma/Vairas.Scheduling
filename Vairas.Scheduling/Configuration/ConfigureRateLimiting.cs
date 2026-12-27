@@ -22,7 +22,12 @@ public static class ConfigureRateLimiting
                     context.HttpContext.Request.RouteValues["schoolId"]
                 );
                 context.HttpContext.Response.Headers.RetryAfter = "60";
-                await context.HttpContext.WriteProblemAsync(429, "RATE_LIMIT_EXCEEDED", "Query limit exceeded.", ct);
+                await context.HttpContext.WriteProblemAsync(
+                    StatusCodes.Status429TooManyRequests,
+                    ApiErrorCodes.RateLimitExceeded,
+                    ApiConstants.QueryLimitExceededTitle,
+                    ct
+                );
             };
         });
         return services;

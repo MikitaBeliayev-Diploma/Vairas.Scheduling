@@ -62,7 +62,7 @@ public sealed class ApiDocumentTransformer : IOpenApiDocumentTransformer
                         new OpenApiResponse
                         {
                             Description =
-                                "ProblemDetails with stable code and correlationId; another school's state is never disclosed.",
+                                "ProblemDetails with stable code and correlationId; a refusal on /api/v1 also carries reason, the stable code of what exactly was refused. Another school's state is never disclosed.",
                         }
                     );
                 }
