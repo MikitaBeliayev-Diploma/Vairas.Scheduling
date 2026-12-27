@@ -1,11 +1,7 @@
-extern alias SchedulingContracts;
 using System.Security.Claims;
 using System.Text.Json;
 using NUnit.Framework;
 using Vairas.Scheduling.Business;
-using LessonAction = SchedulingContracts::Vairas.ConfirmedActions.LessonAction;
-using LessonActionBinding = SchedulingContracts::Vairas.ConfirmedActions.LessonActionBinding;
-using LessonActions = SchedulingContracts::Vairas.ConfirmedActions.LessonActions;
 
 namespace Vairas.Scheduling.Tests;
 

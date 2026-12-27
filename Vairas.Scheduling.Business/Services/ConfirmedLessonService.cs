@@ -1,6 +1,3 @@
-using System.Text.Json;
-using Vairas.ConfirmedActions;
-
 namespace Vairas.Scheduling.Business.Services;
 
 /// <summary>
@@ -10,7 +7,7 @@ public sealed class ConfirmedLessonService(
     IUnitOfWork unitOfWork,
     ISchedulingOperationRepository schedulingOperationRepository,
     ILessonService lessonService,
-    IOwners owners,
+    IChatBackendClient chatBackendClient,
     TimeProvider clock,
     SchedulingOptions options
 ) : IConfirmedLessonService
@@ -86,7 +83,7 @@ public sealed class ConfirmedLessonService(
     {
         LessonActions.Validate(action);
         var b = action.Binding;
-        var authorization = await owners.AuthorizeActionAsync(new(action, true), ct);
+        var authorization = await chatBackendClient.AuthorizeActionAsync(new(action, true), ct);
         if (!authorization.Allowed || authorization.ConfirmedAt is null)
         {
             throw new ForbiddenException(FailureReasons.AccessDenied);

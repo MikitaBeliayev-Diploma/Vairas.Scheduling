@@ -1,10 +1,6 @@
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
-using Vairas.Scheduling.Business;
-
 namespace Vairas.Scheduling.Controllers.LearningIntegration;
 
-[Route("internal/v1/learning"), Authorize(Policy = "scheduling.source.read")]
+[Route("internal/v1/learning"), Authorize(Policy = AuthorizationPolicies.SourceRead)]
 public sealed class LearningIntegrationController(ILearningIntegrationService reads) : VairasApiBaseController
 {
     /// <summary>Return existing curriculum allocations without treating planned time as learning credit.</summary>

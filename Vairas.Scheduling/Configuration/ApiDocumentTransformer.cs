@@ -1,6 +1,3 @@
-using Microsoft.AspNetCore.OpenApi;
-using Microsoft.OpenApi;
-
 namespace Vairas.Scheduling.Configuration;
 
 public sealed class ApiDocumentTransformer : IOpenApiDocumentTransformer

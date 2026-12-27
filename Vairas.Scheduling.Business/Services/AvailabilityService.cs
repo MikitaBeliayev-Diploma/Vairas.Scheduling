@@ -8,7 +8,7 @@ public sealed class AvailabilityService(
     ISchedulingRuleVersionRepository schedulingRuleVersionRepository,
     IVehicleBlockRepository vehicleBlockRepository,
     ISchedulingAccessService accessService,
-    IOwners owners,
+    ISchoolManagementClient schoolManagementClient,
     IReservationAuthority authority,
     TimeProvider clock
 ) : IAvailabilityService
@@ -33,7 +33,7 @@ public sealed class AvailabilityService(
             throw new UnprocessableEntityException(FailureReasons.QueryVolumeExceeded);
         }
         // AC-090: staff permission comes first; a learner does not read the free and busy pattern of instructors and vehicles.
-        var staff = await owners.AccessAsync(template.SchoolId, actor, ct);
+        var staff = await schoolManagementClient.AccessAsync(template.SchoolId, actor, ct);
         if (
             !staff.Allowed
             || staff.SchoolId != template.SchoolId

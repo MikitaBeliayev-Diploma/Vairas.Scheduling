@@ -19,7 +19,7 @@ using Microsoft.IdentityModel.Tokens;
 using NUnit.Framework;
 using Vairas.Scheduling.Business;
 using AvailabilityAudit = SchedulingApi::Vairas.Scheduling.Middleware.AvailabilityAudit;
-using ISchedulingActorFactory = SchedulingApi::Vairas.Scheduling.Integrations.ISchedulingActorFactory;
+using ISchedulingActorFactory = SchedulingApi::Vairas.Scheduling.Security.Actors.ISchedulingActorFactory;
 using SchedulingProgram = SchedulingApi::Program;
 
 namespace Vairas.Scheduling.Tests;

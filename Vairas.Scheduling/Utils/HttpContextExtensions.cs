@@ -1,5 +1,3 @@
-using Microsoft.AspNetCore.Mvc;
-
 namespace Vairas.Scheduling.Utils;
 
 public static class HttpContextExtensions

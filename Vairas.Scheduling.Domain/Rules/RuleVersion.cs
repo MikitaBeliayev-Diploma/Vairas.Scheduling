@@ -1,8 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Globalization;
-using System.Linq;
-
 namespace Vairas.Scheduling.Domain.Rules;
 
 // An immutable SchedulingRuleVersion projection. The caller must read the actual

@@ -1,6 +1,3 @@
-using Microsoft.Extensions.Options;
-using Vairas.Scheduling.Business;
-
 namespace Vairas.Scheduling.Configuration.Options;
 
 public sealed class SchedulingOptionsValidator : IValidateOptions<SchedulingOptions>

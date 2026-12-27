@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 namespace Vairas.Scheduling.Controllers.Common.Requests;
 
 /// <summary>Exact physical interval, school and resources of a lesson command.</summary>

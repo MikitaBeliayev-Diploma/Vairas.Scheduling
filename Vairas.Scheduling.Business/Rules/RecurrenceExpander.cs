@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace Vairas.Scheduling.Business.Rules;
 
 public static class RecurrenceExpander

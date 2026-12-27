@@ -1,11 +1,6 @@
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
-using Vairas.Scheduling.Business;
-using Vairas.Scheduling.Integrations;
-
 namespace Vairas.Scheduling.Controllers.Lessons;
 
-[Authorize(Policy = "SchedulingEntry")]
+[Authorize(Policy = AuthorizationPolicies.SchedulingEntry)]
 public sealed class LessonsController(
     ILessonService lessonService,
     ISchedulingOperationService operationService,
@@ -18,7 +13,7 @@ public sealed class LessonsController(
     [ProducesResponseType<LessonResponse>(201)]
     public async Task<ActionResult<LessonResponse>> Practical(
         CreateLessonRequest request,
-        [FromHeader(Name = "Idempotency-Key")] Guid operation,
+        [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] Guid operation,
         CancellationToken ct
     )
     {
@@ -39,7 +34,7 @@ public sealed class LessonsController(
     [ProducesResponseType<LessonResponse>(201)]
     public async Task<ActionResult<LessonResponse>> Theory(
         CreateLessonRequest request,
-        [FromHeader(Name = "Idempotency-Key")] Guid operation,
+        [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] Guid operation,
         CancellationToken ct
     )
     {
@@ -80,7 +75,7 @@ public sealed class LessonsController(
         Guid lessonId,
         [FromQuery] Guid schoolId,
         RescheduleLessonRequest request,
-        [FromHeader(Name = "Idempotency-Key")] Guid operation,
+        [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] Guid operation,
         CancellationToken ct
     ) =>
         Ok(
@@ -105,7 +100,7 @@ public sealed class LessonsController(
         Guid lessonId,
         [FromQuery] Guid schoolId,
         CancelLessonRequest request,
-        [FromHeader(Name = "Idempotency-Key")] Guid operation,
+        [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] Guid operation,
         CancellationToken ct
     ) =>
         Ok(
@@ -130,7 +125,7 @@ public sealed class LessonsController(
         Guid lessonId,
         [FromQuery] Guid schoolId,
         CompleteLessonRequest request,
-        [FromHeader(Name = "Idempotency-Key")] Guid operation,
+        [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] Guid operation,
         CancellationToken ct
     ) =>
         Ok(
@@ -165,7 +160,7 @@ public sealed class LessonsController(
         Guid lessonId,
         [FromQuery] Guid schoolId,
         CorrectIntervalRequest request,
-        [FromHeader(Name = "Idempotency-Key")] Guid operation,
+        [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] Guid operation,
         CancellationToken ct
     ) =>
         Ok(

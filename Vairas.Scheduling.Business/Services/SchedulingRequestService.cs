@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace Vairas.Scheduling.Business.Services;
 
 /// <summary>
@@ -14,7 +12,9 @@ public sealed class SchedulingRequestService(
     ISchedulingAccessService accessService,
     ILessonPlacementService placementService,
     ISchedulingOperationService operationService,
-    IOwners owners,
+    ISchoolManagementClient schoolManagementClient,
+    IVehicleManagementClient vehicleManagementClient,
+    ILearningTrackingClient learningTrackingClient,
     IReservationAuthority authority,
     TimeProvider clock,
     SchedulingOptions options
@@ -70,7 +70,12 @@ public sealed class SchedulingRequestService(
         }
         // AC-010: a foreign or unknown enrollment, group, teacher, vehicle or rule is denied when the draft is saved, not later.
         // An own teacher who cannot be planned now (AC-009) is named instead.
-        early.AddRange(await owners.ConfirmDraftReferencesAsync(request, actor, ct));
+        early.AddRange(await schoolManagementClient.ConfirmDraftReferencesAsync(request, actor, ct));
+        foreach (var vehicle in (request.VehicleIds ?? []).Distinct())
+        {
+            await vehicleManagementClient.RequireOwnershipAsync(request.SchoolId, vehicle, ct);
+        }
+
         if (request.RuleVersionIds is { Length: > 0 } named)
         {
             await using var transaction = await unitOfWork.BeginTransactionAsync(request.SchoolId, false, ct);
@@ -715,7 +720,7 @@ public sealed class SchedulingRequestService(
         }
 
         var frozen = Wire.Read<PlanningBasis>(source.BasisJson);
-        var plan = await owners.PlanAsync(inputs, actor, ct);
+        var plan = await learningTrackingClient.PlanAsync(inputs, actor, ct);
         if (
             plan.Version != frozen.Plan.Version
             || !plan.Complete
@@ -878,7 +883,7 @@ public sealed class SchedulingRequestService(
 
         try
         {
-            var plan = await owners.PlanAsync(draft, actor, ct);
+            var plan = await learningTrackingClient.PlanAsync(draft, actor, ct);
             if (!plan.Complete || plan.ProgramVersionId != draft.ProgramVersionId)
             {
                 return ["Planning:PLANNING_INPUTS_INCOMPLETE"];
@@ -899,7 +904,7 @@ public sealed class SchedulingRequestService(
                 VehicleSnapshot vehicle;
                 try
                 {
-                    vehicle = await owners.VehicleAsync(option, ct);
+                    vehicle = await vehicleManagementClient.VehicleAsync(option, ct);
                 }
                 catch (ForbiddenException)
                 {
@@ -994,7 +999,7 @@ public sealed class SchedulingRequestService(
             throw new BadRequestException(FailureReasons.PlanningHorizonExceeded);
         }
 
-        var plan = await owners.PlanAsync(inputs, actor, ct);
+        var plan = await learningTrackingClient.PlanAsync(inputs, actor, ct);
         if (
             plan.Demands is null
             || plan.Demands.Any(x => x is null || x.Options is null || x.Options.Any(o => o is null))

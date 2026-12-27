@@ -1,5 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
-
 namespace Vairas.Scheduling.Business;
 
 public static class DependencyInjection

@@ -1,11 +1,6 @@
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
-using Vairas.Scheduling.Business;
-using Vairas.Scheduling.Integrations;
-
 namespace Vairas.Scheduling.Controllers.AssistantPreviews;
 
-[Authorize(Policy = "SchedulingEntry")]
+[Authorize(Policy = AuthorizationPolicies.SchedulingEntry)]
 public sealed class AssistantPreviewsController(ILessonPreviewService previews, ISchedulingActorFactory actors)
     : VairasApiBaseController
 {

@@ -1,7 +1,3 @@
-using System.Linq.Expressions;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
 namespace Vairas.Scheduling.Business.Dtos;
 
 /// <summary>One immutable rule version with its effective interval; Superseded means a later revision of the same rule exists.</summary>

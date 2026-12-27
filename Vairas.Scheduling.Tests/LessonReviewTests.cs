@@ -1,7 +1,7 @@
 using System.Text.Json;
 using NUnit.Framework;
 using Vairas.Scheduling.Business;
-using Vairas.Scheduling.Integrations;
+using Vairas.Scheduling.Workers;
 
 namespace Vairas.Scheduling.Tests;
 

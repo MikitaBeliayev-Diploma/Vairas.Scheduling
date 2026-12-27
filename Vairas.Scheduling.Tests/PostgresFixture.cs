@@ -127,7 +127,7 @@ internal sealed class PostgresFixture : IAsyncDisposable
     {
         var services = new ServiceCollection();
         services.AddBusiness();
-        services.AddPersistence(_ => Runtime);
+        services.AddPersistence(_ => Runtime, _ => Authority, _ => Worker);
         TestDatabase.AddDependencies(services, dependencies);
         var provider = services.BuildServiceProvider();
         providers.Add(provider);

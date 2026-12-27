@@ -14,7 +14,7 @@ public sealed class LessonPlacementService(
     IVehicleBlockRepository vehicleBlockRepository,
     IOutboxMessageRepository outboxMessageRepository,
     ISchedulingAccessService accessService,
-    IOwners owners,
+    ISchoolManagementClient schoolManagementClient,
     IReservationAuthority authority,
     TimeProvider clock
 ) : ILessonPlacementService
@@ -32,7 +32,7 @@ public sealed class LessonPlacementService(
         if (actor is not null)
         {
             accessService.RequireFresh(actor);
-            var access = await owners.AccessAsync(school, actor, ct);
+            var access = await schoolManagementClient.AccessAsync(school, actor, ct);
             if (
                 !access.Allowed
                 || access.SchoolId != school

@@ -1,7 +1,3 @@
-using System.Linq.Expressions;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
 namespace Vairas.Scheduling.Business.Dtos;
 
 /// <summary>Discoverable assessment allocation with its exact enrollment and definition identities.</summary>

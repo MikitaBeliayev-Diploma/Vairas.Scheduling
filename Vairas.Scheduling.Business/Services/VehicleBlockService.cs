@@ -8,7 +8,7 @@ public sealed class VehicleBlockService(
     IReservationClaimRepository reservationClaimRepository,
     IVehicleBlockRepository vehicleBlockRepository,
     IGateCommandRepository gateCommandRepository,
-    IVehicleGateAuthority vehicleAuthority,
+    IVehicleManagementClient vehicleManagementClient,
     TimeProvider clock
 ) : IVehicleBlockService
 {
@@ -35,7 +35,7 @@ public sealed class VehicleBlockService(
                 return BlockReplay(saved, fingerprint);
             }
         }
-        await vehicleAuthority.RequireOwnershipAsync(r.SchoolId, r.VehicleId, ct);
+        await vehicleManagementClient.RequireOwnershipAsync(r.SchoolId, r.VehicleId, ct);
         await using var transaction = await unitOfWork.BeginTransactionAsync(r.SchoolId, true, ct);
         var prior = await gateCommandRepository.FindAsync(r.OperationId, ct);
         if (prior is not null)

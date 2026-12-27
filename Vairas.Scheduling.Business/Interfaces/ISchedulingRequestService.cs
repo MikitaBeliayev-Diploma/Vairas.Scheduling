@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace Vairas.Scheduling.Business.Interfaces;
 
 public interface ISchedulingRequestService

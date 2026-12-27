@@ -1,8 +1,3 @@
-using System.Security.Claims;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
-using Vairas.Scheduling.Business;
-
 namespace Vairas.Scheduling.Controllers.Internal;
 
 [Route("internal/v1")]
@@ -15,7 +10,7 @@ public sealed class InternalController(
     /// <summary>Return one consistent physical source revision to the authorized Learning workload.</summary>
     [
         HttpGet("lessons/{lessonId:guid}/training-source", Name = "getLessonTrainingSource"),
-        Authorize(Policy = "scheduling.source.read")
+        Authorize(Policy = AuthorizationPolicies.SourceRead)
     ]
     public async Task<ActionResult<TrainingSourceResponse>> Source(
         Guid lessonId,
@@ -24,7 +19,10 @@ public sealed class InternalController(
     ) => Ok((await lessonService.GetTrainingSourceAsync(schoolId, lessonId, ct)).ToResponse());
 
     /// <summary>Acquire an immediate durable vehicle booking block.</summary>
-    [HttpPost("vehicle-blocks", Name = "createVehicleBookingBlock"), Authorize(Policy = "scheduling.vehicle-gate")]
+    [
+        HttpPost("vehicle-blocks", Name = "createVehicleBookingBlock"),
+        Authorize(Policy = AuthorizationPolicies.VehicleGate)
+    ]
     [ProducesResponseType<BlockOutcome>(201), ProducesResponseType<BlockOutcome>(409)]
     public async Task<ActionResult<BlockOutcome>> Block(CreateBlockRequest request, CancellationToken ct)
     {
@@ -41,7 +39,7 @@ public sealed class InternalController(
     /// <summary>Resolve a lost vehicle block acknowledgement.</summary>
     [
         HttpGet("vehicle-blocks/by-operation/{operationId:guid}", Name = "getVehicleBlockCommandOutcome"),
-        Authorize(Policy = "scheduling.vehicle-gate")
+        Authorize(Policy = AuthorizationPolicies.VehicleGate)
     ]
     public async Task<ActionResult<BlockOutcome>> BlockOutcome(Guid operationId, Guid schoolId, CancellationToken ct) =>
         Ok((await vehicleBlockService.GetOutcomeAsync(schoolId, operationId, ct)).ToResponse());
@@ -49,7 +47,7 @@ public sealed class InternalController(
     /// <summary>Release one precisely identified block using a distinct command identity.</summary>
     [
         HttpPost("vehicle-blocks/{blockId:guid}/release", Name = "releaseVehicleBookingBlock"),
-        Authorize(Policy = "scheduling.vehicle-gate")
+        Authorize(Policy = AuthorizationPolicies.VehicleGate)
     ]
     public async Task<ActionResult<BlockOutcome>> Release(
         Guid blockId,
@@ -65,7 +63,7 @@ public sealed class InternalController(
     /// <summary>Freeze eligibility and protect roster additions before School changes become effective.</summary>
     [
         HttpPost("school-eligibility-operations", Name = "prepareSchoolEligibility"),
-        Authorize(Policy = "scheduling.school-gate")
+        Authorize(Policy = AuthorizationPolicies.SchoolGate)
     ]
     public async Task<ActionResult<TransitionOutcome>> Prepare(SchoolTransitionRequest request, CancellationToken ct) =>
         Ok((await transitionService.PrepareAsync(request.ToCommand(), ct)).ToResponse());
@@ -73,7 +71,7 @@ public sealed class InternalController(
     /// <summary>Resolve School coordination by its exact immutable operation identity.</summary>
     [
         HttpGet("school-eligibility-operations/{operationId:guid}", Name = "getSchoolEligibilityOutcome"),
-        Authorize(Policy = "scheduling.school-gate")
+        Authorize(Policy = AuthorizationPolicies.SchoolGate)
     ]
     public async Task<ActionResult<TransitionOutcome>> Outcome(Guid operationId, Guid schoolId, CancellationToken ct) =>
         Ok((await transitionService.GetOutcomeAsync(schoolId, operationId, ct)).ToResponse());
@@ -81,7 +79,7 @@ public sealed class InternalController(
     /// <summary>Finalize only after verifying the authoritative School decision.</summary>
     [
         HttpPost("school-eligibility-operations/{operationId:guid}/{decision}", Name = "finishSchoolEligibility"),
-        Authorize(Policy = "scheduling.school-gate")
+        Authorize(Policy = AuthorizationPolicies.SchoolGate)
     ]
     public async Task<ActionResult<TransitionOutcome>> Finish(
         Guid operationId,
@@ -93,7 +91,7 @@ public sealed class InternalController(
     /// <summary>Return only the owning school's future allocations for preparing an exact change.</summary>
     [
         HttpGet("schools/{schoolId:guid}/lesson-impacts", Name = "getSchoolLessonImpacts"),
-        Authorize(Policy = "scheduling.school-gate")
+        Authorize(Policy = AuthorizationPolicies.SchoolGate)
     ]
     public async Task<ActionResult<IReadOnlyList<LessonResponse>>> Impacts(
         Guid schoolId,

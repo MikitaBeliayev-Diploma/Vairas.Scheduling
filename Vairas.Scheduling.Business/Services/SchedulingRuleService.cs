@@ -9,7 +9,8 @@ public sealed class SchedulingRuleService(
     ISchedulingRuleVersionRepository schedulingRuleVersionRepository,
     ISchedulingAccessService accessService,
     ISchedulingOperationService operationService,
-    IOwners owners,
+    ISchoolManagementClient schoolManagementClient,
+    IVehicleManagementClient vehicleManagementClient,
     TimeProvider clock
 ) : ISchedulingRuleService
 {
@@ -135,7 +136,11 @@ public sealed class SchedulingRuleService(
         // Resource ownership is verified by the dedicated School authority adapter before publication.
         if (request.ScopeResourceId is not null)
         {
-            await owners.ConfirmRuleScopeAsync(request, actor, ct);
+            await (
+                request.ScopeKind == "Vehicle"
+                    ? vehicleManagementClient.ConfirmRuleScopeAsync(request, actor, ct)
+                    : schoolManagementClient.ConfirmRuleScopeAsync(request, actor, ct)
+            );
         }
 
         return await operationService.RunAsync(

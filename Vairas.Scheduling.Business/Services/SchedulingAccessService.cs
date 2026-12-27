@@ -5,7 +5,8 @@ namespace Vairas.Scheduling.Business.Services;
 /// </summary>
 public sealed class SchedulingAccessService(
     ISchoolTransitionRepository schoolTransitionRepository,
-    IOwners owners,
+    ISchoolManagementClient schoolManagementClient,
+    IVehicleManagementClient vehicleManagementClient,
     TimeProvider clock
 ) : ISchedulingAccessService
 {
@@ -23,11 +24,11 @@ public sealed class SchedulingAccessService(
         RequireFresh(actor);
         SchedulingRules.Shape(request, kind);
         // The free-text reason is Scheduling-owned; School receives only the exact resource/interval basis.
-        var snapshot = await owners.SchoolAsync(request with { Reason = null }, actor, ct, allocating);
+        var snapshot = await schoolManagementClient.SchoolAsync(request with { Reason = null }, actor, ct, allocating);
         SchedulingRules.Snapshot(snapshot, request, actor, clock.GetUtcNow());
         if (kind == LessonKind.Practical && requireVehicle)
         {
-            var vehicle = await owners.VehicleAsync(request, ct);
+            var vehicle = await vehicleManagementClient.VehicleAsync(request, ct);
             if (
                 vehicle.VehicleId != request.VehicleId
                 || vehicle.SchoolId != request.SchoolId
@@ -57,7 +58,7 @@ public sealed class SchedulingAccessService(
         CancellationToken ct
     )
     {
-        var access = await owners.AccessAsync(school, actor, ct);
+        var access = await schoolManagementClient.AccessAsync(school, actor, ct);
         return
             access.Allowed
             && access.Administrator
@@ -77,7 +78,7 @@ public sealed class SchedulingAccessService(
     {
         RequireFresh(actor);
         SchedulingRules.Id(school);
-        var s = await owners.AccessAsync(school, actor, ct);
+        var s = await schoolManagementClient.AccessAsync(school, actor, ct);
         if (
             s.SchoolId != school
             || s.ActingUserId != actor.UserId

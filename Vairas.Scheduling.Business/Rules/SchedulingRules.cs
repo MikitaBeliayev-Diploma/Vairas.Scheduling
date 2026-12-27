@@ -1,7 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
-
 namespace Vairas.Scheduling.Business.Rules;
 
 public static class SchedulingRules

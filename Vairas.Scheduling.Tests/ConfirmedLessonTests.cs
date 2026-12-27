@@ -1,14 +1,7 @@
-extern alias SchedulingContracts;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NUnit.Framework;
 using Vairas.Scheduling.Business;
-using LessonAction = SchedulingContracts::Vairas.ConfirmedActions.LessonAction;
-using LessonActionBinding = SchedulingContracts::Vairas.ConfirmedActions.LessonActionBinding;
-using LessonActionReceipt = SchedulingContracts::Vairas.ConfirmedActions.LessonActionReceipt;
-using LessonActions = SchedulingContracts::Vairas.ConfirmedActions.LessonActions;
-using LessonAuthorization = SchedulingContracts::Vairas.ConfirmedActions.LessonAuthorization;
-using LessonAuthorizationQuery = SchedulingContracts::Vairas.ConfirmedActions.LessonAuthorizationQuery;
 
 namespace Vairas.Scheduling.Tests;
 
@@ -31,7 +24,7 @@ public sealed class ConfirmedLessonTests
     }
 
     private SchedulingServices Service(TestWorld w, ConfirmedOwners owners) =>
-        pg.Create(owners, pg.Reader, w.Clock, new SchedulingOptions { ConfirmedLessonActionsEnabled = true });
+        pg.Create(w, owners, pg.Reader, w.Clock, new SchedulingOptions { ConfirmedLessonActionsEnabled = true });
 
     private static LessonAction Action(LessonPreviewDto preview, TestWorld w)
     {

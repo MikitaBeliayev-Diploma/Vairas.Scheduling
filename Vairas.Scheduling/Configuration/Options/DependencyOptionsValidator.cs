@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Options;
-
 namespace Vairas.Scheduling.Configuration.Options;
 
 public sealed class DependencyOptionsValidator : IValidateOptions<DependencyOptions>

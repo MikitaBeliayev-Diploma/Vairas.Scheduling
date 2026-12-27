@@ -1,7 +1,3 @@
-using System.Linq.Expressions;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
 namespace Vairas.Scheduling.Business.Commands;
 
 /// <summary>Exact physical interval, school and resources of a lesson command.</summary>

@@ -10,7 +10,9 @@ public sealed class AssessmentAppointmentService(
     ISchedulingAccessService accessService,
     ILessonPlacementService placementService,
     ISchedulingOperationService operationService,
-    IOwners owners,
+    ISchoolManagementClient schoolManagementClient,
+    IVehicleManagementClient vehicleManagementClient,
+    ILearningTrackingClient learningTrackingClient,
     TimeProvider clock
 ) : IAssessmentAppointmentService
 {
@@ -42,7 +44,7 @@ public sealed class AssessmentAppointmentService(
         SchedulingRules.Id(request.ReadinessEvaluationId);
         SchedulingRules.Id(request.TeacherId);
         SchedulingRules.Id(request.BranchId);
-        var evidence = await owners.AssessmentAsync(request, actor, ct);
+        var evidence = await learningTrackingClient.AssessmentAsync(request, actor, ct);
         if (
             evidence.SchoolId != request.SchoolId
             || evidence.EnrollmentId != request.EnrollmentId
@@ -81,7 +83,7 @@ public sealed class AssessmentAppointmentService(
             evidence.StudentId,
             request.VehicleId
         );
-        var snapshot = await owners.SchoolAsync(input, actor, ct);
+        var snapshot = await schoolManagementClient.SchoolAsync(input, actor, ct);
         SchedulingRules.Snapshot(snapshot, input, actor, clock.GetUtcNow());
         if (!snapshot.TeacherAssessor)
         {
@@ -92,7 +94,7 @@ public sealed class AssessmentAppointmentService(
         if (evidence.Kind == LessonKind.Practical)
         {
             SchedulingRules.Shape(input, LessonKind.Practical);
-            var vehicle = await owners.VehicleAsync(input, ct);
+            var vehicle = await vehicleManagementClient.VehicleAsync(input, ct);
             if (
                 !vehicle.Eligible
                 || !vehicle.GateSupported

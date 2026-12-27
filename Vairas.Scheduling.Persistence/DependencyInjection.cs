@@ -3,14 +3,24 @@ namespace Vairas.Scheduling.Persistence;
 public static class DependencyInjection
 {
     /// <summary>
-    /// Registers the database context, the repositories and the unit of work. The connection string is asked for
-    /// when it is first needed, so a host built for a test can still replace the configuration.
+    /// Registers the database context, the repositories and the unit of work. A connection string is asked for
+    /// when it is first needed, so a host built for a test can still replace the configuration. The reservation
+    /// authority, which sees the reservations of every school, and the queue of the outbox worker connect with
+    /// database roles of their own.
     /// </summary>
     public static IServiceCollection AddPersistence(
         this IServiceCollection services,
-        Func<IServiceProvider, string> connectionString
+        Func<IServiceProvider, string> connectionString,
+        Func<IServiceProvider, string> reservationAuthorityConnectionString,
+        Func<IServiceProvider, string> outboxConnectionString
     )
     {
+        services.AddSingleton<IReservationAuthority>(provider => new ReservationAuthority(
+            reservationAuthorityConnectionString(provider)
+        ));
+        services.AddScoped<IOutboxQueueRepository>(provider => new OutboxQueueRepository(
+            outboxConnectionString(provider)
+        ));
         services.AddDbContext<SchedulingDbContext>(
             (provider, options) => SchedulingDatabase.Configure(options, connectionString(provider))
         );

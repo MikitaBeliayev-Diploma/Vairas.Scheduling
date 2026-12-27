@@ -1,8 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Globalization;
-using System.Linq;
-
 namespace Vairas.Scheduling.Domain.Rules;
 
 // Every theory session must have an exact effective participant snapshot.

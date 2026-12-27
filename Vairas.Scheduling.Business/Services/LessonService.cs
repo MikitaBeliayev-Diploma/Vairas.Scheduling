@@ -10,7 +10,8 @@ public sealed class LessonService(
     ISchedulingAccessService accessService,
     ILessonPlacementService placementService,
     ISchedulingOperationService operationService,
-    IOwners owners,
+    ISchoolManagementClient schoolManagementClient,
+    ILearningTrackingClient learningTrackingClient,
     TimeProvider clock
 ) : ILessonService
 {
@@ -363,7 +364,7 @@ public sealed class LessonService(
             throw new BadRequestException(FailureReasons.QueryWindowExceeded);
         }
 
-        var access = await owners.AccessAsync(school, actor, ct);
+        var access = await schoolManagementClient.AccessAsync(school, actor, ct);
         if (
             !access.Allowed
             || access.ActingUserId != actor.UserId
@@ -454,7 +455,7 @@ public sealed class LessonService(
         var outstanding = false;
         foreach (var enrollment in enrollments)
         {
-            var evidence = await owners.RequirementAsync(request.SchoolId, enrollment, kind, actor, ct);
+            var evidence = await learningTrackingClient.RequirementAsync(request.SchoolId, enrollment, kind, actor, ct);
             if (
                 evidence.SchoolId != request.SchoolId
                 || evidence.EnrollmentId != enrollment
@@ -531,7 +532,7 @@ public sealed class LessonService(
         }
 
         var factualInput = SchedulingRules.Input(old) with { StartsAt = from, EndsAt = to };
-        var factualSnapshot = await owners.SchoolAsync(factualInput, actor, ct, false);
+        var factualSnapshot = await schoolManagementClient.SchoolAsync(factualInput, actor, ct, false);
         SchedulingRules.Snapshot(factualSnapshot, factualInput, actor, clock.GetUtcNow());
         if (
             factualSnapshot.SchoolRevision != snapshot.SchoolRevision

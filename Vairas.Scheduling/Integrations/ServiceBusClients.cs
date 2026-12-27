@@ -1,6 +1,3 @@
-using System.Collections.Concurrent;
-using Azure.Messaging.ServiceBus;
-
 namespace Vairas.Scheduling.Integrations;
 
 /// <summary>

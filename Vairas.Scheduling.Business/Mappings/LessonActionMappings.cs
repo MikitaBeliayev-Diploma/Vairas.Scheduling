@@ -1,6 +1,3 @@
-using System.Text.Json;
-using Vairas.ConfirmedActions;
-
 namespace Vairas.Scheduling.Business.Mappings;
 
 /// <summary>The command a confirmed action of the assistant stands for.</summary>

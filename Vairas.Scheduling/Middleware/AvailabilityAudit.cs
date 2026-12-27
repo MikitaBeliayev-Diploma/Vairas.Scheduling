@@ -1,7 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
-using Microsoft.AspNetCore.Routing;
-
 namespace Vairas.Scheduling.Middleware;
 
 /// <summary>
@@ -34,7 +30,7 @@ public static class AvailabilityAudit
     /// <summary>Truncated SHA-256 of the authenticated subject: correlates repeated probing without storing the identity itself.</summary>
     public static string Actor(HttpContext http)
     {
-        var subject = http.User.FindFirst("sub")?.Value;
+        var subject = http.User.FindFirst(SecurityConstants.SubjectClaim)?.Value;
         return subject is null
             ? "anonymous"
             : Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("vairas-scheduling-audit/1:" + subject)))[
@@ -59,7 +55,7 @@ public static class AvailabilityAudit
         !IsAvailability(http.GetEndpoint()) || http.User.Identity?.IsAuthenticated != true
             ? new(null, 0)
             : new(
-                (perUser ? Actor(http) + ":" : "") + School(http.Request.RouteValues["schoolId"]),
+                (perUser ? Actor(http) + ":" : "") + School(http.Request.RouteValues[ApiConstants.SchoolIdRouteValue]),
                 perUser ? PermitsPerUserAndSchool : PermitsPerSchool
             );
 }

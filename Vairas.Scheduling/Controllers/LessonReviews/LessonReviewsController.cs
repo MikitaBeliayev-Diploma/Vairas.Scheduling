@@ -1,11 +1,6 @@
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
-using Vairas.Scheduling.Business;
-using Vairas.Scheduling.Integrations;
-
 namespace Vairas.Scheduling.Controllers.LessonReviews;
 
-[Authorize(Policy = "SchedulingEntry")]
+[Authorize(Policy = AuthorizationPolicies.SchedulingEntry)]
 public sealed class LessonReviewsController(ILessonReviewService reviews, ISchedulingActorFactory actors)
     : VairasApiBaseController
 {

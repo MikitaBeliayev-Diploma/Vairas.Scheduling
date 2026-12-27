@@ -12,7 +12,7 @@ public sealed class SchoolTransitionService(
     ISchedulingRuleVersionRepository schedulingRuleVersionRepository,
     ISchoolTransitionRepository schoolTransitionRepository,
     IOutboxMessageRepository outboxMessageRepository,
-    ISchoolTransitionAuthority schoolAuthority,
+    ISchoolManagementClient schoolManagementClient,
     IReservationAuthority reservationAuthority,
     TimeProvider clock
 ) : ISchoolTransitionService
@@ -191,7 +191,7 @@ public sealed class SchoolTransitionService(
             throw new BadRequestException(FailureReasons.ValidationFailed);
         }
         // No remote call is performed while holding a Scheduling database lock.
-        var proof = await schoolAuthority.DecisionAsync(school, operation, ct);
+        var proof = await schoolManagementClient.DecisionAsync(school, operation, ct);
         await using var transaction = await unitOfWork.BeginTransactionAsync(school, true, ct);
         var row = await schoolTransitionRepository.FindAsync(school, operation, ct);
         if (

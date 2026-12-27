@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Options;
-
 namespace Vairas.Scheduling.Configuration.Options;
 
 /// <summary>A disabled outbox requires no broker or worker credentials.</summary>

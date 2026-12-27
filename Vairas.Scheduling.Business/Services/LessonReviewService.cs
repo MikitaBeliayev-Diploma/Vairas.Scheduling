@@ -11,7 +11,8 @@ public sealed class LessonReviewService(
     IAssessmentAppointmentRepository assessmentAppointmentRepository,
     ILessonReviewRepository lessonReviewRepository,
     IIntegrationInboxRepository integrationInboxRepository,
-    IOwners owners,
+    ISchoolManagementClient schoolManagementClient,
+    IUserManagementClient userManagementClient,
     IReservationAuthority authority,
     TimeProvider clock
 ) : ILessonReviewService
@@ -44,7 +45,7 @@ public sealed class LessonReviewService(
                     : throw new ConflictException(FailureReasons.EventIdReused);
             }
         }
-        var user = await owners.UserProfilesAsync(message.UserId, ct);
+        var user = await userManagementClient.UserProfilesAsync(message.UserId, ct);
         if (user.UserId != message.UserId)
         {
             throw new ServiceUnavailableException(FailureReasons.InvalidUserEvidence);
@@ -192,7 +193,7 @@ public sealed class LessonReviewService(
     {
         var now = clock.GetUtcNow();
         SchedulingRules.Fresh(actor, now);
-        var access = await owners.AccessAsync(school, actor, ct);
+        var access = await schoolManagementClient.AccessAsync(school, actor, ct);
         if (
             !access.Allowed
             || !access.Administrator

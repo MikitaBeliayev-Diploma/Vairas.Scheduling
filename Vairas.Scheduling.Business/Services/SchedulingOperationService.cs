@@ -9,7 +9,8 @@ public sealed class SchedulingOperationService(
     ISchedulingOperationRepository schedulingOperationRepository,
     ISchedulingAccessService accessService,
     ILessonPreviewService previewService,
-    IOwners owners,
+    ISchoolManagementClient schoolManagementClient,
+    IChatBackendClient chatBackendClient,
     TimeProvider clock
 ) : ISchedulingOperationService
 {
@@ -21,7 +22,7 @@ public sealed class SchedulingOperationService(
     )
     {
         accessService.RequireFresh(actor);
-        var access = await owners.AccessAsync(school, actor, ct);
+        var access = await schoolManagementClient.AccessAsync(school, actor, ct);
         if (!access.Allowed || access.ActingUserId != actor.UserId || access.ValidUntil <= clock.GetUtcNow())
         {
             throw new ForbiddenException(FailureReasons.AccessDenied);
@@ -62,7 +63,7 @@ public sealed class SchedulingOperationService(
             return (false, default);
         }
 
-        var access = await owners.AccessAsync(school, actor, ct);
+        var access = await schoolManagementClient.AccessAsync(school, actor, ct);
         SchedulingRules.Fresh(actor, clock.GetUtcNow());
         if (
             !access.Allowed
@@ -117,7 +118,7 @@ public sealed class SchedulingOperationService(
         var fingerprint = SchedulingRules.Fingerprint(action, school, target, payload, actor);
         var (reason, expected) = CommandMetadata(payload);
         DateTimeOffset? confirmedAt =
-            actor.Channel == "MCP" ? await owners.ConfirmAsync(actor, operation, fingerprint, ct) : null;
+            actor.Channel == "MCP" ? await chatBackendClient.ConfirmAsync(actor, operation, fingerprint, ct) : null;
         try
         {
             await using var transaction = await unitOfWork.BeginTransactionAsync(school, true, ct);
@@ -199,7 +200,7 @@ public sealed class SchedulingOperationService(
 
             if (actor.ConfirmedAction is not null)
             {
-                await owners.ConfirmAsync(actor, operation, fingerprint, ct);
+                await chatBackendClient.ConfirmAsync(actor, operation, fingerprint, ct);
             }
 
             await transaction.CommitAsync(ct);

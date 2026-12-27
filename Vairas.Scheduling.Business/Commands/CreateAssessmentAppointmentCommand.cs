@@ -1,7 +1,3 @@
-using System.Linq.Expressions;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
 namespace Vairas.Scheduling.Business.Commands;
 
 /// <summary>Appointment allocation; readiness and results are owned by Learning.</summary>

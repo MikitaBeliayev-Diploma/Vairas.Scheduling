@@ -1,11 +1,6 @@
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
-using Vairas.Scheduling.Business;
-using Vairas.Scheduling.Integrations;
-
 namespace Vairas.Scheduling.Controllers.Planning;
 
-[Authorize(Policy = "SchedulingEntry")]
+[Authorize(Policy = AuthorizationPolicies.SchedulingEntry)]
 public sealed class PlanningController(
     ISchedulingRequestService requestService,
     ISchedulingRuleService ruleService,
@@ -52,7 +47,7 @@ public sealed class PlanningController(
     [ProducesResponseType<RequestResponse>(201)]
     public async Task<ActionResult<RequestResponse>> Create(
         DraftInputs request,
-        [FromHeader(Name = "Idempotency-Key")] Guid operation,
+        [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] Guid operation,
         CancellationToken ct
     )
     {
@@ -73,7 +68,7 @@ public sealed class PlanningController(
     public async Task<ActionResult<RequestResponse>> Revise(
         Guid requestId,
         DraftInputs request,
-        [FromHeader(Name = "Idempotency-Key")] Guid operation,
+        [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] Guid operation,
         CancellationToken ct
     ) =>
         Ok(
@@ -112,7 +107,7 @@ public sealed class PlanningController(
         Guid requestId,
         Guid schoolId,
         RevisionRequest request,
-        [FromHeader(Name = "Idempotency-Key")] Guid operation,
+        [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] Guid operation,
         CancellationToken ct
     ) =>
         Ok(
@@ -134,7 +129,7 @@ public sealed class PlanningController(
         Guid requestId,
         Guid schoolId,
         RevisionRequest request,
-        [FromHeader(Name = "Idempotency-Key")] Guid operation,
+        [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] Guid operation,
         CancellationToken ct
     ) =>
         Ok(
@@ -156,7 +151,7 @@ public sealed class PlanningController(
         Guid requestId,
         Guid schoolId,
         RevisionRequest request,
-        [FromHeader(Name = "Idempotency-Key")] Guid operation,
+        [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] Guid operation,
         CancellationToken ct
     ) =>
         Ok(
@@ -178,7 +173,7 @@ public sealed class PlanningController(
     public async Task<ActionResult<RuleResponse>> Rule(
         Guid schoolId,
         SchoolRuleRequest request,
-        [FromHeader(Name = "Idempotency-Key")] Guid operation,
+        [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] Guid operation,
         CancellationToken ct
     )
     {
@@ -241,7 +236,7 @@ public sealed class PlanningController(
     [ProducesResponseType<AssessmentResponse>(201)]
     public async Task<ActionResult<AssessmentResponse>> Assessment(
         AssessmentRequest request,
-        [FromHeader(Name = "Idempotency-Key")] Guid operation,
+        [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] Guid operation,
         CancellationToken ct
     )
     {
@@ -298,7 +293,7 @@ public sealed class PlanningController(
         Guid appointmentId,
         Guid schoolId,
         CancelLessonRequest request,
-        [FromHeader(Name = "Idempotency-Key")] Guid operation,
+        [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] Guid operation,
         CancellationToken ct
     ) =>
         Ok(

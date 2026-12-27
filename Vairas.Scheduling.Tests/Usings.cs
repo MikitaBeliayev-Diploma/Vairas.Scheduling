@@ -6,6 +6,7 @@ global using Vairas.Scheduling.Business.Mappings;
 global using Vairas.Scheduling.Business.Models;
 global using Vairas.Scheduling.Business.Options;
 global using Vairas.Scheduling.Business.Rules;
+global using Vairas.Scheduling.Business.Security.ConfirmedActions;
 global using Vairas.Scheduling.Business.Services;
 global using Vairas.Scheduling.Business.Utils;
 global using Vairas.Scheduling.Constants;

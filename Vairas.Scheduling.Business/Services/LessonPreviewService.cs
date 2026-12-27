@@ -1,7 +1,3 @@
-using System.Security.Cryptography;
-using System.Text.Json;
-using Vairas.ConfirmedActions;
-
 namespace Vairas.Scheduling.Business.Services;
 
 /// <summary>
@@ -14,7 +10,7 @@ public sealed class LessonPreviewService(
     IVehicleBlockRepository vehicleBlockRepository,
     ISchedulingAccessService accessService,
     ILessonPlacementService placementService,
-    IOwners owners,
+    IVehicleManagementClient vehicleManagementClient,
     IReservationAuthority authority,
     TimeProvider clock
 ) : ILessonPreviewService
@@ -125,7 +121,7 @@ public sealed class LessonPreviewService(
         VehicleSnapshot? vehicle = null;
         if (kind == LessonKind.Practical)
         {
-            vehicle = await owners.VehicleAsync(input, ct);
+            vehicle = await vehicleManagementClient.VehicleAsync(input, ct);
             if (
                 vehicle.VehicleId != input.VehicleId
                 || vehicle.SchoolId != input.SchoolId

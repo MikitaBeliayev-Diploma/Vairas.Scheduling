@@ -1,10 +1,9 @@
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
-using Vairas.Scheduling.Business;
-
 namespace Vairas.Scheduling.Controllers.NotificationSource;
 
-[Route("internal/v1/notifications/lessons/{lessonId:guid}"), Authorize(Policy = "scheduling.notifications.read")]
+[
+    Route("internal/v1/notifications/lessons/{lessonId:guid}"),
+    Authorize(Policy = AuthorizationPolicies.NotificationsRead)
+]
 public sealed class NotificationSourceController(INotificationSourceService service) : VairasApiBaseController
 {
     /// <summary>Read the current lesson revision, state, interval and committed enrollment recipients.</summary>

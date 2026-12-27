@@ -1,7 +1,3 @@
-using Microsoft.AspNetCore.Diagnostics;
-using Vairas.Scheduling.Business;
-using Vairas.Scheduling.Persistence;
-
 namespace Vairas.Scheduling.Middleware;
 
 /// <summary>
@@ -50,7 +46,7 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : I
             && AvailabilityAudit.IsAvailability(failed?.Endpoint)
         )
         {
-            AvailabilityAudit.Record(http, refusal.Reason.Code, failed?.RouteValues?["schoolId"]);
+            AvailabilityAudit.Record(http, refusal.Reason.Code, failed?.RouteValues?[ApiConstants.SchoolIdRouteValue]);
         }
 
         await http.WriteProblemAsync(status, code, title, ct, http.IsInternalRoute() ? null : refusal?.Reason.Code);

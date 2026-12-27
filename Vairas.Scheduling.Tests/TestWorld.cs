@@ -3,7 +3,13 @@ using Vairas.Scheduling.Business;
 
 namespace Vairas.Scheduling.Tests;
 
-internal sealed class TestWorld : IOwners, IReservationAuthority, ISchoolTransitionAuthority, IVehicleGateAuthority
+internal sealed class TestWorld
+    : ISchoolManagementClient,
+        IVehicleManagementClient,
+        ILearningTrackingClient,
+        IChatBackendClient,
+        IUserManagementClient,
+        IReservationAuthority
 {
     public readonly Guid School = Guid.NewGuid(),
         Student = Guid.NewGuid(),
@@ -229,6 +235,10 @@ internal sealed class TestWorld : IOwners, IReservationAuthority, ISchoolTransit
         Confirms++;
         return Task.FromResult(Clock.Now.AddMinutes(-1));
     }
+
+    /// <summary>The world has no Chat service; a test that needs a confirmed action puts <see cref="ConfirmedOwners"/> in front.</summary>
+    public Task<LessonAuthorization> AuthorizeActionAsync(LessonAuthorizationQuery query, CancellationToken ct) =>
+        throw new ServiceUnavailableException(FailureReasons.ConfirmedActionsNotConfigured);
 
     public Task ConfirmRuleScopeAsync(PublishSchedulingRuleCommand r, SchedulingActor a, CancellationToken ct) =>
         Task.CompletedTask;

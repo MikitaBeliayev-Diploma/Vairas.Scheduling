@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Options;
-
 namespace Vairas.Scheduling.Configuration.Options;
 
 /// <summary>A disabled inbox requires no broker or reservation authority credentials.</summary>

@@ -1,6 +1,3 @@
-using System.Text.Json;
-using Vairas.ConfirmedActions;
-
 namespace Vairas.Scheduling.Business.Interfaces;
 
 public interface IConfirmedLessonService

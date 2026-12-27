@@ -1,8 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Globalization;
-using System.Linq;
-
 namespace Vairas.Scheduling.Domain.Rules;
 
 // Rules are a fixed catalogue; school admins configure values, not arbitrary scripts.
