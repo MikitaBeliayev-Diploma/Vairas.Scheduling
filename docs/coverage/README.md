@@ -1,18 +1,18 @@
 # Vairas.Scheduling — code coverage
 
-**Line coverage 87.05 %** (2347/2696 executable lines), branch coverage 66.24 % — threshold 70 % **met**. Generated 2026-11-25.
+**Line coverage 77.51 %** (6471/8349 executable lines), branch coverage 66.93 % — threshold 70 % **met**. Generated 2026-12-27.
 
 | Assembly | Line % | Lines | Branch % |
 |---|---:|---:|---:|
-| Vairas.Scheduling | 67.86 | 511/753 | 41.72 |
-| Vairas.Scheduling.Business | 94.81 | 1041/1098 | 70.97 |
-| Vairas.Scheduling.Domain | 94.2 | 276/293 | 77.84 |
-| Vairas.Scheduling.Persistance | 94.02 | 519/552 | 90.57 |
+| Vairas.Scheduling | 47.12 | 1122/2381 | 41.67 |
+| Vairas.Scheduling.Business | 89.24 | 3532/3958 | 72.79 |
+| Vairas.Scheduling.Domain | 94.88 | 797/840 | 80.41 |
+| Vairas.Scheduling.Persistence | 87.18 | 1020/1170 | 89.47 |
 
 ## How it was measured
 
 - Tool: coverlet (`XPlat Code Coverage`) driven by `Backend/local/coverage.py`; settings `Vairas.Scheduling/coverage.runsettings` (migrations and test assemblies excluded).
-- Test projects: `Vairas.Scheduling.Tests`; line hits of all test projects of the service are merged (maximum per line), so shared code is never counted twice.
+- Test projects: `Vairas.Scheduling.Business.Tests`, `Vairas.Scheduling.Domain.Tests`, `Vairas.Scheduling.Tests`; line hits of all test projects of the service are merged (maximum per line), so shared code is never counted twice.
 - Filter: `TestCategory!=Broker`. Broker tests need the Service Bus emulator and are executed (and passed) separately by `local/test_all.py`.
 - The numbers are measured line coverage, not a statement about functional completeness; acceptance status is tracked in `Verification/ba-traceability.md` of the project workspace.
 
@@ -31,11 +31,11 @@ py -3 local/coverage.py --services Vairas.Scheduling --filter "TestCategory!=Bro
 
 | File | Line % | Lines |
 |---|---:|---:|
-| `Vairas.Scheduling.Business/IOwners.cs` | 0.0 | 0/3 |
-| `Vairas.Scheduling.Business/LearningSchedulingReads.cs` | 0.0 | 0/15 |
-| `Vairas.Scheduling.Business/NotificationSourceService.cs` | 0.0 | 0/8 |
-| `Integrations/OutboxContextFactory.cs` | 0.0 | 0/1 |
-| `Integrations/ServiceBusSender.cs` | 0.0 | 0/11 |
-| `Controllers/AssistantPreviewsController.cs` | 0.0 | 0/3 |
-| `Controllers/ConfirmedLessonsController.cs` | 0.0 | 0/12 |
-| `Controllers/LearningIntegrationController.cs` | 0.0 | 0/3 |
+| `Controllers/AssistantPreviews/AssistantPreviewsController.cs` | 0.0 | 0/21 |
+| `Controllers/ConfirmedLessons/ConfirmedLessonsController.cs` | 0.0 | 0/24 |
+| `Controllers/LearningIntegration/LearningIntegrationController.cs` | 0.0 | 0/7 |
+| `Controllers/LessonReviews/LessonReviewsController.cs` | 0.0 | 0/21 |
+| `Controllers/NotificationSource/NotificationSourceController.cs` | 0.0 | 0/4 |
+| `Controllers/Planning/PlanningController.cs` | 0.0 | 0/191 |
+| `Integrations/ProviderOrigin.cs` | 0.0 | 0/5 |
+| `Integrations/RuleScopeResponse.cs` | 0.0 | 0/7 |

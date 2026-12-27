@@ -1,37 +1,33 @@
-using Vairas.Scheduling.Configuration;
-using Vairas.Scheduling.Middleware;
-
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Logging.AddJsonLogging();
-builder.Services
-    .AddSchedulingOptions(builder.Configuration)
-    .AddStrictJsonSerialization()
-    .AddExceptionHandling()
-    .AddOpenApiDocument()
-    .AddSchedulingDatabase()
-    .AddSchedulingServices()
-    .AddDependencyHttpClients()
-    .AddMessageBroker()
-    .AddBearerAuthentication()
-    .AddEntryAuthorization()
-    .AddServiceHealthChecks()
-    .AddQueryRateLimiting()
-    .AddServiceTelemetry(builder.Configuration);
+
+// The connection strings are read when they are first needed, so a host built for a test can still replace the
+// configuration. DatabaseOptionsValidator stops the service at startup when one is missing. The reservation
+// authority and the outbox worker connect with their own, separately granted database roles.
+builder
+    .Services.AddBusiness()
+    .AddPersistence(
+        provider => provider.GetRequiredService<IOptions<DatabaseOptions>>().Value.Scheduling,
+        provider => provider.GetRequiredService<IOptions<DatabaseOptions>>().Value.ReservationAuthority,
+        provider => provider.GetRequiredService<IOptions<DatabaseOptions>>().Value.Outbox
+    )
+    .AddApi(builder.Configuration);
 
 var app = builder.Build();
 
 app.UseMiddleware<CorrelationMiddleware>();
 app.UseExceptionHandler();
-app.UseStatusCodePages(context => context.HttpContext.WriteProblemAsync(context.HttpContext.Response.StatusCode, "HTTP_ERROR", "The request could not be completed."));
+app.UseProblemStatusCodePages();
 app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseAuthentication();
-app.Use((http, next) => Vairas.Delegation.ReadPreviewDelegation.EnforceAsync(http, next, "scheduling"));
+app.UseMiddleware<ReadPreviewDelegationMiddleware>();
 app.UseAuthorization();
 app.UseRateLimiter();
 app.MapControllers();
 app.MapServiceHealthChecks();
 app.MapOpenApiDocument();
+
 app.Run();
 
 public partial class Program;

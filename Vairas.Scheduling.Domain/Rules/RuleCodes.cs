@@ -1,8 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Globalization;
-using System.Linq;
-
 namespace Vairas.Scheduling.Domain.Rules;
 
 // Rules are a fixed catalogue; school admins configure values, not arbitrary scripts.
@@ -22,14 +17,24 @@ public static class RuleCodes
 
     public static readonly IReadOnlySet<string> MandatoryLegal = new HashSet<string>
     {
-        LegalTrainingHourMinutes, LegalMaxPracticalMinutesPerDay,
-        LegalMaxTheoryMinutesPerDay, LegalMinimumBreakMinutes,
-        LegalPracticalIndividual, LegalInstructorEligibility, LegalCategoryEligibility
+        LegalTrainingHourMinutes,
+        LegalMaxPracticalMinutesPerDay,
+        LegalMaxTheoryMinutesPerDay,
+        LegalMinimumBreakMinutes,
+        LegalPracticalIndividual,
+        LegalInstructorEligibility,
+        LegalCategoryEligibility,
     };
 
-    public static readonly IReadOnlySet<string> Supported = new HashSet<string>(MandatoryLegal.Concat(new[]
-    {
-        SchoolMaxPracticalLessonsPerWeek, SchoolMaxTheoryLessonsPerWeek,
-        SchoolMinDaysBetweenPractical, SchoolMaxLessonsPerDay
-    }));
+    public static readonly IReadOnlySet<string> Supported = new HashSet<string>(
+        MandatoryLegal.Concat(
+            new[]
+            {
+                SchoolMaxPracticalLessonsPerWeek,
+                SchoolMaxTheoryLessonsPerWeek,
+                SchoolMinDaysBetweenPractical,
+                SchoolMaxLessonsPerDay,
+            }
+        )
+    );
 }
