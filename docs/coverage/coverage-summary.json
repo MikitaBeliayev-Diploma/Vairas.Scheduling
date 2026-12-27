@@ -1,374 +1,638 @@
 {
   "service": "Vairas.Scheduling",
-  "generated": "2026-11-25",
+  "generated": "2026-12-27",
   "tool": "coverlet (XPlat Code Coverage) via Backend/local/coverage.py",
   "filter": "TestCategory!=Broker (broker tests need the Service Bus emulator and run in local/test_all.py)",
   "threshold": 70,
   "thresholdMet": true,
   "total": {
-    "lines": 2696,
-    "covered": 2347,
-    "branches": 2586,
-    "branchesCovered": 1713,
-    "linePercent": 87.05,
-    "branchPercent": 66.24
+    "lines": 8349,
+    "covered": 6471,
+    "branches": 2894,
+    "branchesCovered": 1937,
+    "linePercent": 77.51,
+    "branchPercent": 66.93
   },
   "assemblies": {
     "Vairas.Scheduling": {
-      "lines": 753,
-      "covered": 511,
-      "branches": 580,
-      "branchesCovered": 242,
-      "linePercent": 67.86,
-      "branchPercent": 41.72
+      "lines": 2381,
+      "covered": 1122,
+      "branches": 660,
+      "branchesCovered": 275,
+      "linePercent": 47.12,
+      "branchPercent": 41.67
     },
     "Vairas.Scheduling.Business": {
-      "lines": 1098,
-      "covered": 1041,
-      "branches": 1512,
-      "branchesCovered": 1073,
-      "linePercent": 94.81,
-      "branchPercent": 70.97
+      "lines": 3958,
+      "covered": 3532,
+      "branches": 1808,
+      "branchesCovered": 1316,
+      "linePercent": 89.24,
+      "branchPercent": 72.79
     },
     "Vairas.Scheduling.Domain": {
-      "lines": 293,
-      "covered": 276,
+      "lines": 840,
+      "covered": 797,
       "branches": 388,
-      "branchesCovered": 302,
-      "linePercent": 94.2,
-      "branchPercent": 77.84
+      "branchesCovered": 312,
+      "linePercent": 94.88,
+      "branchPercent": 80.41
     },
-    "Vairas.Scheduling.Persistance": {
-      "lines": 552,
-      "covered": 519,
-      "branches": 106,
-      "branchesCovered": 96,
-      "linePercent": 94.02,
-      "branchPercent": 90.57
+    "Vairas.Scheduling.Persistence": {
+      "lines": 1170,
+      "covered": 1020,
+      "branches": 38,
+      "branchesCovered": 34,
+      "linePercent": 87.18,
+      "branchPercent": 89.47
     }
   },
   "files": {
-    "Vairas.Scheduling.Business/IOwners.cs": {
-      "lines": 3,
+    "Controllers/AssistantPreviews/AssistantPreviewsController.cs": {
+      "lines": 21,
       "covered": 0,
       "branches": 0,
       "branchesCovered": 0,
       "linePercent": 0.0,
       "branchPercent": 100.0
     },
-    "Vairas.Scheduling.Business/LearningSchedulingReads.cs": {
-      "lines": 15,
+    "Controllers/ConfirmedLessons/ConfirmedLessonsController.cs": {
+      "lines": 24,
+      "covered": 0,
+      "branches": 8,
+      "branchesCovered": 0,
+      "linePercent": 0.0,
+      "branchPercent": 0.0
+    },
+    "Controllers/LearningIntegration/LearningIntegrationController.cs": {
+      "lines": 7,
+      "covered": 0,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 0.0,
+      "branchPercent": 100.0
+    },
+    "Controllers/LessonReviews/LessonReviewsController.cs": {
+      "lines": 21,
+      "covered": 0,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 0.0,
+      "branchPercent": 100.0
+    },
+    "Controllers/NotificationSource/NotificationSourceController.cs": {
+      "lines": 4,
+      "covered": 0,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 0.0,
+      "branchPercent": 100.0
+    },
+    "Controllers/Planning/PlanningController.cs": {
+      "lines": 191,
+      "covered": 0,
+      "branches": 2,
+      "branchesCovered": 0,
+      "linePercent": 0.0,
+      "branchPercent": 0.0
+    },
+    "Integrations/ProviderOrigin.cs": {
+      "lines": 5,
+      "covered": 0,
+      "branches": 4,
+      "branchesCovered": 0,
+      "linePercent": 0.0,
+      "branchPercent": 0.0
+    },
+    "Integrations/RuleScopeResponse.cs": {
+      "lines": 7,
+      "covered": 0,
+      "branches": 12,
+      "branchesCovered": 0,
+      "linePercent": 0.0,
+      "branchPercent": 0.0
+    },
+    "Integrations/SchedulingEventSender.cs": {
+      "lines": 27,
       "covered": 0,
       "branches": 10,
       "branchesCovered": 0,
       "linePercent": 0.0,
       "branchPercent": 0.0
     },
-    "Vairas.Scheduling.Business/NotificationSourceService.cs": {
-      "lines": 8,
-      "covered": 0,
-      "branches": 4,
-      "branchesCovered": 0,
-      "linePercent": 0.0,
-      "branchPercent": 0.0
-    },
-    "Integrations/OutboxContextFactory.cs": {
-      "lines": 1,
+    "Integrations/UserManagementClient.cs": {
+      "lines": 10,
       "covered": 0,
       "branches": 0,
       "branchesCovered": 0,
       "linePercent": 0.0,
       "branchPercent": 100.0
     },
-    "Integrations/ServiceBusSender.cs": {
-      "lines": 11,
-      "covered": 0,
-      "branches": 2,
-      "branchesCovered": 0,
-      "linePercent": 0.0,
-      "branchPercent": 0.0
-    },
-    "Controllers/AssistantPreviewsController.cs": {
-      "lines": 3,
+    "Mappings/AssistantPreviewsMappings.cs": {
+      "lines": 6,
       "covered": 0,
       "branches": 0,
       "branchesCovered": 0,
       "linePercent": 0.0,
       "branchPercent": 100.0
     },
-    "Controllers/ConfirmedLessonsController.cs": {
-      "lines": 12,
+    "Mappings/LearningIntegrationMappings.cs": {
+      "lines": 33,
+      "covered": 0,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 0.0,
+      "branchPercent": 100.0
+    },
+    "Mappings/LessonReviewsMappings.cs": {
+      "lines": 22,
+      "covered": 0,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 0.0,
+      "branchPercent": 100.0
+    },
+    "Mappings/NotificationSourceMappings.cs": {
+      "lines": 18,
+      "covered": 0,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 0.0,
+      "branchPercent": 100.0
+    },
+    "Mappings/PlanningMappings.cs": {
+      "lines": 192,
       "covered": 0,
       "branches": 8,
       "branchesCovered": 0,
       "linePercent": 0.0,
       "branchPercent": 0.0
     },
-    "Controllers/LearningIntegrationController.cs": {
-      "lines": 3,
+    "Vairas.Scheduling.Business/Services/LearningIntegrationService.cs": {
+      "lines": 51,
       "covered": 0,
-      "branches": 0,
+      "branches": 12,
       "branchesCovered": 0,
       "linePercent": 0.0,
-      "branchPercent": 100.0
+      "branchPercent": 0.0
     },
-    "Controllers/LessonReviewsController.cs": {
-      "lines": 3,
+    "Vairas.Scheduling.Business/Services/NotificationSourceService.cs": {
+      "lines": 28,
       "covered": 0,
-      "branches": 0,
+      "branches": 4,
       "branchesCovered": 0,
       "linePercent": 0.0,
-      "branchPercent": 100.0
+      "branchPercent": 0.0
     },
-    "Controllers/NotificationSourceController.cs": {
-      "lines": 2,
-      "covered": 0,
-      "branches": 0,
-      "branchesCovered": 0,
-      "linePercent": 0.0,
-      "branchPercent": 100.0
-    },
-    "Controllers/PlanningController.cs": {
-      "lines": 17,
+    "Vairas.Scheduling.Persistence/DesignTimeFactory.cs": {
+      "lines": 10,
       "covered": 0,
       "branches": 2,
       "branchesCovered": 0,
       "linePercent": 0.0,
       "branchPercent": 0.0
     },
-    "Vairas.Scheduling.Persistance/DesignTimeFactory.cs": {
-      "lines": 2,
+    "Vairas.Scheduling.Persistence/Repositories/GateCommandRepository.cs": {
+      "lines": 9,
       "covered": 0,
-      "branches": 2,
+      "branches": 0,
       "branchesCovered": 0,
       "linePercent": 0.0,
+      "branchPercent": 100.0
+    },
+    "Integrations/VehicleManagementClient.cs": {
+      "lines": 53,
+      "covered": 1,
+      "branches": 12,
+      "branchesCovered": 0,
+      "linePercent": 1.89,
       "branchPercent": 0.0
     },
-    "Security/ReadPreviewDelegation.cs": {
-      "lines": 80,
+    "Integrations/LearningTrackingClient.cs": {
+      "lines": 34,
+      "covered": 1,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 2.94,
+      "branchPercent": 100.0
+    },
+    "Integrations/ChatBackendClient.cs": {
+      "lines": 25,
+      "covered": 1,
+      "branches": 12,
+      "branchesCovered": 0,
+      "linePercent": 4.0,
+      "branchPercent": 0.0
+    },
+    "Security/Delegation/ReadPreviewDelegation.cs": {
+      "lines": 83,
       "covered": 7,
-      "branches": 142,
+      "branches": 156,
       "branchesCovered": 5,
-      "linePercent": 8.75,
-      "branchPercent": 3.52
+      "linePercent": 8.43,
+      "branchPercent": 3.21
     },
-    "Integrations/Owners.cs": {
-      "lines": 32,
-      "covered": 4,
-      "branches": 62,
+    "Vairas.Scheduling.Persistence/Repositories/AssessmentAppointmentRepository.cs": {
+      "lines": 21,
+      "covered": 3,
+      "branches": 0,
       "branchesCovered": 0,
-      "linePercent": 12.5,
-      "branchPercent": 0.0
+      "linePercent": 14.29,
+      "branchPercent": 100.0
     },
-    "Integrations/OutboxWorker.cs": {
-      "lines": 27,
-      "covered": 5,
+    "Mappings/LessonsMappings.cs": {
+      "lines": 37,
+      "covered": 6,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 16.22,
+      "branchPercent": 100.0
+    },
+    "Workers/OutboxWorker.cs": {
+      "lines": 60,
+      "covered": 11,
       "branches": 8,
       "branchesCovered": 1,
-      "linePercent": 18.52,
+      "linePercent": 18.33,
       "branchPercent": 12.5
     },
-    "Controllers/InternalController.cs": {
-      "lines": 9,
-      "covered": 3,
+    "Controllers/Internal/InternalController.cs": {
+      "lines": 49,
+      "covered": 11,
       "branches": 4,
       "branchesCovered": 0,
-      "linePercent": 33.33,
+      "linePercent": 22.45,
       "branchPercent": 0.0
     },
-    "Integrations/InboxWorker.cs": {
-      "lines": 53,
-      "covered": 20,
+    "Mappings/InternalMappings.cs": {
+      "lines": 74,
+      "covered": 18,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 24.32,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/Repositories/SchedulingRuleVersionRepository.cs": {
+      "lines": 19,
+      "covered": 5,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 26.32,
+      "branchPercent": 100.0
+    },
+    "Workers/InboxWorker.cs": {
+      "lines": 146,
+      "covered": 58,
       "branches": 36,
       "branchesCovered": 19,
-      "linePercent": 37.74,
+      "linePercent": 39.73,
       "branchPercent": 52.78
     },
-    "Vairas.Scheduling.Persistance/OutboxStore.cs": {
-      "lines": 22,
-      "covered": 15,
-      "branches": 8,
-      "branchesCovered": 6,
-      "linePercent": 68.18,
-      "branchPercent": 75.0
+    "Integrations/SchoolManagementClient.cs": {
+      "lines": 80,
+      "covered": 33,
+      "branches": 28,
+      "branchesCovered": 0,
+      "linePercent": 41.25,
+      "branchPercent": 0.0
     },
-    "Vairas.Scheduling.Business/SchedulingErrors.cs": {
-      "lines": 18,
+    "Vairas.Scheduling.Business/Utils/SchedulingErrors.cs": {
+      "lines": 29,
       "covered": 13,
       "branches": 32,
       "branchesCovered": 7,
-      "linePercent": 72.22,
+      "linePercent": 44.83,
       "branchPercent": 21.88
     },
-    "Configuration/Options/SchedulingOptionsValidator.cs": {
-      "lines": 8,
-      "covered": 6,
-      "branches": 24,
-      "branchesCovered": 14,
-      "linePercent": 75.0,
-      "branchPercent": 58.33
-    },
-    "Integrations/DependencyTransport.cs": {
-      "lines": 21,
-      "covered": 16,
-      "branches": 20,
-      "branchesCovered": 14,
-      "linePercent": 76.19,
-      "branchPercent": 70.0
-    },
-    "Vairas.Scheduling.Business/ScheduleGenerator.cs": {
-      "lines": 22,
-      "covered": 17,
-      "branches": 26,
-      "branchesCovered": 18,
-      "linePercent": 77.27,
-      "branchPercent": 69.23
-    },
-    "Controllers/LessonsController.cs": {
-      "lines": 14,
-      "covered": 11,
-      "branches": 6,
-      "branchesCovered": 6,
-      "linePercent": 78.57,
+    "Vairas.Scheduling.Persistence/Repositories/ReservationClaimRepository.cs": {
+      "lines": 53,
+      "covered": 24,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 45.28,
       "branchPercent": 100.0
     },
     "Integrations/ServiceBusClients.cs": {
-      "lines": 6,
+      "lines": 11,
       "covered": 5,
       "branches": 0,
       "branchesCovered": 0,
-      "linePercent": 83.33,
+      "linePercent": 45.45,
       "branchPercent": 100.0
     },
-    "Vairas.Scheduling.Persistance/DatabaseExceptionTranslator.cs": {
-      "lines": 36,
-      "covered": 31,
-      "branches": 66,
-      "branchesCovered": 62,
-      "linePercent": 86.11,
-      "branchPercent": 93.94
+    "Integrations/DependencyClient.cs": {
+      "lines": 72,
+      "covered": 39,
+      "branches": 42,
+      "branchesCovered": 19,
+      "linePercent": 54.17,
+      "branchPercent": 45.24
     },
-    "Integrations/WorkloadTokens.cs": {
+    "Vairas.Scheduling.Persistence/Repositories/SchedulingOperationRepository.cs": {
+      "lines": 22,
+      "covered": 12,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 54.55,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/Repositories/VehicleBlockRepository.cs": {
       "lines": 24,
-      "covered": 21,
-      "branches": 18,
-      "branchesCovered": 13,
-      "linePercent": 87.5,
-      "branchPercent": 72.22
+      "covered": 15,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 62.5,
+      "branchPercent": 100.0
     },
-    "HealthChecks/DatabaseReadiness.cs": {
-      "lines": 16,
-      "covered": 14,
-      "branches": 4,
-      "branchesCovered": 3,
-      "linePercent": 87.5,
+    "Mappings/CommonMappings.cs": {
+      "lines": 68,
+      "covered": 44,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 64.71,
+      "branchPercent": 100.0
+    },
+    "Controllers/Lessons/LessonsController.cs": {
+      "lines": 150,
+      "covered": 98,
+      "branches": 12,
+      "branchesCovered": 12,
+      "linePercent": 65.33,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Business/Rules/RecurrenceExpander.cs": {
+      "lines": 49,
+      "covered": 37,
+      "branches": 56,
+      "branchesCovered": 35,
+      "linePercent": 75.51,
+      "branchPercent": 62.5
+    },
+    "Security/Actors/SchedulingActorFactory.cs": {
+      "lines": 78,
+      "covered": 59,
+      "branches": 48,
+      "branchesCovered": 23,
+      "linePercent": 75.64,
+      "branchPercent": 47.92
+    },
+    "Vairas.Scheduling.Persistence/Repositories/LessonRepository.cs": {
+      "lines": 65,
+      "covered": 50,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 76.92,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/Repositories/OutboxQueueRepository.cs": {
+      "lines": 48,
+      "covered": 37,
+      "branches": 8,
+      "branchesCovered": 6,
+      "linePercent": 77.08,
       "branchPercent": 75.0
     },
-    "Configuration/ConfigureAuthentication.cs": {
-      "lines": 56,
-      "covered": 49,
-      "branches": 8,
-      "branchesCovered": 5,
-      "linePercent": 87.5,
-      "branchPercent": 62.5
-    },
-    "Configuration/Options/DependencyOptionsValidator.cs": {
-      "lines": 8,
-      "covered": 7,
-      "branches": 8,
-      "branchesCovered": 5,
-      "linePercent": 87.5,
-      "branchPercent": 62.5
-    },
     "Configuration/Options/JwtOptionsValidator.cs": {
-      "lines": 8,
+      "lines": 9,
       "covered": 7,
       "branches": 6,
       "branchesCovered": 4,
-      "linePercent": 87.5,
+      "linePercent": 77.78,
       "branchPercent": 66.67
     },
-    "Vairas.Scheduling.Business/RecurrenceExpander.cs": {
-      "lines": 17,
-      "covered": 15,
-      "branches": 56,
-      "branchesCovered": 35,
-      "linePercent": 88.24,
-      "branchPercent": 62.5
-    },
-    "Configuration/ConfigureTelemetry.cs": {
-      "lines": 9,
-      "covered": 8,
-      "branches": 2,
-      "branchesCovered": 1,
-      "linePercent": 88.89,
-      "branchPercent": 50.0
-    },
-    "Vairas.Scheduling.Domain/LessonRevisionPolicy.cs": {
-      "lines": 10,
-      "covered": 9,
-      "branches": 6,
-      "branchesCovered": 3,
-      "linePercent": 90.0,
-      "branchPercent": 50.0
-    },
-    "Vairas.Scheduling.Persistance/SchedulingStore.cs": {
-      "lines": 24,
-      "covered": 22,
-      "branches": 6,
-      "branchesCovered": 5,
-      "linePercent": 91.67,
-      "branchPercent": 83.33
-    },
-    "Vairas.Scheduling.Domain/Rules/SchedulingRuleEngine.cs": {
-      "lines": 230,
-      "covered": 215,
-      "branches": 360,
-      "branchesCovered": 284,
-      "linePercent": 93.48,
-      "branchPercent": 78.89
-    },
-    "Vairas.Scheduling.Business/SchedulingService.PlanningService.cs": {
-      "lines": 200,
-      "covered": 187,
-      "branches": 268,
-      "branchesCovered": 169,
-      "linePercent": 93.5,
-      "branchPercent": 63.06
-    },
-    "Security/EntryHandler.cs": {
-      "lines": 19,
-      "covered": 18,
-      "branches": 22,
-      "branchesCovered": 15,
-      "linePercent": 94.74,
-      "branchPercent": 68.18
-    },
-    "Vairas.Scheduling.Persistance/SchedulingDbContext.cs": {
-      "lines": 417,
-      "covered": 400,
-      "branches": 0,
-      "branchesCovered": 0,
-      "linePercent": 95.92,
+    "Vairas.Scheduling.Persistence/DataAccess/SchedulingDbContext.cs": {
+      "lines": 38,
+      "covered": 30,
+      "branches": 4,
+      "branchesCovered": 4,
+      "linePercent": 78.95,
       "branchPercent": 100.0
     },
-    "Vairas.Scheduling.Domain/ReservationClaimFactory.cs": {
-      "lines": 27,
+    "Vairas.Scheduling.Persistence/Repositories/SchedulingRequestRepository.cs": {
+      "lines": 45,
+      "covered": 36,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 80.0,
+      "branchPercent": 100.0
+    },
+    "Configuration/AuthenticationConfiguration.cs": {
+      "lines": 77,
+      "covered": 62,
+      "branches": 8,
+      "branchesCovered": 5,
+      "linePercent": 80.52,
+      "branchPercent": 62.5
+    },
+    "Configuration/Options/SchedulingOptionsValidator.cs": {
+      "lines": 11,
+      "covered": 9,
+      "branches": 20,
+      "branchesCovered": 12,
+      "linePercent": 81.82,
+      "branchPercent": 60.0
+    },
+    "Vairas.Scheduling.Business/Rules/ScheduleGenerator.cs": {
+      "lines": 150,
+      "covered": 123,
+      "branches": 62,
+      "branchesCovered": 50,
+      "linePercent": 82.0,
+      "branchPercent": 80.65
+    },
+    "Vairas.Scheduling.Persistence/UnitOfWork.cs": {
+      "lines": 28,
+      "covered": 23,
+      "branches": 4,
+      "branchesCovered": 4,
+      "linePercent": 82.14,
+      "branchPercent": 100.0
+    },
+    "Integrations/WorkloadTokenProvider.cs": {
+      "lines": 55,
+      "covered": 46,
+      "branches": 18,
+      "branchesCovered": 13,
+      "linePercent": 83.64,
+      "branchPercent": 72.22
+    },
+    "Vairas.Scheduling.Persistence/Repositories/CandidateLessonRepository.cs": {
+      "lines": 19,
+      "covered": 16,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 84.21,
+      "branchPercent": 100.0
+    },
+    "Configuration/ExceptionHandlingConfiguration.cs": {
+      "lines": 32,
+      "covered": 27,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 84.38,
+      "branchPercent": 100.0
+    },
+    "Configuration/Options/DependencyOptionsValidator.cs": {
+      "lines": 13,
+      "covered": 11,
+      "branches": 8,
+      "branchesCovered": 5,
+      "linePercent": 84.62,
+      "branchPercent": 62.5
+    },
+    "Vairas.Scheduling.Business/Services/SchoolTransitionService.cs": {
+      "lines": 312,
+      "covered": 269,
+      "branches": 182,
+      "branchesCovered": 114,
+      "linePercent": 86.22,
+      "branchPercent": 62.64
+    },
+    "Configuration/TelemetryConfiguration.cs": {
+      "lines": 23,
+      "covered": 20,
+      "branches": 2,
+      "branchesCovered": 1,
+      "linePercent": 86.96,
+      "branchPercent": 50.0
+    },
+    "Vairas.Scheduling.Business/Services/SchedulingRequestService.cs": {
+      "lines": 878,
+      "covered": 770,
+      "branches": 380,
+      "branchesCovered": 273,
+      "linePercent": 87.7,
+      "branchPercent": 71.84
+    },
+    "Vairas.Scheduling.Business/Services/SchedulingOperationService.cs": {
+      "lines": 226,
+      "covered": 203,
+      "branches": 142,
+      "branchesCovered": 120,
+      "linePercent": 89.82,
+      "branchPercent": 84.51
+    },
+    "Vairas.Scheduling.Domain/Rules/SchedulingRuleEngine.cs": {
+      "lines": 451,
+      "covered": 408,
+      "branches": 360,
+      "branchesCovered": 284,
+      "linePercent": 90.47,
+      "branchPercent": 78.89
+    },
+    "Vairas.Scheduling.Business/Services/AvailabilityService.cs": {
+      "lines": 64,
+      "covered": 58,
+      "branches": 36,
+      "branchesCovered": 30,
+      "linePercent": 90.62,
+      "branchPercent": 83.33
+    },
+    "Vairas.Scheduling.Business/Services/AssessmentAppointmentService.cs": {
+      "lines": 236,
+      "covered": 216,
+      "branches": 66,
+      "branchesCovered": 36,
+      "linePercent": 91.53,
+      "branchPercent": 54.55
+    },
+    "Vairas.Scheduling.Business/Services/VehicleBlockService.cs": {
+      "lines": 133,
+      "covered": 123,
+      "branches": 42,
+      "branchesCovered": 30,
+      "linePercent": 92.48,
+      "branchPercent": 71.43
+    },
+    "Utils/ExceptionExtensions.cs": {
+      "lines": 28,
       "covered": 26,
-      "branches": 22,
-      "branchesCovered": 15,
-      "linePercent": 96.3,
+      "branches": 32,
+      "branchesCovered": 30,
+      "linePercent": 92.86,
+      "branchPercent": 93.75
+    },
+    "Vairas.Scheduling.Business/Services/SchedulingRuleService.cs": {
+      "lines": 164,
+      "covered": 153,
+      "branches": 88,
+      "branchesCovered": 60,
+      "linePercent": 93.29,
       "branchPercent": 68.18
     },
-    "Middleware/ApiExceptionHandler.cs": {
-      "lines": 32,
-      "covered": 31,
-      "branches": 42,
-      "branchesCovered": 38,
-      "linePercent": 96.88,
-      "branchPercent": 90.48
+    "Vairas.Scheduling.Business/Rules/SchedulingRules.cs": {
+      "lines": 273,
+      "covered": 255,
+      "branches": 162,
+      "branchesCovered": 117,
+      "linePercent": 93.41,
+      "branchPercent": 72.22
     },
-    "Vairas.Scheduling.Business/Security/LessonActions.cs": {
+    "Security/Authorization/SchedulingEntryAuthorizationHandler.cs": {
+      "lines": 31,
+      "covered": 29,
+      "branches": 20,
+      "branchesCovered": 15,
+      "linePercent": 93.55,
+      "branchPercent": 75.0
+    },
+    "Vairas.Scheduling.Business/Services/LessonService.cs": {
+      "lines": 451,
+      "covered": 422,
+      "branches": 128,
+      "branchesCovered": 92,
+      "linePercent": 93.57,
+      "branchPercent": 71.88
+    },
+    "Vairas.Scheduling.Business/Services/LessonPreviewService.cs": {
+      "lines": 206,
+      "covered": 196,
+      "branches": 78,
+      "branchesCovered": 59,
+      "linePercent": 95.15,
+      "branchPercent": 75.64
+    },
+    "Program.cs": {
+      "lines": 23,
+      "covered": 22,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 95.65,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Business/Services/LessonReviewService.cs": {
+      "lines": 152,
+      "covered": 147,
+      "branches": 76,
+      "branchesCovered": 64,
+      "linePercent": 96.71,
+      "branchPercent": 84.21
+    },
+    "Vairas.Scheduling.Business/Services/SchedulingAccessService.cs": {
+      "lines": 66,
+      "covered": 64,
+      "branches": 52,
+      "branchesCovered": 38,
+      "linePercent": 96.97,
+      "branchPercent": 73.08
+    },
+    "Vairas.Scheduling.Business/Services/ConfirmedLessonService.cs": {
+      "lines": 147,
+      "covered": 143,
+      "branches": 48,
+      "branchesCovered": 38,
+      "linePercent": 97.28,
+      "branchPercent": 79.17
+    },
+    "Vairas.Scheduling.Business/Services/LessonPlacementService.cs": {
+      "lines": 94,
+      "covered": 92,
+      "branches": 38,
+      "branchesCovered": 36,
+      "linePercent": 97.87,
+      "branchPercent": 94.74
+    },
+    "Vairas.Scheduling.Business/Security/ConfirmedActions/LessonActions.cs": {
       "lines": 61,
       "covered": 60,
       "branches": 88,
@@ -376,271 +640,47 @@
       "linePercent": 98.36,
       "branchPercent": 96.59
     },
-    "Vairas.Scheduling.Business/GateService.cs": {
-      "lines": 130,
-      "covered": 128,
-      "branches": 166,
-      "branchesCovered": 108,
-      "linePercent": 98.46,
-      "branchPercent": 65.06
-    },
-    "Vairas.Scheduling.Business/SchedulingRules.cs": {
-      "lines": 76,
-      "covered": 75,
-      "branches": 164,
-      "branchesCovered": 118,
-      "linePercent": 98.68,
-      "branchPercent": 71.95
-    },
-    "Vairas.Scheduling.Business/SchedulingService.cs": {
-      "lines": 227,
-      "covered": 225,
-      "branches": 302,
-      "branchesCovered": 244,
-      "linePercent": 99.12,
-      "branchPercent": 80.79
-    },
-    "Vairas.Scheduling.Business/BadRequestException.cs": {
-      "lines": 1,
-      "covered": 1,
-      "branches": 0,
-      "branchesCovered": 0,
-      "linePercent": 100.0,
-      "branchPercent": 100.0
-    },
-    "Vairas.Scheduling.Business/BusinessException.cs": {
-      "lines": 1,
-      "covered": 1,
-      "branches": 0,
-      "branchesCovered": 0,
-      "linePercent": 100.0,
-      "branchPercent": 100.0
-    },
-    "Vairas.Scheduling.Business/ConflictException.cs": {
-      "lines": 1,
-      "covered": 1,
-      "branches": 0,
-      "branchesCovered": 0,
-      "linePercent": 100.0,
-      "branchPercent": 100.0
-    },
-    "Vairas.Scheduling.Business/ForbiddenException.cs": {
-      "lines": 1,
-      "covered": 1,
-      "branches": 0,
-      "branchesCovered": 0,
-      "linePercent": 100.0,
-      "branchPercent": 100.0
-    },
-    "Vairas.Scheduling.Business/LessonReviewService.cs": {
-      "lines": 72,
-      "covered": 72,
-      "branches": 72,
-      "branchesCovered": 61,
-      "linePercent": 100.0,
-      "branchPercent": 84.72
-    },
-    "Vairas.Scheduling.Business/NotFoundException.cs": {
-      "lines": 1,
-      "covered": 1,
-      "branches": 0,
-      "branchesCovered": 0,
-      "linePercent": 100.0,
-      "branchPercent": 100.0
-    },
-    "Vairas.Scheduling.Business/OperationPendingException.cs": {
-      "lines": 1,
-      "covered": 1,
-      "branches": 0,
-      "branchesCovered": 0,
-      "linePercent": 100.0,
-      "branchPercent": 100.0
-    },
-    "Vairas.Scheduling.Business/SchedulingEvents.cs": {
-      "lines": 14,
-      "covered": 14,
-      "branches": 24,
-      "branchesCovered": 22,
-      "linePercent": 100.0,
-      "branchPercent": 91.67
-    },
-    "Vairas.Scheduling.Business/SchedulingService.AssistantPreviews.cs": {
-      "lines": 38,
-      "covered": 38,
-      "branches": 54,
-      "branchesCovered": 36,
-      "linePercent": 100.0,
-      "branchPercent": 66.67
-    },
-    "Vairas.Scheduling.Business/SchedulingService.ConfirmedLessonService.cs": {
-      "lines": 50,
-      "covered": 50,
-      "branches": 56,
-      "branchesCovered": 45,
-      "linePercent": 100.0,
-      "branchPercent": 80.36
-    },
-    "Vairas.Scheduling.Business/SchedulingService.Resources.cs": {
-      "lines": 135,
-      "covered": 135,
-      "branches": 188,
-      "branchesCovered": 124,
-      "linePercent": 100.0,
-      "branchPercent": 65.96
-    },
-    "Vairas.Scheduling.Business/ServiceUnavailableException.cs": {
-      "lines": 1,
-      "covered": 1,
-      "branches": 0,
-      "branchesCovered": 0,
-      "linePercent": 100.0,
-      "branchPercent": 100.0
-    },
-    "Vairas.Scheduling.Business/UnauthorizedException.cs": {
-      "lines": 1,
-      "covered": 1,
-      "branches": 0,
-      "branchesCovered": 0,
-      "linePercent": 100.0,
-      "branchPercent": 100.0
-    },
-    "Vairas.Scheduling.Business/UnprocessableEntityException.cs": {
-      "lines": 1,
-      "covered": 1,
-      "branches": 0,
-      "branchesCovered": 0,
-      "linePercent": 100.0,
-      "branchPercent": 100.0
-    },
-    "Vairas.Scheduling.Business/Wire.cs": {
-      "lines": 3,
-      "covered": 3,
-      "branches": 2,
-      "branchesCovered": 1,
-      "linePercent": 100.0,
-      "branchPercent": 50.0
-    },
-    "Program.cs": {
-      "lines": 29,
-      "covered": 29,
-      "branches": 0,
-      "branchesCovered": 0,
-      "linePercent": 100.0,
-      "branchPercent": 100.0
-    },
-    "Middleware/AvailabilityAudit.cs": {
-      "lines": 14,
-      "covered": 14,
-      "branches": 22,
-      "branchesCovered": 16,
-      "linePercent": 100.0,
-      "branchPercent": 72.73
-    },
-    "Middleware/CorrelationMiddleware.cs": {
-      "lines": 10,
-      "covered": 10,
-      "branches": 10,
-      "branchesCovered": 9,
-      "linePercent": 100.0,
-      "branchPercent": 90.0
-    },
-    "Middleware/Problems.cs": {
-      "lines": 7,
-      "covered": 7,
-      "branches": 0,
-      "branchesCovered": 0,
-      "linePercent": 100.0,
-      "branchPercent": 100.0
-    },
-    "Middleware/RequestLoggingMiddleware.cs": {
-      "lines": 9,
-      "covered": 9,
-      "branches": 4,
-      "branchesCovered": 2,
-      "linePercent": 100.0,
-      "branchPercent": 50.0
-    },
-    "Integrations/DependencyCorrelationHandler.cs": {
-      "lines": 7,
-      "covered": 7,
-      "branches": 2,
-      "branchesCovered": 2,
-      "linePercent": 100.0,
-      "branchPercent": 100.0
-    },
-    "Integrations/SchedulingActorFactory.cs": {
-      "lines": 24,
-      "covered": 24,
-      "branches": 56,
-      "branchesCovered": 26,
-      "linePercent": 100.0,
-      "branchPercent": 46.43
-    },
     "Configuration/ApiDocumentTransformer.cs": {
-      "lines": 25,
-      "covered": 25,
-      "branches": 40,
-      "branchesCovered": 32,
+      "lines": 105,
+      "covered": 105,
+      "branches": 48,
+      "branchesCovered": 39,
       "linePercent": 100.0,
-      "branchPercent": 80.0
+      "branchPercent": 81.25
     },
-    "Configuration/ConfigureAuthorization.cs": {
-      "lines": 15,
-      "covered": 15,
+    "Configuration/AuthorizationConfiguration.cs": {
+      "lines": 14,
+      "covered": 14,
       "branches": 2,
       "branchesCovered": 2,
       "linePercent": 100.0,
       "branchPercent": 100.0
     },
-    "Configuration/ConfigureDatabase.cs": {
-      "lines": 9,
-      "covered": 9,
+    "Configuration/HealthChecksConfiguration.cs": {
+      "lines": 28,
+      "covered": 28,
       "branches": 0,
       "branchesCovered": 0,
       "linePercent": 100.0,
       "branchPercent": 100.0
     },
-    "Configuration/ConfigureDependencyInjection.cs": {
-      "lines": 16,
-      "covered": 16,
+    "Configuration/HttpClientsConfiguration.cs": {
+      "lines": 17,
+      "covered": 17,
       "branches": 0,
       "branchesCovered": 0,
       "linePercent": 100.0,
       "branchPercent": 100.0
     },
-    "Configuration/ConfigureExceptionHandling.cs": {
-      "lines": 13,
-      "covered": 13,
+    "Configuration/JsonSerializationConfiguration.cs": {
+      "lines": 17,
+      "covered": 17,
       "branches": 0,
       "branchesCovered": 0,
       "linePercent": 100.0,
       "branchPercent": 100.0
     },
-    "Configuration/ConfigureHealthChecks.cs": {
-      "lines": 9,
-      "covered": 9,
-      "branches": 0,
-      "branchesCovered": 0,
-      "linePercent": 100.0,
-      "branchPercent": 100.0
-    },
-    "Configuration/ConfigureHttpClients.cs": {
-      "lines": 9,
-      "covered": 9,
-      "branches": 0,
-      "branchesCovered": 0,
-      "linePercent": 100.0,
-      "branchPercent": 100.0
-    },
-    "Configuration/ConfigureJsonSerialization.cs": {
-      "lines": 14,
-      "covered": 14,
-      "branches": 0,
-      "branchesCovered": 0,
-      "linePercent": 100.0,
-      "branchPercent": 100.0
-    },
-    "Configuration/ConfigureLogging.cs": {
+    "Configuration/LoggingConfiguration.cs": {
       "lines": 5,
       "covered": 5,
       "branches": 0,
@@ -648,7 +688,55 @@
       "linePercent": 100.0,
       "branchPercent": 100.0
     },
-    "Configuration/ConfigureMessageBroker.cs": {
+    "Configuration/OpenApiConfiguration.cs": {
+      "lines": 10,
+      "covered": 10,
+      "branches": 4,
+      "branchesCovered": 3,
+      "linePercent": 100.0,
+      "branchPercent": 75.0
+    },
+    "Configuration/Options/DatabaseOptionsValidator.cs": {
+      "lines": 5,
+      "covered": 5,
+      "branches": 2,
+      "branchesCovered": 1,
+      "linePercent": 100.0,
+      "branchPercent": 50.0
+    },
+    "Configuration/Options/InboxOptionsValidator.cs": {
+      "lines": 12,
+      "covered": 12,
+      "branches": 6,
+      "branchesCovered": 2,
+      "linePercent": 100.0,
+      "branchPercent": 33.33
+    },
+    "Configuration/Options/OutboxOptionsValidator.cs": {
+      "lines": 7,
+      "covered": 7,
+      "branches": 6,
+      "branchesCovered": 2,
+      "linePercent": 100.0,
+      "branchPercent": 33.33
+    },
+    "Configuration/OptionsConfiguration.cs": {
+      "lines": 32,
+      "covered": 32,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Configuration/RateLimitingConfiguration.cs": {
+      "lines": 41,
+      "covered": 41,
+      "branches": 2,
+      "branchesCovered": 2,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Configuration/WorkersConfiguration.cs": {
       "lines": 7,
       "covered": 7,
       "branches": 0,
@@ -656,65 +744,265 @@
       "linePercent": 100.0,
       "branchPercent": 100.0
     },
-    "Configuration/ConfigureOpenApi.cs": {
-      "lines": 6,
-      "covered": 6,
-      "branches": 4,
-      "branchesCovered": 3,
-      "linePercent": 100.0,
-      "branchPercent": 75.0
-    },
-    "Configuration/ConfigureOptions.cs": {
-      "lines": 14,
-      "covered": 14,
+    "Constants/AuthorizationPolicies.cs": {
+      "lines": 8,
+      "covered": 8,
       "branches": 0,
       "branchesCovered": 0,
       "linePercent": 100.0,
       "branchPercent": 100.0
     },
-    "Configuration/ConfigureRateLimiting.cs": {
-      "lines": 28,
-      "covered": 28,
+    "Constants/IntegrationConstants.cs": {
+      "lines": 1,
+      "covered": 1,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Constants/SecurityConstants.cs": {
+      "lines": 1,
+      "covered": 1,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "DependencyInjection.cs": {
+      "lines": 16,
+      "covered": 16,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Integrations/DependencyCorrelationHandler.cs": {
+      "lines": 12,
+      "covered": 12,
       "branches": 2,
       "branchesCovered": 2,
       "linePercent": 100.0,
       "branchPercent": 100.0
     },
-    "Configuration/Options/DatabaseOptionsValidator.cs": {
+    "Middleware/ApiExceptionHandler.cs": {
+      "lines": 37,
+      "covered": 37,
+      "branches": 28,
+      "branchesCovered": 25,
+      "linePercent": 100.0,
+      "branchPercent": 89.29
+    },
+    "Middleware/AvailabilityAudit.cs": {
+      "lines": 39,
+      "covered": 39,
+      "branches": 22,
+      "branchesCovered": 16,
+      "linePercent": 100.0,
+      "branchPercent": 72.73
+    },
+    "Middleware/CorrelationMiddleware.cs": {
+      "lines": 19,
+      "covered": 19,
+      "branches": 16,
+      "branchesCovered": 13,
+      "linePercent": 100.0,
+      "branchPercent": 81.25
+    },
+    "Middleware/ReadPreviewDelegationMiddleware.cs": {
       "lines": 3,
       "covered": 3,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Middleware/RequestLoggingMiddleware.cs": {
+      "lines": 11,
+      "covered": 11,
+      "branches": 4,
+      "branchesCovered": 2,
+      "linePercent": 100.0,
+      "branchPercent": 50.0
+    },
+    "Utils/HttpContextExtensions.cs": {
+      "lines": 24,
+      "covered": 24,
+      "branches": 2,
+      "branchesCovered": 2,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Business/DependencyInjection.cs": {
+      "lines": 18,
+      "covered": 18,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Business/Events/SchedulingEvents.cs": {
+      "lines": 56,
+      "covered": 56,
+      "branches": 26,
+      "branchesCovered": 24,
+      "linePercent": 100.0,
+      "branchPercent": 92.31
+    },
+    "Vairas.Scheduling.Business/Mappings/AssessmentAppointmentMappings.cs": {
+      "lines": 3,
+      "covered": 3,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Business/Mappings/LessonActionMappings.cs": {
+      "lines": 13,
+      "covered": 13,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Business/Mappings/LessonMappings.cs": {
+      "lines": 50,
+      "covered": 50,
+      "branches": 4,
+      "branchesCovered": 4,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Business/Mappings/LessonReviewMappings.cs": {
+      "lines": 16,
+      "covered": 16,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Business/Utils/CorrelationRestore.cs": {
+      "lines": 3,
+      "covered": 3,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Business/Utils/CorrelationScope.cs": {
+      "lines": 13,
+      "covered": 13,
+      "branches": 4,
+      "branchesCovered": 3,
+      "linePercent": 100.0,
+      "branchPercent": 75.0
+    },
+    "Vairas.Scheduling.Business/Utils/Wire.cs": {
+      "lines": 16,
+      "covered": 16,
       "branches": 2,
       "branchesCovered": 1,
       "linePercent": 100.0,
       "branchPercent": 50.0
     },
-    "Configuration/Options/InboxOptionsValidator.cs": {
-      "lines": 3,
-      "covered": 3,
-      "branches": 6,
-      "branchesCovered": 2,
+    "Vairas.Scheduling.Domain/Constants/FailureReasons.cs": {
+      "lines": 281,
+      "covered": 281,
+      "branches": 0,
+      "branchesCovered": 0,
       "linePercent": 100.0,
-      "branchPercent": 33.33
+      "branchPercent": 100.0
     },
-    "Configuration/Options/OutboxOptionsValidator.cs": {
-      "lines": 3,
-      "covered": 3,
-      "branches": 6,
-      "branchesCovered": 2,
+    "Vairas.Scheduling.Domain/Entities/Lesson.cs": {
+      "lines": 69,
+      "covered": 69,
+      "branches": 28,
+      "branchesCovered": 28,
       "linePercent": 100.0,
-      "branchPercent": 33.33
+      "branchPercent": 100.0
     },
-    "Vairas.Scheduling.Domain/LessonHistoryFactory.cs": {
-      "lines": 14,
-      "covered": 14,
+    "Vairas.Scheduling.Domain/Entities/SchedulingOperationRule.cs": {
+      "lines": 8,
+      "covered": 8,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Domain/Exceptions/BadRequestException.cs": {
+      "lines": 1,
+      "covered": 1,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Domain/Exceptions/ConflictException.cs": {
+      "lines": 1,
+      "covered": 1,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Domain/Exceptions/ForbiddenException.cs": {
+      "lines": 1,
+      "covered": 1,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Domain/Exceptions/NotFoundException.cs": {
+      "lines": 1,
+      "covered": 1,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Domain/Exceptions/OperationPendingException.cs": {
+      "lines": 1,
+      "covered": 1,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Domain/Exceptions/ServiceUnavailableException.cs": {
+      "lines": 1,
+      "covered": 1,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Domain/Exceptions/UnauthorizedException.cs": {
+      "lines": 1,
+      "covered": 1,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Domain/Exceptions/UnprocessableEntityException.cs": {
+      "lines": 1,
+      "covered": 1,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Domain/Exceptions/VairasBaseException.cs": {
+      "lines": 1,
+      "covered": 1,
       "branches": 0,
       "branchesCovered": 0,
       "linePercent": 100.0,
       "branchPercent": 100.0
     },
     "Vairas.Scheduling.Domain/Rules/RuleCodes.cs": {
-      "lines": 11,
-      "covered": 11,
+      "lines": 21,
+      "covered": 21,
       "branches": 0,
       "branchesCovered": 0,
       "linePercent": 100.0,
@@ -728,23 +1016,215 @@
       "linePercent": 100.0,
       "branchPercent": 100.0
     },
-    "Vairas.Scheduling.Persistance/PersistenceFailureException.cs": {
-      "lines": 1,
-      "covered": 1,
+    "Vairas.Scheduling.Persistence/DependencyInjection.cs": {
+      "lines": 26,
+      "covered": 26,
       "branches": 0,
       "branchesCovered": 0,
       "linePercent": 100.0,
       "branchPercent": 100.0
     },
-    "Vairas.Scheduling.Persistance/ReservationAuthority.cs": {
-      "lines": 22,
-      "covered": 22,
-      "branches": 20,
-      "branchesCovered": 19,
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/AssessmentAppointmentEntityTypeConfiguration.cs": {
+      "lines": 27,
+      "covered": 27,
+      "branches": 0,
+      "branchesCovered": 0,
       "linePercent": 100.0,
-      "branchPercent": 95.0
+      "branchPercent": 100.0
     },
-    "Vairas.Scheduling.Persistance/SchedulingDatabase.cs": {
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/CandidateLessonEntityTypeConfiguration.cs": {
+      "lines": 37,
+      "covered": 37,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/CandidateLessonParticipantEntityTypeConfiguration.cs": {
+      "lines": 17,
+      "covered": 17,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/GateCommandEntityTypeConfiguration.cs": {
+      "lines": 3,
+      "covered": 3,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/IntegrationInboxEntityTypeConfiguration.cs": {
+      "lines": 7,
+      "covered": 7,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/LessonChangeEntityTypeConfiguration.cs": {
+      "lines": 32,
+      "covered": 32,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/LessonEntityTypeConfiguration.cs": {
+      "lines": 59,
+      "covered": 59,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/LessonParticipantEntityTypeConfiguration.cs": {
+      "lines": 14,
+      "covered": 14,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/LessonReviewEntityTypeConfiguration.cs": {
+      "lines": 16,
+      "covered": 16,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/OutboxMessageEntityTypeConfiguration.cs": {
+      "lines": 4,
+      "covered": 4,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/RecurringLessonSeriesEntityTypeConfiguration.cs": {
+      "lines": 34,
+      "covered": 34,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/ReservationClaimEntityTypeConfiguration.cs": {
+      "lines": 57,
+      "covered": 57,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/SchedulingOperationEntityTypeConfiguration.cs": {
+      "lines": 74,
+      "covered": 74,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/SchedulingOperationRuleEntityTypeConfiguration.cs": {
+      "lines": 16,
+      "covered": 16,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/SchedulingRequestEnrollmentEntityTypeConfiguration.cs": {
+      "lines": 21,
+      "covered": 21,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/SchedulingRequestEntityTypeConfiguration.cs": {
+      "lines": 49,
+      "covered": 49,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/SchedulingRequestGroupEntityTypeConfiguration.cs": {
+      "lines": 21,
+      "covered": 21,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/SchedulingRequestResourceEntityTypeConfiguration.cs": {
+      "lines": 27,
+      "covered": 27,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/SchedulingRequestRuleEntityTypeConfiguration.cs": {
+      "lines": 25,
+      "covered": 25,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/SchedulingRequestWindowEntityTypeConfiguration.cs": {
+      "lines": 17,
+      "covered": 17,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/SchedulingRuleVersionEntityTypeConfiguration.cs": {
+      "lines": 60,
+      "covered": 60,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/SchoolBarrierEntityTypeConfiguration.cs": {
+      "lines": 3,
+      "covered": 3,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/SchoolTransitionEntityTypeConfiguration.cs": {
+      "lines": 4,
+      "covered": 4,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/VehicleBlockEntityTypeConfiguration.cs": {
+      "lines": 4,
+      "covered": 4,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/EntityTypeConfigurations/VehicleGuardEntityTypeConfiguration.cs": {
+      "lines": 3,
+      "covered": 3,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/Repositories/IntegrationInboxRepository.cs": {
       "lines": 6,
       "covered": 6,
       "branches": 0,
@@ -752,11 +1232,43 @@
       "linePercent": 100.0,
       "branchPercent": 100.0
     },
-    "Vairas.Scheduling.Persistance/SchedulingDbContext.ModelExtensions.cs": {
-      "lines": 22,
-      "covered": 22,
-      "branches": 4,
-      "branchesCovered": 4,
+    "Vairas.Scheduling.Persistence/Repositories/LessonReviewRepository.cs": {
+      "lines": 14,
+      "covered": 14,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/Repositories/OutboxMessageRepository.cs": {
+      "lines": 3,
+      "covered": 3,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/Repositories/SchoolTransitionRepository.cs": {
+      "lines": 15,
+      "covered": 15,
+      "branches": 0,
+      "branchesCovered": 0,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/ReservationAuthority.cs": {
+      "lines": 63,
+      "covered": 63,
+      "branches": 20,
+      "branchesCovered": 20,
+      "linePercent": 100.0,
+      "branchPercent": 100.0
+    },
+    "Vairas.Scheduling.Persistence/UnitOfWorkTransaction.cs": {
+      "lines": 11,
+      "covered": 11,
+      "branches": 0,
+      "branchesCovered": 0,
       "linePercent": 100.0,
       "branchPercent": 100.0
     }

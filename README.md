@@ -9,11 +9,13 @@ Vehicle Management owns operational eligibility.
 
 | Project | Responsibility |
 |---|---|
-| `Vairas.Scheduling` | HTTP API: controllers, `Configure*` registration, security, integrations, workers |
-| `Vairas.Scheduling.Business` | Application services and ports |
-| `Vairas.Scheduling.Domain` | Rule engine and entities (no ASP.NET/EF dependencies) |
-| `Vairas.Scheduling.Persistence` | `SchedulingDbContext`, migrations, outbox store, reservation authority |
-| `Vairas.Scheduling.Tests` | Unit, PostgreSQL and four-service tests |
+| `Vairas.Scheduling` | HTTP API: `Controllers/<Subject>` with their requests and responses, `Configuration/`, `Middleware/`, `Security/`, typed clients of the owner services in `Integrations/`, `Workers/` |
+| `Vairas.Scheduling.Business` | Services by subject, commands, DTOs, repository and client interfaces, events |
+| `Vairas.Scheduling.Domain` | Entities with their state changes, the rule engine, exceptions, the vocabulary of refusal reasons and stored words |
+| `Vairas.Scheduling.Persistence` | `SchedulingDbContext`, entity configurations, repositories, unit of work, migrations, reservation authority |
+| `Vairas.Scheduling.Domain.Tests` | Unit tests of the rule engine, the entities and the reason vocabulary |
+| `Vairas.Scheduling.Business.Tests` | Unit tests of the services on Moq doubles; no Docker |
+| `Vairas.Scheduling.Tests` | PostgreSQL rules and the API over HTTP (Testcontainers), the four-service tests with Authentication, User Management and School Management, unit tests of API classes |
 
 ## Dependencies
 
@@ -22,7 +24,7 @@ a Service Bus broker for the outbox/inbox. Origin `https://localhost:7300`.
 
 ## Essential configuration
 
-Options are bound and validated at startup (`Configuration/ConfigureOptions.cs`). Use `__` in environment variables.
+Options are bound and validated at startup (`Configuration/OptionsConfiguration.cs`). Use `__` in environment variables.
 
 | Section | Required |
 |---|---|
@@ -45,9 +47,20 @@ Database bootstrap and grants: `database/*.sql`; EF migrations are applied by th
 ## Tests
 
 ```powershell
-dotnet test Vairas.Scheduling.slnx          # PostgreSQL tests use Testcontainers (Docker required)
-./scripts/verify.ps1 -SkipIntegration       # unit tests with the coverage gate
+./scripts/verify.ps1 -SkipIntegration           # build, unit tests of three projects, 70 % coverage gates; no Docker
+./scripts/verify.ps1                            # the same and the PostgreSQL / HTTP tests (Docker)
 ```
+
+Domain is measured by `Domain.Tests` and Business by `Business.Tests`; each must reach 70 % of lines.
+
+## Refusals
+
+On `/api/v1` a refusal carries the code of its kind in `code` (`VALIDATION_FAILED`, `AUTHENTICATION_REQUIRED`,
+`ACCESS_DENIED`, `NOT_FOUND`, `RESOURCE_CONFLICT`, `BUSINESS_RULE_REJECTED`, `DEPENDENCY_UNAVAILABLE`, and
+`OPERATION_PENDING` with status 202 while the outcome of an operation is still being settled), the stable code of
+what exactly was refused in `reason` and a sentence for a person in `title`. On `/internal/v1` `code` is the code of
+the reason itself. The reasons are listed in `Domain/Constants/FailureReasons.cs`. A failure of the database is not
+translated: it is answered as 500 `INTERNAL_ERROR` and logged whole.
 
 Contract notes: [CONTRACT-NOTES.md](CONTRACT-NOTES.md). API exports: `api/`. Extended notes, validation reports and
 evidence: `../../Documentation/Communication/Api/scheduling.openapi.yaml` (published contract) and `../../Documentation/Database/scheduling/` (database).
