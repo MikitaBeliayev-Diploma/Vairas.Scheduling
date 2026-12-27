@@ -378,6 +378,8 @@ public sealed class SchoolTransitionService(
             .ToArray();
     }
 
-    private static SchoolTransitionOutcomeDto Outcome(SchoolTransition t) =>
-        new(t.Id, t.SchoolId, t.Status, t.AfterRevision);
+    private static SchoolTransitionOutcomeDto Outcome(SchoolTransition t)
+    {
+        return new(t.Id, t.SchoolId, t.Status, t.AfterRevision);
+    }
 }

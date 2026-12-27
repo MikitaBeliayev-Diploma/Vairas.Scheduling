@@ -3,7 +3,10 @@ namespace Vairas.Scheduling.Business.Rules;
 public static class SchedulingRules
 {
     /// <summary>The system clock can step back. A closing time is never recorded earlier than the time it closes.</summary>
-    public static DateTimeOffset NotBefore(DateTimeOffset now, DateTimeOffset floor) => now < floor ? floor : now;
+    public static DateTimeOffset NotBefore(DateTimeOffset now, DateTimeOffset floor)
+    {
+        return now < floor ? floor : now;
+    }
 
     public static void Id(Guid id)
     {
@@ -239,8 +242,9 @@ public static class SchedulingRules
         }
     }
 
-    public static CreateLessonCommand Input(Lesson x) =>
-        new(
+    public static CreateLessonCommand Input(Lesson x)
+    {
+        return new(
             x.SchoolId,
             x.BranchId,
             x.TeacherId,
@@ -252,9 +256,11 @@ public static class SchedulingRules
             x.VehicleId,
             x.GroupId
         );
+    }
 
-    public static Session Session(Lesson x, IReadOnlyCollection<Guid> students, bool assessment = false) =>
-        new(
+    public static Session Session(Lesson x, IReadOnlyCollection<Guid> students, bool assessment = false)
+    {
+        return new(
             x.Id,
             x.SchoolId,
             x.Kind.ToString(),
@@ -271,9 +277,11 @@ public static class SchedulingRules
             true,
             true
         );
+    }
 
-    public static RuleVersion Rule(SchedulingRuleVersion x) =>
-        new(
+    public static RuleVersion Rule(SchedulingRuleVersion x)
+    {
+        return new(
             x.Id,
             x.RuleId,
             x.Revision,
@@ -291,6 +299,7 @@ public static class SchedulingRules
             x.EffectiveFrom,
             x.EffectiveTo
         );
+    }
 
     public static void Overlaps(IReadOnlyList<Session> rows)
     {

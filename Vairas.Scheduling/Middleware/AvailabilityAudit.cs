@@ -20,12 +20,16 @@ public static class AvailabilityAudit
         PermitsPerSchool = 300;
 
     /// <summary>Identifies the endpoint from routing metadata, so path case or a trailing slash cannot bypass limits.</summary>
-    public static bool IsAvailability(Endpoint? endpoint) =>
-        endpoint?.Metadata.GetMetadata<IRouteNameMetadata>()?.RouteName == RouteName;
+    public static bool IsAvailability(Endpoint? endpoint)
+    {
+        return endpoint?.Metadata.GetMetadata<IRouteNameMetadata>()?.RouteName == RouteName;
+    }
 
     /// <summary>Canonical school partition: every accepted GUID spelling of one school shares one counter.</summary>
-    public static string School(object? routeValue) =>
-        Guid.TryParse(routeValue?.ToString(), out var school) ? school.ToString("D") : "invalid";
+    public static string School(object? routeValue)
+    {
+        return Guid.TryParse(routeValue?.ToString(), out var school) ? school.ToString("D") : "invalid";
+    }
 
     /// <summary>Truncated SHA-256 of the authenticated subject: correlates repeated probing without storing the identity itself.</summary>
     public static string Actor(HttpContext http)
@@ -51,11 +55,13 @@ public static class AvailabilityAudit
         );
     }
 
-    public static RateLimitPartitionKey Partition(HttpContext http, bool perUser) =>
-        !IsAvailability(http.GetEndpoint()) || http.User.Identity?.IsAuthenticated != true
+    public static RateLimitPartitionKey Partition(HttpContext http, bool perUser)
+    {
+        return !IsAvailability(http.GetEndpoint()) || http.User.Identity?.IsAuthenticated != true
             ? new(null, 0)
             : new(
                 (perUser ? Actor(http) + ":" : "") + School(http.Request.RouteValues[ApiConstants.SchoolIdRouteValue]),
                 perUser ? PermitsPerUserAndSchool : PermitsPerSchool
             );
+    }
 }

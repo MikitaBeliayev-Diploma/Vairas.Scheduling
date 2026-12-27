@@ -10,12 +10,14 @@ public sealed class LessonReviewsController(ILessonReviewService reviews, ISched
         Guid schoolId,
         bool includeResolved,
         CancellationToken ct
-    ) =>
-        Ok(
+    )
+    {
+        return Ok(
             (
                 await reviews.ListAsync(schoolId, includeResolved, await actors.CreateAsync(HttpContext, ct), ct)
             ).ToResponse()
         );
+    }
 
     /// <summary>Record the administrator's decision once; cancel or reschedule the booking through its own command first.</summary>
     [HttpPost("api/v1/schools/{schoolId:guid}/lesson-reviews/{reviewId:guid}/resolution", Name = "resolveLessonReview")]
@@ -24,8 +26,9 @@ public sealed class LessonReviewsController(ILessonReviewService reviews, ISched
         Guid reviewId,
         ResolveLessonReviewRequest request,
         CancellationToken ct
-    ) =>
-        Ok(
+    )
+    {
+        return Ok(
             (
                 await reviews.ResolveAsync(
                     schoolId,
@@ -36,4 +39,5 @@ public sealed class LessonReviewsController(ILessonReviewService reviews, ISched
                 )
             ).ToResponse()
         );
+    }
 }

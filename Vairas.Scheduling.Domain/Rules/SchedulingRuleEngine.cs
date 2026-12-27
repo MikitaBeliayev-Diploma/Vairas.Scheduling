@@ -439,12 +439,20 @@ public sealed class SchedulingRuleEngine
         };
     }
 
-    private static double Minutes(Session s) => (s.EndsAt - s.StartsAt).TotalMinutes;
+    private static double Minutes(Session s)
+    {
+        return (s.EndsAt - s.StartsAt).TotalMinutes;
+    }
 
-    private static DateOnly LocalDate(DateTimeOffset timestamp) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(timestamp, Zone).DateTime);
+    private static DateOnly LocalDate(DateTimeOffset timestamp)
+    {
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(timestamp, Zone).DateTime);
+    }
 
-    private static DateOnly Date(Session s) => LocalDate(s.StartsAt);
+    private static DateOnly Date(Session s)
+    {
+        return LocalDate(s.StartsAt);
+    }
 
     private static (int Year, int Week) Week(Session s)
     {
@@ -452,8 +460,10 @@ public sealed class SchedulingRuleEngine
         return (ISOWeek.GetYear(date), ISOWeek.GetWeekOfYear(date));
     }
 
-    private static IEnumerable<(Guid Person, Session Session)> Students(IEnumerable<Session> rows) =>
-        rows.SelectMany(s => s.StudentIds.Distinct().Select(id => (id, s)));
+    private static IEnumerable<(Guid Person, Session Session)> Students(IEnumerable<Session> rows)
+    {
+        return rows.SelectMany(s => s.StudentIds.Distinct().Select(id => (id, s)));
+    }
 
     private static bool ExceedsDaily(IEnumerable<Session> rows, double limit, bool forGroup)
     {
@@ -483,8 +493,12 @@ public sealed class SchedulingRuleEngine
             .Any(g => g.Count() > max);
     }
 
-    private static bool CountDailyLessons(IEnumerable<Session> rows, int max) =>
-        Students(rows).GroupBy(x => (x.Session.SchoolId, x.Person, Day: Date(x.Session))).Any(g => g.Count() > max);
+    private static bool CountDailyLessons(IEnumerable<Session> rows, int max)
+    {
+        return Students(rows)
+            .GroupBy(x => (x.Session.SchoolId, x.Person, Day: Date(x.Session)))
+            .Any(g => g.Count() > max);
+    }
 
     private static bool TooClosePracticalDates(IEnumerable<Session> rows, int minFullDays)
     {

@@ -666,8 +666,9 @@ public sealed class SchedulingRequestService(
                     ? kept.Issues
                     : ["HARD_CONSTRAINTS_UNSATISFIED"];
         }
-        CreateLessonCommand Dto(CandidateLesson x) =>
-            new(
+        CreateLessonCommand Dto(CandidateLesson x)
+        {
+            return new(
                 school,
                 x.BranchId,
                 x.TeacherId,
@@ -679,6 +680,8 @@ public sealed class SchedulingRequestService(
                 x.VehicleId,
                 x.GroupId
             );
+        }
+
         return new(
             id,
             revision,
@@ -962,11 +965,13 @@ public sealed class SchedulingRequestService(
         }
     }
 
-    private async Task<SchedulingRequest> Latest(Guid school, Guid id, CancellationToken ct) =>
-        (await schedulingRequestRepository.ListRevisionsAsync(school, id, ct))
+    private async Task<SchedulingRequest> Latest(Guid school, Guid id, CancellationToken ct)
+    {
+        return (await schedulingRequestRepository.ListRevisionsAsync(school, id, ct))
             .OrderByDescending(x => x.Revision)
             .FirstOrDefault()
-        ?? throw new NotFoundException(FailureReasons.NotFound);
+            ?? throw new NotFoundException(FailureReasons.NotFound);
+    }
 
     private async Task<(SchedulingRequest Row, SchedulingRequestInputs Inputs)> PlanningRead(
         Guid school,
@@ -1064,10 +1069,12 @@ public sealed class SchedulingRequestService(
         return new(plan, snapshots.ToArray(), []);
     }
 
-    private bool TooLong(SchedulingRequestInputs x) =>
-        x.PlanningStart is DateOnly first
-        && x.PlanningEnd is DateOnly last
-        && last.DayNumber - first.DayNumber >= options.MaximumPlanningDays;
+    private bool TooLong(SchedulingRequestInputs x)
+    {
+        return x.PlanningStart is DateOnly first
+            && x.PlanningEnd is DateOnly last
+            && last.DayNumber - first.DayNumber >= options.MaximumPlanningDays;
+    }
 
     private static string[] Missing(SchedulingRequestInputs x)
     {
@@ -1107,8 +1114,9 @@ public sealed class SchedulingRequestService(
     }
 
     // What the owners said at save time concerns the draft only: a submitted request passed their checks again.
-    private static SchedulingRequestDto RequestDto(SchedulingRequest x) =>
-        new(
+    private static SchedulingRequestDto RequestDto(SchedulingRequest x)
+    {
+        return new(
             x.Id,
             x.Revision,
             x.SchoolId,
@@ -1122,4 +1130,5 @@ public sealed class SchedulingRequestService(
                     }
             )
         );
+    }
 }

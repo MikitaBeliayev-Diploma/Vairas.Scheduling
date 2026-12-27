@@ -166,8 +166,9 @@ public sealed class ConfirmedLessonService(
         return new(b.OperationId, "Rejected", Code: rejectionCode, HttpStatus: 409);
     }
 
-    private static (string Action, Guid? Target, object Payload) OwnerCommand(LessonAction action) =>
-        action.Binding.Kind == "Booking"
+    private static (string Action, Guid? Target, object Payload) OwnerCommand(LessonAction action)
+    {
+        return action.Binding.Kind == "Booking"
             ? (
                 OperationActions.CreateLesson,
                 null,
@@ -182,4 +183,5 @@ public sealed class ConfirmedLessonService(
                 action.Arguments.GetProperty("lessonId").GetGuid(),
                 LessonActionMappings.ToRescheduleLessonRequest(action)
             );
+    }
 }

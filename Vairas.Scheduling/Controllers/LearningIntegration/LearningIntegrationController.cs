@@ -8,7 +8,10 @@ public sealed class LearningIntegrationController(ILearningIntegrationService re
     public async Task<ActionResult<LearningAllocationsResponse>> Allocations(
         LearningAllocationsRequest request,
         CancellationToken ct
-    ) => Ok((await reads.AllocationsAsync(request.ToCommand(), ct)).ToResponse());
+    )
+    {
+        return Ok((await reads.AllocationsAsync(request.ToCommand(), ct)).ToResponse());
+    }
 
     /// <summary>Return an exact retained calendar appointment and pinned definition identity.</summary>
     [HttpGet("assessment-appointments/{appointmentId:guid}", Name = "getLearningAssessmentAppointment")]
@@ -16,5 +19,8 @@ public sealed class LearningIntegrationController(ILearningIntegrationService re
         Guid appointmentId,
         Guid schoolId,
         CancellationToken ct
-    ) => Ok((await reads.AppointmentAsync(schoolId, appointmentId, ct)).ToResponse());
+    )
+    {
+        return Ok((await reads.AppointmentAsync(schoolId, appointmentId, ct)).ToResponse());
+    }
 }

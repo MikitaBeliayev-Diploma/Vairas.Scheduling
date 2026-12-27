@@ -2,7 +2,10 @@ namespace Vairas.Scheduling.Middleware;
 
 public sealed class CorrelationMiddleware(RequestDelegate next)
 {
-    public static string Id(HttpContext http) => (string?)http.Items["CorrelationId"] ?? http.TraceIdentifier;
+    public static string Id(HttpContext http)
+    {
+        return (string?)http.Items["CorrelationId"] ?? http.TraceIdentifier;
+    }
 
     public async Task InvokeAsync(HttpContext http, ILogger<CorrelationMiddleware> logger)
     {

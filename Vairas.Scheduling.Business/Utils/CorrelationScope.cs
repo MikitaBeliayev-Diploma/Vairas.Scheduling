@@ -16,11 +16,12 @@ public static class CorrelationScope
             string.IsNullOrWhiteSpace(correlationId) ? null
             : correlationId.Length > 128 ? correlationId[..128]
             : correlationId;
-        return new Restore(previous);
+        return new CorrelationRestore(previous);
     }
 
-    private sealed class Restore(string? previous) : IDisposable
+    /// <summary>Puts back the ID that was current before a scope began.</summary>
+    internal static void Reset(string? previous)
     {
-        public void Dispose() => Value.Value = previous;
+        Value.Value = previous;
     }
 }

@@ -2,8 +2,9 @@ namespace Vairas.Scheduling.Business.Mappings;
 
 public static class LessonReviewMappings
 {
-    public static LessonReviewDto ToDto(this LessonReview x) =>
-        new(
+    public static LessonReviewDto ToDto(this LessonReview x)
+    {
+        return new(
             x.Id,
             x.SchoolId,
             x.TargetKind,
@@ -17,4 +18,5 @@ public static class LessonReviewMappings
             x.ResolvedByUserId,
             x.ResolutionNote
         );
+    }
 }

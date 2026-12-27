@@ -294,8 +294,9 @@ public sealed class LessonService(
         Guid operation,
         SchedulingActor actor,
         CancellationToken ct
-    ) =>
-        await Actual(
+    )
+    {
+        return await Actual(
             school,
             id,
             request.ExpectedVersion,
@@ -306,6 +307,7 @@ public sealed class LessonService(
             actor,
             ct
         );
+    }
 
     public async Task<LessonDto> CorrectAsync(
         Guid school,

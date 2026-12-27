@@ -55,16 +55,14 @@ public sealed class LessonsController(
         HttpGet("api/v1/practical-lessons/{lessonId:guid}", Name = "getPracticalLesson"),
         HttpGet("api/v1/theory-lessons/{lessonId:guid}", Name = "getTheoryLesson")
     ]
-    public async Task<ActionResult<LessonResponse>> Get(
-        Guid lessonId,
-        [FromQuery] Guid schoolId,
-        CancellationToken ct
-    ) =>
-        Ok(
+    public async Task<ActionResult<LessonResponse>> Get(Guid lessonId, [FromQuery] Guid schoolId, CancellationToken ct)
+    {
+        return Ok(
             (
                 await lessonService.GetAsync(schoolId, lessonId, await actors.CreateAsync(HttpContext, ct), ct)
             ).ToResponse()
         );
+    }
 
     /// <summary>Replace the slot atomically; conflicts retain the original allocation.</summary>
     [
@@ -77,8 +75,9 @@ public sealed class LessonsController(
         RescheduleLessonRequest request,
         [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] Guid operation,
         CancellationToken ct
-    ) =>
-        Ok(
+    )
+    {
+        return Ok(
             (
                 await lessonService.RescheduleAsync(
                     schoolId,
@@ -90,6 +89,7 @@ public sealed class LessonsController(
                 )
             ).ToResponse()
         );
+    }
 
     /// <summary>Cancel a scheduled lesson and release reservations with retained history.</summary>
     [
@@ -102,8 +102,9 @@ public sealed class LessonsController(
         CancelLessonRequest request,
         [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] Guid operation,
         CancellationToken ct
-    ) =>
-        Ok(
+    )
+    {
+        return Ok(
             (
                 await lessonService.CancelAsync(
                     schoolId,
@@ -115,6 +116,7 @@ public sealed class LessonsController(
                 )
             ).ToResponse()
         );
+    }
 
     /// <summary>Assigned teacher records physical completion, without awarding learning credit.</summary>
     [
@@ -127,8 +129,9 @@ public sealed class LessonsController(
         CompleteLessonRequest request,
         [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] Guid operation,
         CancellationToken ct
-    ) =>
-        Ok(
+    )
+    {
+        return Ok(
             (
                 await lessonService.CompleteAsync(
                     schoolId,
@@ -140,6 +143,7 @@ public sealed class LessonsController(
                 )
             ).ToResponse()
         );
+    }
 
     /// <summary>Read the earlier states of a lesson: what it was before each move, cancellation, completion or correction.</summary>
     [HttpGet("api/v1/lessons/{lessonId:guid}/changes", Name = "getLessonChanges")]
@@ -147,12 +151,14 @@ public sealed class LessonsController(
         Guid lessonId,
         [FromQuery] Guid schoolId,
         CancellationToken ct
-    ) =>
-        Ok(
+    )
+    {
+        return Ok(
             (
                 await lessonService.ListChangesAsync(schoolId, lessonId, await actors.CreateAsync(HttpContext, ct), ct)
             ).ToResponse()
         );
+    }
 
     /// <summary>Correct a completed physical interval with explicit School correction authority and reason.</summary>
     [HttpPatch("api/v1/lessons/{lessonId:guid}/actual-interval", Name = "correctLessonActualInterval")]
@@ -162,8 +168,9 @@ public sealed class LessonsController(
         CorrectIntervalRequest request,
         [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] Guid operation,
         CancellationToken ct
-    ) =>
-        Ok(
+    )
+    {
+        return Ok(
             (
                 await lessonService.CorrectAsync(
                     schoolId,
@@ -175,6 +182,7 @@ public sealed class LessonsController(
                 )
             ).ToResponse()
         );
+    }
 
     /// <summary>List the authenticated student's or assigned teacher's own lessons; with scope "school" an administrator lists every lesson of the School.</summary>
     [HttpGet("api/v1/users/me/lessons", Name = "getMyLessons")]
@@ -202,25 +210,25 @@ public sealed class LessonsController(
         DateTimeOffset from,
         DateTimeOffset to,
         CancellationToken ct
-    ) =>
-        Ok(
+    )
+    {
+        return Ok(
             (
                 await lessonService.ListOfSchoolAsync(schoolId, from, to, await actors.CreateAsync(HttpContext, ct), ct)
             ).ToResponse()
         );
+    }
 
     /// <summary>Reconcile an ambiguous command using the same operation identity.</summary>
     [HttpGet("api/v1/scheduling-operations/{operationId:guid}", Name = "getSchedulingOperation")]
-    public async Task<ActionResult<OperationResponse>> Operation(
-        Guid operationId,
-        Guid schoolId,
-        CancellationToken ct
-    ) =>
-        Ok(
+    public async Task<ActionResult<OperationResponse>> Operation(Guid operationId, Guid schoolId, CancellationToken ct)
+    {
+        return Ok(
             (
                 await operationService.GetAsync(schoolId, operationId, await actors.CreateAsync(HttpContext, ct), ct)
             ).ToResponse()
         );
+    }
 
     /// <summary>Find bounded provisional slots without exposing foreign calendars.</summary>
     [HttpGet("api/v1/schools/{schoolId:guid}/availability", Name = "findAvailableLessons")]

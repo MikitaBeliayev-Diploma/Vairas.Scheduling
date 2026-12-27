@@ -15,12 +15,14 @@ public sealed class PlanningController(
         CancellationToken ct,
         int offset = 0,
         int limit = 20
-    ) =>
-        Ok(
+    )
+    {
+        return Ok(
             (
                 await requestService.ListAsync(schoolId, offset, limit, await actors.CreateAsync(HttpContext, ct), ct)
             ).ToResponse()
         );
+    }
 
     /// <summary>Read an existing generated proposal without rerunning the solver.</summary>
     [HttpGet("api/v1/scheduling-requests/{requestId:guid}/proposals/{revision:int}", Name = "getScheduleProposal")]
@@ -29,8 +31,9 @@ public sealed class PlanningController(
         Guid requestId,
         int revision,
         CancellationToken ct
-    ) =>
-        Ok(
+    )
+    {
+        return Ok(
             (
                 await requestService.GetProposalAsync(
                     schoolId,
@@ -41,6 +44,7 @@ public sealed class PlanningController(
                 )
             ).ToResponse()
         );
+    }
 
     /// <summary>Save an incomplete school-scoped draft without proposing or reserving lessons.</summary>
     [HttpPost("api/v1/scheduling-requests", Name = "createSchedulingDraft")]
@@ -70,8 +74,9 @@ public sealed class PlanningController(
         DraftInputs request,
         [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] Guid operation,
         CancellationToken ct
-    ) =>
-        Ok(
+    )
+    {
+        return Ok(
             (
                 await requestService.DraftAsync(
                     requestId,
@@ -82,24 +87,29 @@ public sealed class PlanningController(
                 )
             ).ToResponse()
         );
+    }
 
     /// <summary>Read the latest authorized revision with safe missing-input categories.</summary>
     [HttpGet("api/v1/scheduling-requests/{requestId:guid}", Name = "getSchedulingRequest")]
-    public async Task<ActionResult<RequestResponse>> Get(Guid requestId, Guid schoolId, CancellationToken ct) =>
-        Ok(
+    public async Task<ActionResult<RequestResponse>> Get(Guid requestId, Guid schoolId, CancellationToken ct)
+    {
+        return Ok(
             (
                 await requestService.GetAsync(schoolId, requestId, await actors.CreateAsync(HttpContext, ct), ct)
             ).ToResponse()
         );
+    }
 
     /// <summary>Read the persisted inputs of the latest authorized request revision without making it editable.</summary>
     [HttpGet("api/v1/scheduling-requests/{requestId:guid}/inputs", Name = "getSchedulingRequestInputs")]
-    public async Task<ActionResult<DraftInputs>> Inputs(Guid requestId, Guid schoolId, CancellationToken ct) =>
-        Ok(
+    public async Task<ActionResult<DraftInputs>> Inputs(Guid requestId, Guid schoolId, CancellationToken ct)
+    {
+        return Ok(
             (
                 await requestService.GetInputsAsync(schoolId, requestId, await actors.CreateAsync(HttpContext, ct), ct)
             ).ToResponse()
         );
+    }
 
     /// <summary>Validate authoritative inputs and freeze the exact request revision.</summary>
     [HttpPost("api/v1/scheduling-requests/{requestId:guid}/submissions", Name = "submitSchedulingRequest")]
@@ -109,8 +119,9 @@ public sealed class PlanningController(
         RevisionRequest request,
         [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] Guid operation,
         CancellationToken ct
-    ) =>
-        Ok(
+    )
+    {
+        return Ok(
             (
                 await requestService.SubmitAsync(
                     schoolId,
@@ -122,6 +133,7 @@ public sealed class PlanningController(
                 )
             ).ToResponse()
         );
+    }
 
     /// <summary>Generate an unconfirmed proposal or prove infeasibility within the bounded input space.</summary>
     [HttpPost("api/v1/scheduling-requests/{requestId:guid}/proposals", Name = "generateScheduleProposal")]
@@ -131,8 +143,9 @@ public sealed class PlanningController(
         RevisionRequest request,
         [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] Guid operation,
         CancellationToken ct
-    ) =>
-        Ok(
+    )
+    {
+        return Ok(
             (
                 await requestService.GenerateAsync(
                     schoolId,
@@ -144,6 +157,7 @@ public sealed class PlanningController(
                 )
             ).ToResponse()
         );
+    }
 
     /// <summary>Revalidate and atomically reserve every lesson in an exact proposal.</summary>
     [HttpPost("api/v1/scheduling-requests/{requestId:guid}/confirmations", Name = "confirmScheduleProposal")]
@@ -153,8 +167,9 @@ public sealed class PlanningController(
         RevisionRequest request,
         [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] Guid operation,
         CancellationToken ct
-    ) =>
-        Ok(
+    )
+    {
+        return Ok(
             (
                 await requestService.ConfirmAsync(
                     schoolId,
@@ -166,6 +181,7 @@ public sealed class PlanningController(
                 )
             ).ToResponse()
         );
+    }
 
     /// <summary>Publish a new immutable School rule without weakening verified law.</summary>
     [HttpPost("api/v1/schools/{schoolId:guid}/scheduling-rule-versions", Name = "createSchoolRuleVersion")]
@@ -201,8 +217,9 @@ public sealed class PlanningController(
         CancellationToken ct,
         bool effectiveOnly = false,
         int limit = 100
-    ) =>
-        Ok(
+    )
+    {
+        return Ok(
             (
                 await ruleService.ListVersionsAsync(
                     schoolId,
@@ -214,22 +231,21 @@ public sealed class PlanningController(
                 )
             ).ToResponse()
         );
+    }
 
     /// <summary>Read the identity, revision and verification state of an authorized School rule version.</summary>
     [HttpGet(
         "api/v1/schools/{schoolId:guid}/scheduling-rule-versions/{ruleVersionId:guid}",
         Name = "getSchoolRuleVersion"
     )]
-    public async Task<ActionResult<RuleResponse>> RuleVersion(
-        Guid schoolId,
-        Guid ruleVersionId,
-        CancellationToken ct
-    ) =>
-        Ok(
+    public async Task<ActionResult<RuleResponse>> RuleVersion(Guid schoolId, Guid ruleVersionId, CancellationToken ct)
+    {
+        return Ok(
             (
                 await ruleService.GetAsync(schoolId, ruleVersionId, await actors.CreateAsync(HttpContext, ct), ct)
             ).ToResponse()
         );
+    }
 
     /// <summary>Schedule an appointment from current authoritative assessment/readiness evidence.</summary>
     [HttpPost("api/v1/assessment-appointments", Name = "scheduleAssessmentAppointment")]
@@ -257,8 +273,9 @@ public sealed class PlanningController(
         Guid schoolId,
         Guid enrollmentId,
         CancellationToken ct
-    ) =>
-        Ok(
+    )
+    {
+        return Ok(
             (
                 await assessmentAppointmentService.ListAsync(
                     schoolId,
@@ -268,6 +285,7 @@ public sealed class PlanningController(
                 )
             ).ToResponse()
         );
+    }
 
     /// <summary>Read an authorized assessment time/resource allocation.</summary>
     [HttpGet("api/v1/assessment-appointments/{appointmentId:guid}", Name = "getAssessmentAppointment")]
@@ -275,8 +293,9 @@ public sealed class PlanningController(
         Guid appointmentId,
         Guid schoolId,
         CancellationToken ct
-    ) =>
-        Ok(
+    )
+    {
+        return Ok(
             (
                 await assessmentAppointmentService.GetAsync(
                     schoolId,
@@ -286,6 +305,7 @@ public sealed class PlanningController(
                 )
             ).ToResponse()
         );
+    }
 
     /// <summary>Cancel an appointment without changing Learning readiness or results.</summary>
     [HttpPost("api/v1/assessment-appointments/{appointmentId:guid}/cancellation", Name = "cancelAssessmentAppointment")]
@@ -295,8 +315,9 @@ public sealed class PlanningController(
         CancelLessonRequest request,
         [FromHeader(Name = ApiConstants.IdempotencyKeyHeader)] Guid operation,
         CancellationToken ct
-    ) =>
-        Ok(
+    )
+    {
+        return Ok(
             (
                 await assessmentAppointmentService.CancelAsync(
                     schoolId,
@@ -308,4 +329,5 @@ public sealed class PlanningController(
                 )
             ).ToResponse()
         );
+    }
 }

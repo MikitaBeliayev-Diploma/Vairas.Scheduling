@@ -3,8 +3,10 @@ namespace Vairas.Scheduling.Business.Mappings;
 public static class LessonMappings
 {
     /// <summary>A practical lesson names one learner and a vehicle; a theory lesson names the group instead (US-019 covers both).</summary>
-    public static LessonKind KindOf(CreateLessonCommand request) =>
-        request.GroupId is null ? LessonKind.Practical : LessonKind.Theory;
+    public static LessonKind KindOf(CreateLessonCommand request)
+    {
+        return request.GroupId is null ? LessonKind.Practical : LessonKind.Theory;
+    }
 
     public static Lesson ToLesson(
         CreateLessonCommand r,
@@ -12,8 +14,9 @@ public static class LessonMappings
         SchoolSnapshot snapshot,
         DateTimeOffset now,
         Guid? candidate = null
-    ) =>
-        new()
+    )
+    {
+        return new()
         {
             Id = Guid.NewGuid(),
             SchoolId = r.SchoolId,
@@ -33,14 +36,18 @@ public static class LessonMappings
             CreatedAt = now,
             SourceCandidateId = candidate,
         };
+    }
 
-    public static Guid[] StudentIds(Lesson lesson, SchoolSnapshot snapshot) =>
-        lesson.Kind == LessonKind.Practical
+    public static Guid[] StudentIds(Lesson lesson, SchoolSnapshot snapshot)
+    {
+        return lesson.Kind == LessonKind.Practical
             ? [lesson.StudentId!.Value]
             : snapshot.Participants.Select(x => x.StudentId).ToArray();
+    }
 
-    public static LessonDto ToDto(this Lesson x) =>
-        new(
+    public static LessonDto ToDto(this Lesson x)
+    {
+        return new(
             x.Id,
             x.SchoolId,
             x.Kind,
@@ -58,4 +65,5 @@ public static class LessonMappings
             x.GroupMembershipRevision,
             x.Reason
         );
+    }
 }

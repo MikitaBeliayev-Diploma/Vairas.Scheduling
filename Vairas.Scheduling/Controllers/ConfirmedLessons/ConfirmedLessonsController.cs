@@ -9,8 +9,10 @@ public sealed class ConfirmedLessonsController(IConfirmedLessonService service, 
         Authorize(Policy = AuthorizationPolicies.SchedulingEntry)
     ]
     [ProducesResponseType<LessonActionReceipt>(201), ProducesResponseType<LessonActionReceipt>(409)]
-    public Task<ActionResult<LessonActionReceipt>> Book(LessonAction action, CancellationToken ct) =>
-        Execute(action, "Booking", ct);
+    public Task<ActionResult<LessonActionReceipt>> Book(LessonAction action, CancellationToken ct)
+    {
+        return Execute(action, "Booking", ct);
+    }
 
     /// <summary>Move exactly one human-confirmed practical lesson with optimistic version checking.</summary>
     [
@@ -18,8 +20,10 @@ public sealed class ConfirmedLessonsController(IConfirmedLessonService service, 
         Authorize(Policy = AuthorizationPolicies.SchedulingEntry)
     ]
     [ProducesResponseType<LessonActionReceipt>(200), ProducesResponseType<LessonActionReceipt>(409)]
-    public Task<ActionResult<LessonActionReceipt>> Move(LessonAction action, CancellationToken ct) =>
-        Execute(action, "Rescheduling", ct);
+    public Task<ActionResult<LessonActionReceipt>> Move(LessonAction action, CancellationToken ct)
+    {
+        return Execute(action, "Rescheduling", ct);
+    }
 
     private async Task<ActionResult<LessonActionReceipt>> Execute(
         LessonAction action,

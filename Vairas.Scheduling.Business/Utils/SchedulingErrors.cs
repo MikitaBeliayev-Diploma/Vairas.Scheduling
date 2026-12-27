@@ -7,8 +7,9 @@ namespace Vairas.Scheduling.Business.Utils;
 public static class SchedulingErrors
 {
     /// <summary>The status stored with the outcome of a refused operation.</summary>
-    public static int OutcomeStatus(VairasBaseException exception) =>
-        exception switch
+    public static int OutcomeStatus(VairasBaseException exception)
+    {
+        return exception switch
         {
             BadRequestException => 400,
             UnauthorizedException => 401,
@@ -20,6 +21,7 @@ public static class SchedulingErrors
             OperationPendingException => 202,
             _ => throw new InvalidOperationException("Unsupported application exception category."),
         };
+    }
 
     /// <summary>Rebuilds the refusal from the status and the code a refused operation kept.</summary>
     public static VairasBaseException FromStatus(int status, string code)

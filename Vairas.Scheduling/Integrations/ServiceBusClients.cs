@@ -8,8 +8,10 @@ public sealed class ServiceBusClients : IAsyncDisposable
 {
     private readonly ConcurrentDictionary<string, Lazy<ServiceBusClient>> clients = new(StringComparer.Ordinal);
 
-    public ServiceBusClient Get(string connectionString) =>
-        clients.GetOrAdd(connectionString, c => new Lazy<ServiceBusClient>(() => new ServiceBusClient(c))).Value;
+    public ServiceBusClient Get(string connectionString)
+    {
+        return clients.GetOrAdd(connectionString, c => new Lazy<ServiceBusClient>(() => new ServiceBusClient(c))).Value;
+    }
 
     public async ValueTask DisposeAsync()
     {

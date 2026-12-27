@@ -10,7 +10,10 @@ public sealed class SchedulingAccessService(
     TimeProvider clock
 ) : ISchedulingAccessService
 {
-    public void RequireFresh(SchedulingActor actor) => SchedulingRules.Fresh(actor, clock.GetUtcNow());
+    public void RequireFresh(SchedulingActor actor)
+    {
+        SchedulingRules.Fresh(actor, clock.GetUtcNow());
+    }
 
     public async Task<SchoolSnapshot> AuthorizeLessonAsync(
         CreateLessonCommand request,

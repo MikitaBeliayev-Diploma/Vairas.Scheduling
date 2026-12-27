@@ -19,7 +19,10 @@ public sealed class LessonPreviewService(
         CreateLessonCommand request,
         SchedulingActor actor,
         CancellationToken ct
-    ) => BookingPreview(request, actor, false, ct);
+    )
+    {
+        return BookingPreview(request, actor, false, ct);
+    }
 
     public Task<LessonPreviewDto> ReschedulingPreviewAsync(
         Guid school,
@@ -27,7 +30,10 @@ public sealed class LessonPreviewService(
         RescheduleLessonCommand request,
         SchedulingActor actor,
         CancellationToken ct
-    ) => ReschedulingPreview(school, lesson, request, actor, false, ct);
+    )
+    {
+        return ReschedulingPreview(school, lesson, request, actor, false, ct);
+    }
 
     /// <summary>
     /// Builds the preview again under the writing transaction of the command, reading through it, and refuses the
@@ -61,8 +67,9 @@ public sealed class LessonPreviewService(
         SchedulingActor actor,
         bool insideTransaction,
         CancellationToken ct
-    ) =>
-        PreviewAsync(
+    )
+    {
+        return PreviewAsync(
             SchedulingRules.LessonReason(request, LessonMappings.KindOf(request)),
             null,
             null,
@@ -70,6 +77,7 @@ public sealed class LessonPreviewService(
             ct,
             insideTransaction
         );
+    }
 
     private async Task<LessonPreviewDto> ReschedulingPreview(
         Guid school,

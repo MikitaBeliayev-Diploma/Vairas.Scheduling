@@ -145,5 +145,8 @@ public sealed class LessonPlacementService(
         DateTimeOffset now,
         DateTimeOffset? previousStart = null,
         DateTimeOffset? previousEnd = null
-    ) => outboxMessageRepository.Add(SchedulingEvents.Create(lesson, type, now, previousStart, previousEnd));
+    )
+    {
+        outboxMessageRepository.Add(SchedulingEvents.Create(lesson, type, now, previousStart, previousEnd));
+    }
 }

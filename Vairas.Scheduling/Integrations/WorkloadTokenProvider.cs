@@ -74,5 +74,8 @@ public sealed class WorkloadTokenProvider(
         }
     }
 
-    public void Dispose() => gate.Dispose();
+    public void Dispose()
+    {
+        gate.Dispose();
+    }
 }
