@@ -1,6 +1,10 @@
 namespace Vairas.Scheduling.Business;
 
-public sealed class LearningSchedulingReads(ISchedulingStore store) : ILearningSchedulingReads
+public sealed class LearningSchedulingReads(
+    IUnitOfWork unitOfWork,
+    ILessonRepository lessonRepository,
+    IAssessmentAppointmentRepository assessmentAppointmentRepository
+) : ILearningSchedulingReads
 {
     public async Task<LearningAllocationsResponse> AllocationsAsync(
         LearningAllocationsRequest request,
@@ -17,15 +21,11 @@ public sealed class LearningSchedulingReads(ISchedulingStore store) : ILearningS
             throw new BadRequestException(FailureReasons.ValidationFailed);
         }
 
-        await using var s = await store.OpenAsync(request.SchoolId, false, ct);
-        var lessons = await s.ListAsync<Lesson>(
-            x =>
-                x.SchoolId == request.SchoolId
-                && x.Status != LessonStatus.Cancelled
-                && (
-                    x.EnrollmentId != null && request.EnrollmentIds.Contains(x.EnrollmentId.Value)
-                    || x.GroupId != null && request.GroupIds.Contains(x.GroupId.Value)
-                ),
+        await using var transaction = await unitOfWork.BeginTransactionAsync(request.SchoolId, false, ct);
+        var lessons = await lessonRepository.ListNotCancelledAsync(
+            request.SchoolId,
+            request.EnrollmentIds,
+            request.GroupIds,
             ct
         );
         if (lessons.Count > 5000)
@@ -54,8 +54,8 @@ public sealed class LearningSchedulingReads(ISchedulingStore store) : ILearningS
     {
         SchedulingRules.Id(school);
         SchedulingRules.Id(appointment);
-        await using var s = await store.OpenAsync(school, false, ct);
-        var row = await s.FindAsync<AssessmentAppointment>(x => x.SchoolId == school && x.Id == appointment, ct)
+        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
+        var row = await assessmentAppointmentRepository.FindAsync(school, appointment, ct)
             ?? throw new NotFoundException(FailureReasons.NotFound);
         return new(
             school,

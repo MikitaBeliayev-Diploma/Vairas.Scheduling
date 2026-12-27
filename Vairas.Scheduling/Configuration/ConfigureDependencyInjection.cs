@@ -10,7 +10,6 @@ public static class ConfigureDependencyInjection
     public static IServiceCollection AddSchedulingServices(this IServiceCollection services)
     {
         services.AddSingleton(TimeProvider.System);
-        services.AddScoped<ISchedulingStore, SchedulingStore>();
         services.AddScoped<ISchedulingService, SchedulingService>();
         services.AddScoped<ISchedulingPreviewService, SchedulingService>();
         services.AddScoped<IConfirmedLessonService, SchedulingService>();

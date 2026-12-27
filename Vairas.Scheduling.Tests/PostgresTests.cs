@@ -5,6 +5,7 @@ using NUnit.Framework;
 using Testcontainers.PostgreSql;
 using Vairas.Scheduling.Business;
 using Vairas.Scheduling.Persistence;
+using Vairas.Scheduling.Persistence.Repositories;
 
 namespace Vairas.Scheduling.Tests;
 
@@ -89,7 +90,7 @@ public sealed class PostgresTests
                 default
             );
         w.Profiles = new(user, "Inactive", 2, null, w.Teacher, null);
-        var reviews = new LessonReviewService(pg.Store, w, pg.Reader, w.Clock);
+        var reviews = pg.Create<LessonReviewService>(w, pg.Reader, w.Clock);
         var message = new UserDeactivatedEvent(Guid.NewGuid(), user, 2, w.Clock.Now, new string('c', 64));
         Assert.That(
             await reviews.ConsumeUserDeactivatedAsync(message, default),
@@ -108,9 +109,10 @@ public sealed class PostgresTests
             ),
             Is.EqualTo(1)
         );
-        await using (var other = await pg.Store.OpenAsync(Guid.NewGuid(), false, default))
+        await using (var other = pg.RuntimeDb())
+        await using (await new UnitOfWork(other).BeginTransactionAsync(Guid.NewGuid(), false, default))
         {
-            Assert.That(await other.ListAsync<LessonReview>(x => true, default), Is.Empty);
+            Assert.That(await other.Set<LessonReview>().ToArrayAsync(), Is.Empty);
         }
 
         var open = await reviews.ListAsync(w.School, false, w.Actor, default);
@@ -273,9 +275,10 @@ public sealed class PostgresTests
                 scope + $"UPDATE lesson SET reason='rewritten' WHERE id='{created.LessonId}'"
             )
         );
-        await using (var other = await pg.Store.OpenAsync(Guid.NewGuid(), false, default))
+        await using (var other = pg.RuntimeDb())
+        await using (await new UnitOfWork(other).BeginTransactionAsync(Guid.NewGuid(), false, default))
         {
-            Assert.That(await other.FindAsync<Lesson>(x => x.Id == created.LessonId, default), Is.Null);
+            Assert.That(await other.Set<Lesson>().SingleOrDefaultAsync(x => x.Id == created.LessonId), Is.Null);
         }
 
         Assert.ThrowsAsync<PostgresException>(async () =>
@@ -477,10 +480,7 @@ public sealed class PostgresTests
             pg.Owner,
             $"UPDATE outbox_message SET available_at=clock_timestamp()-interval '1 minute' WHERE school_id='{w.School:D}'"
         );
-        var factory = new PooledDbContextFactory<SchedulingDbContext>(
-            new DbContextOptionsBuilder<SchedulingDbContext>().UseScheduling(pg.Worker).Options
-        );
-        var store = new OutboxStore(factory);
+        var store = new OutboxQueueRepository(pg.Worker);
         var claim = await store.ClaimAsync(default);
         Assert.That(claim, Is.Not.Null);
         Assert.That(await store.ClaimAsync(default), Is.Null);
@@ -510,11 +510,7 @@ public sealed class PostgresTests
             pg.Owner,
             $"UPDATE outbox_message SET available_at=clock_timestamp()-interval '1 minute' WHERE school_id='{w.School}'"
         );
-        var store = new OutboxStore(
-            new PooledDbContextFactory<SchedulingDbContext>(
-                new DbContextOptionsBuilder<SchedulingDbContext>().UseScheduling(pg.Worker).Options
-            )
-        );
+        var store = new OutboxQueueRepository(pg.Worker);
         var first = (await store.ClaimAsync(default))!;
         await PostgresFixture.Sql(
             pg.Owner,

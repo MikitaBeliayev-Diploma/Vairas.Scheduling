@@ -13,19 +13,35 @@ public sealed partial class SchedulingService : ISchedulingPreviewService
         CreateLessonRequest request,
         SchedulingActor actor,
         CancellationToken ct
-    ) => PreviewAsync(SchedulingRules.LessonReason(request, KindOf(request)), null, null, actor, ct);
+    ) => BookingPreview(request, actor, false, ct);
 
-    public async Task<LessonPreviewResponse> ReschedulingPreviewAsync(
+    private Task<LessonPreviewResponse> BookingPreview(
+        CreateLessonRequest request,
+        SchedulingActor actor,
+        bool insideTransaction,
+        CancellationToken ct
+    ) => PreviewAsync(SchedulingRules.LessonReason(request, KindOf(request)), null, null, actor, ct, insideTransaction);
+
+    public Task<LessonPreviewResponse> ReschedulingPreviewAsync(
         Guid school,
         Guid lesson,
         RescheduleLessonRequest request,
         SchedulingActor actor,
         CancellationToken ct
+    ) => ReschedulingPreview(school, lesson, request, actor, false, ct);
+
+    private async Task<LessonPreviewResponse> ReschedulingPreview(
+        Guid school,
+        Guid lesson,
+        RescheduleLessonRequest request,
+        SchedulingActor actor,
+        bool insideTransaction,
+        CancellationToken ct
     )
     {
         SchedulingRules.Revision(request.ExpectedVersion);
         SchedulingRules.Reason(request.Reason);
-        var original = await Read(school, lesson, ct, actor);
+        var original = await Read(school, lesson, ct, actor, insideTransaction);
         if (original.Status != LessonStatus.Scheduled || original.Revision != request.ExpectedVersion)
         {
             throw new ConflictException(FailureReasons.RevisionConflict);
@@ -40,7 +56,8 @@ public sealed partial class SchedulingService : ISchedulingPreviewService
             original,
             request,
             actor,
-            ct
+            ct,
+            insideTransaction
         );
     }
 
@@ -49,7 +66,8 @@ public sealed partial class SchedulingService : ISchedulingPreviewService
         Lesson? original,
         RescheduleLessonRequest? move,
         SchedulingActor actor,
-        CancellationToken ct
+        CancellationToken ct,
+        bool insideTransaction = false
     )
     {
         var kind = KindOf(input);
@@ -82,20 +100,18 @@ public sealed partial class SchedulingService : ISchedulingPreviewService
                 throw new ConflictException(FailureReasons.ResourceUnavailable);
             }
         }
-        await using var session = await store.OpenAsync(input.SchoolId, false, ct);
-        await Barrier(session, snapshot, ct);
+        await using var transaction = await ReadingTransaction(input.SchoolId, insideTransaction, ct);
+        await Barrier(snapshot, ct);
         if (original is not null)
         {
-            var current = await session.FindAsync<Lesson>(x => x.Id == original.Id && x.SchoolId == input.SchoolId, ct)
+            var current = await lessonRepository.FindAsync(input.SchoolId, original.Id, ct)
                 ?? throw new NotFoundException(FailureReasons.NotFound);
             if (current.Revision != original.Revision || current.Status != LessonStatus.Scheduled)
             {
                 throw new ConflictException(FailureReasons.RevisionConflict);
             }
         }
-        var rules = (
-            await session.ListAsync<SchedulingRuleVersion>(r => r.SchoolId == input.SchoolId || r.SchoolId == null, ct)
-        )
+        var rules = (await schedulingRuleVersionRepository.ListApplicableAsync(input.SchoolId, ct))
             .OrderBy(r => r.Id)
             .Select(SchedulingRules.Rule)
             .ToArray();
@@ -136,12 +152,7 @@ public sealed partial class SchedulingService : ISchedulingPreviewService
             );
         }
 
-        if (
-            vehicle is not null
-            && (
-                await session.ListAsync<VehicleBlock>(b => b.VehicleId == vehicle.VehicleId && b.Status == "Active", ct)
-            ).Count > 0
-        )
+        if (vehicle is not null && await vehicleBlockRepository.HasActiveAsync(vehicle.VehicleId, ct))
         {
             throw new ConflictException(FailureReasons.ResourceUnavailable);
         }

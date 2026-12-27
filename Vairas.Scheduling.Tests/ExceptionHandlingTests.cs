@@ -15,64 +15,6 @@ public sealed class ExceptionHandlingTests
     private static PostgresException Postgres(string sqlState, string? constraint = null) =>
         new("synthetic", "ERROR", "ERROR", sqlState, constraintName: constraint);
 
-    private static DbUpdateException Update(string sqlState, string? constraint = null) =>
-        new("synthetic", Postgres(sqlState, constraint));
-
-    [Test]
-    public void Optimistic_concurrency_becomes_a_revision_conflict()
-    {
-        var translated = DatabaseExceptionTranslator.Translate(new DbUpdateConcurrencyException());
-        Assert.That(translated, Is.TypeOf<ConflictException>());
-        Assert.That(((VairasBaseException)translated!).Reason.Code, Is.EqualTo("REVISION_CONFLICT"));
-    }
-
-    [TestCase(PostgresErrorCodes.UniqueViolation, "scheduling_operation_pkey")]
-    [TestCase(PostgresErrorCodes.ExclusionViolation, "active_resource_no_overlap")]
-    public void Demonstrated_constraint_conflicts_keep_the_original(string state, string constraint)
-    {
-        var original = Update(state, constraint);
-        var translated = DatabaseExceptionTranslator.Translate(original);
-        Assert.That(translated, Is.TypeOf<ConflictException>());
-        Assert.That(
-            ((VairasBaseException)translated!).Reason.Code,
-            Is.EqualTo(
-                state == PostgresErrorCodes.ExclusionViolation ? "RESOURCE_UNAVAILABLE" : "RELATIONSHIP_CONFLICT"
-            )
-        );
-        Assert.That(translated!.InnerException, Is.SameAs(original));
-    }
-
-    [TestCase(PostgresErrorCodes.SerializationFailure)]
-    [TestCase(PostgresErrorCodes.DeadlockDetected)]
-    [TestCase(PostgresErrorCodes.LockNotAvailable)]
-    public void Transient_transaction_failures_ask_for_a_retry(string state)
-    {
-        var translated = DatabaseExceptionTranslator.Translate(Postgres(state));
-        Assert.That(translated, Is.TypeOf<ServiceUnavailableException>());
-        Assert.That(((VairasBaseException)translated!).Reason.Code, Is.EqualTo("RETRY_REQUIRED"));
-    }
-
-    [TestCase(PostgresErrorCodes.UniqueViolation)]
-    [TestCase(PostgresErrorCodes.ExclusionViolation)]
-    [TestCase(PostgresErrorCodes.ForeignKeyViolation)]
-    [TestCase(PostgresErrorCodes.CheckViolation)]
-    public void Unrecognised_integrity_violations_are_implementation_defects_not_business_conflicts(string state)
-    {
-        var translated = DatabaseExceptionTranslator.Translate(Update(state, "operation_resolution_time"));
-        Assert.That(translated, Is.TypeOf<PersistenceFailureException>());
-        var failure = (PersistenceFailureException)translated!;
-        Assert.That((failure.SqlState, failure.Constraint), Is.EqualTo((state, "operation_resolution_time")));
-        Assert.That(translated, Is.Not.InstanceOf<VairasBaseException>());
-    }
-
-    [Test]
-    public void Business_exceptions_and_cancellation_pass_through_untranslated()
-    {
-        Assert.That(DatabaseExceptionTranslator.Translate(new NotFoundException(FailureReasons.NotFound)), Is.Null);
-        Assert.That(DatabaseExceptionTranslator.Translate(new OperationCanceledException()), Is.Null);
-        Assert.That(DatabaseExceptionTranslator.Translate(new InvalidOperationException()), Is.Null);
-    }
-
     private static async Task<(int Status, string Body)> Handle(
         Exception exception,
         CancellationToken aborted = default
@@ -115,11 +57,7 @@ public sealed class ExceptionHandlingTests
     public async Task Unexpected_failures_are_a_generic_500_without_internal_details()
     {
         var (status, body) = await Handle(
-            new PersistenceFailureException(
-                "23514",
-                "operation_resolution_time",
-                new InvalidOperationException("secret-connection-detail")
-            )
+            new DbUpdateException("secret-connection-detail", Postgres("23514", "operation_resolution_time"))
         );
         Assert.That(status, Is.EqualTo(500));
         Assert.That(body, Does.Contain("INTERNAL_ERROR"));

@@ -522,7 +522,7 @@ public sealed class BusinessTests
     {
         // AC-018/AC-083/AC-099: no configuration switch exists; default options check the learner across all schools before committing.
         var w = new TestWorld();
-        var service = new SchedulingService(w.Store, w, w, w.Clock, new());
+        var service = w.Store.Create<SchedulingService>(w, w.Clock, new SchedulingOptions());
         Assert.DoesNotThrowAsync(async () =>
             await service.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default)
         );

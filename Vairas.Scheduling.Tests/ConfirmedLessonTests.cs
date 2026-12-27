@@ -31,7 +31,12 @@ public sealed class ConfirmedLessonTests
     }
 
     private SchedulingService Service(TestWorld w, ConfirmedOwners owners) =>
-        new(pg.Store, owners, pg.Reader, w.Clock, new() { ConfirmedLessonActionsEnabled = true });
+        pg.Create<SchedulingService>(
+            owners,
+            pg.Reader,
+            w.Clock,
+            new SchedulingOptions { ConfirmedLessonActionsEnabled = true }
+        );
 
     private static LessonAction Action(LessonPreviewResponse preview, TestWorld w)
     {
@@ -293,10 +298,12 @@ public sealed class ConfirmedLessonTests
     public async Task Concurrent_recovery_and_execution_have_one_stable_outcome_under_the_native_lock()
     {
         var w = new TestWorld();
-        var service = Service(w, new(w));
+        // Two requests arrive at the same time, each with a service and a database context of its own.
+        var owners = new ConfirmedOwners(w);
+        var service = Service(w, owners);
         var action = Action(await service.BookingPreviewAsync(w.Practical(), w.Actor, default), w);
         var execution = service.ExecuteConfirmedAsync(action, Actor(w, action), default);
-        var recovery = service.ResolveConfirmedAsync(action, default);
+        var recovery = Service(w, owners).ResolveConfirmedAsync(action, default);
         var results = await Task.WhenAll(execution, recovery);
         Assert.That(results[0], Is.EqualTo(results[1]));
         await using var db = pg.OwnerDb();

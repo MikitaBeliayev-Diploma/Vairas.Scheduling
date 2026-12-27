@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NUnit.Framework;
 using Testcontainers.PostgreSql;
@@ -14,6 +14,7 @@ internal sealed class PostgresFixture : IAsyncDisposable
     private string admin = "";
     private string dbName = "";
     private readonly string suffix = Guid.NewGuid().ToString("N");
+    private readonly List<ServiceProvider> providers = [];
     public string Owner = "",
         Runtime = "",
         Authority = "",
@@ -112,17 +113,30 @@ internal sealed class PostgresFixture : IAsyncDisposable
     public SchedulingDbContext OwnerDb() =>
         new(new DbContextOptionsBuilder<SchedulingDbContext>().UseScheduling(Owner).Options);
 
-    public SchedulingStore Store =>
-        new(
-            new PooledDbContextFactory<SchedulingDbContext>(
-                new DbContextOptionsBuilder<SchedulingDbContext>().UseScheduling(Runtime).Options
-            )
-        );
+    /// <summary>A context of the runtime role, as a request of the service has it.</summary>
+    public SchedulingDbContext RuntimeDb() =>
+        new(new DbContextOptionsBuilder<SchedulingDbContext>().UseScheduling(Runtime).Options);
+
     public ReservationAuthority Reader => new(Authority);
 
-    public SchedulingService Service(TestWorld w) => new(Store, w, Reader, w.Clock, new());
+    /// <summary>
+    /// Builds a service on the real repositories with a database context of its own, as one request of the service
+    /// has it. Whatever else it needs is passed in.
+    /// </summary>
+    public TService Create<TService>(params object[] dependencies)
+    {
+        var services = new ServiceCollection();
+        services.AddPersistence(_ => Runtime);
+        TestDatabase.AddDependencies(services, dependencies);
+        var provider = services.BuildServiceProvider();
+        providers.Add(provider);
+        return ActivatorUtilities.CreateInstance<TService>(provider);
+    }
 
-    public GateService Gates(TestWorld w) => new(Store, w, Reader, w.Clock, w);
+    public SchedulingService Service(TestWorld w) =>
+        Create<SchedulingService>(w, Reader, w.Clock, new SchedulingOptions());
+
+    public GateService Gates(TestWorld w) => Create<GateService>(w, Reader, w.Clock);
 
     public static async Task Sql(string connection, string sql)
     {
@@ -142,6 +156,11 @@ internal sealed class PostgresFixture : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        foreach (var provider in providers)
+        {
+            await provider.DisposeAsync();
+        }
+
         NpgsqlConnection.ClearAllPools();
         if (admin.Length > 0 && dbName.Length > 0)
         {

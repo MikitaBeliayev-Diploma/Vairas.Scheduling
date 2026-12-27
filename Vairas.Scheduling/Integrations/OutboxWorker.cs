@@ -37,7 +37,7 @@ public sealed class OutboxWorker(
             try
             {
                 using var scope = scopes.CreateScope();
-                var store = scope.ServiceProvider.GetRequiredService<IOutboxStore>();
+                var store = scope.ServiceProvider.GetRequiredService<IOutboxQueueRepository>();
                 if (DateTimeOffset.UtcNow >= nextStats)
                 {
                     var stats = await store.StatsAsync(stoppingToken);

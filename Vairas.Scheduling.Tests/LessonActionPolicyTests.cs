@@ -224,7 +224,11 @@ public sealed class LessonActionPolicyTests
     public void Owner_refuses_confirmed_commands_while_the_feature_is_disabled()
     {
         var w = new TestWorld();
-        var off = new SchedulingService(w.Store, w, w, w.Clock, new() { ConfirmedLessonActionsEnabled = false });
+        var off = w.Store.Create<SchedulingService>(
+            w,
+            w.Clock,
+            new SchedulingOptions { ConfirmedLessonActionsEnabled = false }
+        );
         var error = Business.ThrowsBusinessAsync(async () =>
             await off.ExecuteConfirmedAsync(new(Binding(), Arguments, Sources), w.Actor, default)
         );
@@ -239,7 +243,11 @@ public sealed class LessonActionPolicyTests
     public void Owner_denies_confirmed_commands_not_bound_to_the_mcp_actor_and_preview(string variant)
     {
         var w = new TestWorld();
-        var service = new SchedulingService(w.Store, w, w, w.Clock, new() { ConfirmedLessonActionsEnabled = true });
+        var service = w.Store.Create<SchedulingService>(
+            w,
+            w.Clock,
+            new SchedulingOptions { ConfirmedLessonActionsEnabled = true }
+        );
         var b = Binding() with { IdentityId = w.Actor.IdentityId, UserId = w.Actor.UserId };
         var arguments = Arguments;
         if (variant == "other-school")

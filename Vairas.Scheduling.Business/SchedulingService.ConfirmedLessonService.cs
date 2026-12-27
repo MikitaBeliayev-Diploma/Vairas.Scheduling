@@ -27,16 +27,21 @@ public sealed partial class SchedulingService : IConfirmedLessonService
             ? ("CreateLesson", null, new { request = BookingInput(action), kind = KindOf(BookingInput(action)) })
             : ("Reschedule", action.Arguments.GetProperty("lessonId").GetGuid(), MoveInput(action));
 
+    /// <summary>
+    /// Builds the preview again under the writing transaction of the command, reading through it, and refuses the
+    /// command when it is no longer the preview the user confirmed.
+    /// </summary>
     private async Task VerifyConfirmedBasis(LessonAction action, SchedulingActor actor, CancellationToken ct)
     {
         var current =
             action.Binding.Kind == "Booking"
-                ? await BookingPreviewAsync(BookingInput(action), actor, ct)
-                : await ReschedulingPreviewAsync(
+                ? await BookingPreview(BookingInput(action), actor, true, ct)
+                : await ReschedulingPreview(
                     action.Binding.SchoolId,
                     action.Arguments.GetProperty("lessonId").GetGuid(),
                     MoveInput(action),
                     actor,
+                    true,
                     ct
                 );
         if (
@@ -99,7 +104,7 @@ public sealed partial class SchedulingService : IConfirmedLessonService
         }
         catch (VairasBaseException error)
             when (error is not (ServiceUnavailableException or OperationPendingException)
-                && error.Reason != FailureReasons.IdempotencyKeyReused
+                && error.Reason.Code != FailureReasons.IdempotencyKeyReused.Code
             )
         {
             return await ResolveConfirmedAsync(action, ct, error.Reason.Code);
@@ -139,8 +144,8 @@ public sealed partial class SchedulingService : IConfirmedLessonService
             actor
         );
         // The SAME write lock as Execute: no absence-based decision can race a late commit.
-        await using var session = await store.OpenAsync(b.SchoolId, true, ct);
-        var saved = await session.FindAsync<SchedulingOperation>(o => o.Id == b.OperationId, ct);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(b.SchoolId, true, ct);
+        var saved = await schedulingOperationRepository.FindAsync(b.OperationId, ct);
         if (saved is not null)
         {
             if (saved.ActorUserId != b.UserId || saved.Fingerprint != fingerprint)
@@ -171,7 +176,7 @@ public sealed partial class SchedulingService : IConfirmedLessonService
         }
         var now = clock.GetUtcNow();
         var move = b.Kind == "Rescheduling" ? MoveInput(action) : null;
-        session.Add(
+        schedulingOperationRepository.Add(
             new SchedulingOperation
             {
                 Id = b.OperationId,
@@ -192,7 +197,7 @@ public sealed partial class SchedulingService : IConfirmedLessonService
                 ResultJson = "{}",
             }
         );
-        await session.CommitAsync(ct);
+        await transaction.CommitAsync(ct);
         return new(b.OperationId, "Rejected", Code: rejectionCode, HttpStatus: 409);
     }
 }

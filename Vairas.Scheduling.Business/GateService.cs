@@ -1,7 +1,16 @@
 namespace Vairas.Scheduling.Business;
 
 public sealed class GateService(
-    ISchedulingStore store,
+    IUnitOfWork unitOfWork,
+    ILessonRepository lessonRepository,
+    IReservationClaimRepository reservationClaimRepository,
+    ISchedulingOperationRepository schedulingOperationRepository,
+    ISchedulingRequestRepository schedulingRequestRepository,
+    ISchedulingRuleVersionRepository schedulingRuleVersionRepository,
+    IVehicleBlockRepository vehicleBlockRepository,
+    IGateCommandRepository gateCommandRepository,
+    ISchoolTransitionRepository schoolTransitionRepository,
+    IOutboxMessageRepository outboxMessageRepository,
     ISchoolTransitionAuthority schoolAuthority,
     IReservationAuthority reservationAuthority,
     TimeProvider clock,
@@ -24,37 +33,31 @@ public sealed class GateService(
         }
 
         var fingerprint = Hash(new { workload, r });
-        await using (var replay = await store.OpenAsync(r.SchoolId, false, ct))
+        await using (await unitOfWork.BeginTransactionAsync(r.SchoolId, false, ct))
         {
-            var saved = await replay.FindAsync<GateCommand>(x => x.Id == r.OperationId, ct);
+            var saved = await gateCommandRepository.FindAsync(r.OperationId, ct);
             if (saved is not null)
             {
                 return BlockReplay(saved, fingerprint);
             }
         }
         await vehicleAuthority.RequireOwnershipAsync(r.SchoolId, r.VehicleId, ct);
-        await using var s = await store.OpenAsync(r.SchoolId, true, ct);
-        var prior = await s.FindAsync<GateCommand>(x => x.Id == r.OperationId, ct);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(r.SchoolId, true, ct);
+        var prior = await gateCommandRepository.FindAsync(r.OperationId, ct);
         if (prior is not null)
         {
             return BlockReplay(prior, fingerprint);
         }
 
-        await s.GuardVehicleAsync(r.SchoolId, r.VehicleId, ct);
+        if (!await vehicleBlockRepository.LockVehicleAsync(r.SchoolId, r.VehicleId, ct))
+        {
+            throw new ConflictException(FailureReasons.ResourceUnavailable);
+        }
+
         var now = clock.GetUtcNow();
-        var blocked =
-            (await s.ListAsync<VehicleBlock>(x => x.VehicleId == r.VehicleId && x.Status == "Active", ct)).Count > 0;
+        var blocked = await vehicleBlockRepository.HasActiveAsync(r.VehicleId, ct);
         var future =
-            (
-                await s.ListAsync<ReservationClaim>(
-                    x =>
-                        x.ResourceKind == "Vehicle"
-                        && x.ResourceKey == r.VehicleId
-                        && x.Status == ReservationStatus.Active
-                        && x.EndsAt > now,
-                    ct
-                )
-            ).Count > 0;
+            (await reservationClaimRepository.ListActiveOfVehicleEndingAfterAsync(r.VehicleId, now, ct)).Count > 0;
         var result =
             blocked || future
                 ? new BlockOutcome(
@@ -68,7 +71,7 @@ public sealed class GateService(
                 : new BlockOutcome(r.OperationId, r.VehicleId, "Active", now, Guid.NewGuid());
         if (result.BlockId is Guid id)
         {
-            s.Add(
+            vehicleBlockRepository.Add(
                 new VehicleBlock
                 {
                     Id = id,
@@ -81,7 +84,7 @@ public sealed class GateService(
             );
         }
 
-        s.Add(
+        gateCommandRepository.Add(
             new GateCommand
             {
                 Id = r.OperationId,
@@ -92,7 +95,7 @@ public sealed class GateService(
                 HttpStatus = result.Status == "Rejected" ? 409 : 201,
             }
         );
-        await s.CommitAsync(ct);
+        await transaction.CommitAsync(ct);
         return result;
     }
 
@@ -111,8 +114,8 @@ public sealed class GateService(
 
     public async Task<BlockOutcome> BlockOutcomeAsync(Guid school, Guid operation, CancellationToken ct)
     {
-        await using var s = await store.OpenAsync(school, false, ct);
-        var row = await s.FindAsync<GateCommand>(x => x.SchoolId == school && x.Id == operation, ct)
+        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
+        var row = await gateCommandRepository.FindAsync(school, operation, ct)
             ?? throw new NotFoundException(FailureReasons.NotFound);
         return Wire.Read<BlockOutcome>(row.ResultJson);
     }
@@ -138,21 +141,23 @@ public sealed class GateService(
                 r,
             }
         );
-        await using var s = await store.OpenAsync(r.SchoolId, true, ct);
-        var prior = await s.FindAsync<GateCommand>(x => x.Id == r.ReleaseOperationId, ct);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(r.SchoolId, true, ct);
+        var prior = await gateCommandRepository.FindAsync(r.ReleaseOperationId, ct);
         if (prior is not null)
         {
             return BlockReplay(prior, fingerprint);
         }
 
-        var row = await s.FindAsync<VehicleBlock>(
-            x => x.Id == block && x.SchoolId == r.SchoolId && x.OperationId == r.OperationId,
-            ct
-        ) ?? throw new NotFoundException(FailureReasons.NotFound);
-        await s.GuardVehicleAsync(r.SchoolId, row.VehicleId, ct);
+        var row = await vehicleBlockRepository.FindAsync(r.SchoolId, block, r.OperationId, ct)
+            ?? throw new NotFoundException(FailureReasons.NotFound);
+        if (!await vehicleBlockRepository.LockVehicleAsync(r.SchoolId, row.VehicleId, ct))
+        {
+            throw new ConflictException(FailureReasons.ResourceUnavailable);
+        }
+
         row.Status = "Released";
         var result = new BlockOutcome(r.OperationId, row.VehicleId, "Released", clock.GetUtcNow(), row.Id);
-        s.Add(
+        gateCommandRepository.Add(
             new GateCommand
             {
                 Id = r.ReleaseOperationId,
@@ -163,7 +168,7 @@ public sealed class GateService(
                 HttpStatus = 200,
             }
         );
-        await s.CommitAsync(ct);
+        await transaction.CommitAsync(ct);
         return result;
     }
 
@@ -177,11 +182,8 @@ public sealed class GateService(
         CancellationToken ct
     )
     {
-        await using var s = await store.OpenAsync(school, false, ct);
-        var rows = await s.ListAsync<Lesson>(
-            x => x.SchoolId == school && x.Status == LessonStatus.Scheduled && x.EndsAt > from,
-            ct
-        );
+        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
+        var rows = await lessonRepository.ListScheduledEndingAfterAsync(school, from, ct);
         return rows.Where(x =>
                 kind == "School"
                 || kind == "Group" && x.GroupId == target
@@ -210,8 +212,8 @@ public sealed class GateService(
         }
 
         var hash = Hash(r);
-        await using var s = await store.OpenAsync(r.SchoolId, true, ct);
-        var prior = await s.FindAsync<SchoolTransition>(x => x.Id == r.OperationId, ct);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(r.SchoolId, true, ct);
+        var prior = await schoolTransitionRepository.FindAsync(r.OperationId, ct);
         if (prior is not null)
         {
             if (prior.Fingerprint != hash)
@@ -221,22 +223,16 @@ public sealed class GateService(
 
             return Outcome(prior);
         }
-        var barrier = await s.FindAsync<SchoolBarrier>(x => x.SchoolId == r.SchoolId, ct);
+        var barrier = await schoolTransitionRepository.FindBarrierAsync(r.SchoolId, ct);
         if (barrier is not null && (barrier.PendingOperationId is not null || barrier.RevisionFloor > r.BeforeRevision))
         {
             throw new ConflictException(FailureReasons.EligibilityTransitionConflict);
         }
 
-        var lessons = await s.ListAsync<Lesson>(
-            x => x.SchoolId == r.SchoolId && x.Status == LessonStatus.Scheduled && x.EndsAt > r.EffectiveFrom,
-            ct
-        );
+        var lessons = await lessonRepository.ListScheduledEndingAfterAsync(r.SchoolId, r.EffectiveFrom, ct);
         if (r.ReducesEligibility)
         {
-            var claims = await s.ListAsync<ReservationClaim>(
-                x => x.SchoolId == r.SchoolId && x.Status == ReservationStatus.Active && x.EndsAt > r.EffectiveFrom,
-                ct
-            );
+            var claims = await reservationClaimRepository.ListActiveEndingAfterAsync(r.SchoolId, r.EffectiveFrom, ct);
             if (
                 r.TargetKind == "School" && claims.Count > 0
                 || r.TargetKind == "Branch" && lessons.Any(x => x.BranchId == r.TargetId)
@@ -277,9 +273,7 @@ public sealed class GateService(
 
                 incoming.Add(SchedulingRules.Session(lesson, delta.Participants.Select(x => x.StudentId).ToArray()));
             }
-            var rules = (
-                await s.ListAsync<SchedulingRuleVersion>(x => x.SchoolId == r.SchoolId || x.SchoolId == null, ct)
-            )
+            var rules = (await schedulingRuleVersionRepository.ListApplicableAsync(r.SchoolId, ct))
                 .Select(SchedulingRules.Rule)
                 .ToArray();
             var range = SchedulingRules.AccountingWindow(incoming, rules);
@@ -297,7 +291,7 @@ public sealed class GateService(
                 throw new ConflictException(FailureReasons.BusinessRuleRejected);
             }
         }
-        s.Add(
+        schedulingOperationRepository.Add(
             new SchedulingOperation
             {
                 Id = r.OperationId,
@@ -310,21 +304,16 @@ public sealed class GateService(
                 Status = OperationStatus.Pending,
             }
         );
-        await s.FlushAsync(ct);
+        await transaction.SaveChangesAsync(ct);
         foreach (var delta in r.Rosters)
         {
             var lesson = lessons.Single(x => x.Id == delta.LessonId);
-            var existing = (
-                await s.ListAsync<ReservationClaim>(
-                    x => x.LessonId == lesson.Id && x.ResourceKind == "Student" && x.Status == ReservationStatus.Active,
-                    ct
-                )
-            )
+            var existing = (await reservationClaimRepository.ListActiveOfLessonStudentsAsync(lesson.Id, ct))
                 .Select(x => x.ResourceKey)
                 .ToHashSet();
             foreach (var student in delta.Participants.Select(x => x.StudentId).Where(x => !existing.Contains(x)))
             {
-                s.Add(
+                reservationClaimRepository.Add(
                     new ReservationClaim
                     {
                         Id = Guid.NewGuid(),
@@ -344,16 +333,11 @@ public sealed class GateService(
         if (barrier is null)
         {
             barrier = new SchoolBarrier { SchoolId = r.SchoolId };
-            s.Add(barrier);
+            schoolTransitionRepository.AddBarrier(barrier);
         }
         barrier.PendingOperationId = r.OperationId;
         barrier.RevisionFloor = r.AfterRevision;
-        foreach (
-            var proposal in await s.ListAsync<SchedulingRequest>(
-                x => x.SchoolId == r.SchoolId && x.Status == RequestStatus.Ready,
-                ct
-            )
-        )
+        foreach (var proposal in await schedulingRequestRepository.ListReadyAsync(r.SchoolId, ct))
         {
             proposal.Status = RequestStatus.Stale;
         }
@@ -368,8 +352,8 @@ public sealed class GateService(
             PayloadJson = Wire.Save(r),
             CreatedAt = clock.GetUtcNow(),
         };
-        s.Add(transition);
-        await s.CommitAsync(ct);
+        schoolTransitionRepository.Add(transition);
+        await transaction.CommitAsync(ct);
         return Outcome(transition);
     }
 
@@ -386,8 +370,8 @@ public sealed class GateService(
         }
         // No remote call is performed while holding a Scheduling database lock.
         var proof = await schoolAuthority.DecisionAsync(school, operation, ct);
-        await using var s = await store.OpenAsync(school, true, ct);
-        var row = await s.FindAsync<SchoolTransition>(x => x.SchoolId == school && x.Id == operation, ct);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(school, true, ct);
+        var row = await schoolTransitionRepository.FindAsync(school, operation, ct);
         if (
             row is null
             && decision == "abort"
@@ -409,8 +393,8 @@ public sealed class GateService(
                 Status = "Aborted",
                 CreatedAt = clock.GetUtcNow(),
             };
-            s.Add(row);
-            await s.CommitAsync(ct);
+            schoolTransitionRepository.Add(row);
+            await transaction.CommitAsync(ct);
             return Outcome(row);
         }
         if (row is null)
@@ -447,13 +431,15 @@ public sealed class GateService(
         var now = clock.GetUtcNow();
         foreach (var delta in request.Rosters)
         {
-            var lesson = await s.FindAsync<Lesson>(x => x.Id == delta.LessonId && x.SchoolId == school, ct)
+            var lesson = await lessonRepository.FindAsync(school, delta.LessonId, ct)
                 ?? throw new NotFoundException(FailureReasons.NotFound);
             if (decision == "commit")
             {
-                s.Add(LessonRevisionPolicy.BeginMaterialChange(lesson, delta.ExpectedRevision, operation, now));
+                lessonRepository.AddChange(
+                    LessonRevisionPolicy.BeginMaterialChange(lesson, delta.ExpectedRevision, operation, now)
+                );
                 lesson.GroupMembershipRevision = delta.MembershipRevision;
-                var participants = await s.ListAsync<LessonParticipant>(x => x.LessonId == lesson.Id, ct);
+                var participants = await lessonRepository.ListParticipantsAsync(lesson.Id, ct);
                 foreach (var p in participants)
                 {
                     p.IsActive = false;
@@ -464,7 +450,7 @@ public sealed class GateService(
                     var current = participants.SingleOrDefault(x => x.EnrollmentId == p.EnrollmentId);
                     if (current is null)
                     {
-                        s.Add(
+                        lessonRepository.AddParticipant(
                             new LessonParticipant
                             {
                                 LessonId = lesson.Id,
@@ -485,15 +471,7 @@ public sealed class GateService(
                         current.MembershipRevision = delta.MembershipRevision;
                     }
                 }
-                foreach (
-                    var claim in await s.ListAsync<ReservationClaim>(
-                        x =>
-                            x.LessonId == lesson.Id
-                            && x.ResourceKind == "Student"
-                            && x.Status == ReservationStatus.Active,
-                        ct
-                    )
-                )
+                foreach (var claim in await reservationClaimRepository.ListActiveOfLessonStudentsAsync(lesson.Id, ct))
                 {
                     if (!delta.Participants.Any(x => x.StudentId == claim.ResourceKey))
                     {
@@ -502,16 +480,14 @@ public sealed class GateService(
                     }
                 }
 
-                s.Add(SchedulingEvents.Create(lesson, "LessonParticipantsChanged", now));
+                outboxMessageRepository.Add(SchedulingEvents.Create(lesson, "LessonParticipantsChanged", now));
             }
             else
             {
                 foreach (
-                    var claim in await s.ListAsync<ReservationClaim>(
-                        x =>
-                            x.LessonId == lesson.Id
-                            && x.OperationId == operation
-                            && x.Status == ReservationStatus.Active,
+                    var claim in await reservationClaimRepository.ListActiveOfLessonByOperationAsync(
+                        lesson.Id,
+                        operation,
                         ct
                     )
                 )
@@ -522,7 +498,7 @@ public sealed class GateService(
             }
         }
         row.Status = decision == "commit" ? "Committed" : "Aborted";
-        var barrier = await s.FindAsync<SchoolBarrier>(x => x.SchoolId == school, ct)
+        var barrier = await schoolTransitionRepository.FindBarrierAsync(school, ct)
             ?? throw new ServiceUnavailableException(FailureReasons.DependencyUnavailable);
         if (barrier.PendingOperationId != operation)
         {
@@ -531,22 +507,22 @@ public sealed class GateService(
 
         barrier.PendingOperationId = null;
         barrier.RevisionFloor = decision == "commit" ? row.AfterRevision : row.BeforeRevision;
-        var op = await s.FindAsync<SchedulingOperation>(x => x.Id == operation, ct)
+        var op = await schedulingOperationRepository.FindAsync(operation, ct)
             ?? throw new ServiceUnavailableException(FailureReasons.DependencyUnavailable);
         op.Status = decision == "commit" ? OperationStatus.Committed : OperationStatus.Rejected;
         op.FinishedAt = now;
         op.OutcomeCode = row.Status;
         op.ResultJson = Wire.Save(Outcome(row));
         op.HttpStatus = 200;
-        await s.CommitAsync(ct);
+        await transaction.CommitAsync(ct);
         return Outcome(row);
     }
 
     public async Task<TransitionOutcome> TransitionOutcomeAsync(Guid school, Guid operation, CancellationToken ct)
     {
-        await using var s = await store.OpenAsync(school, false, ct);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
         return Outcome(
-            await s.FindAsync<SchoolTransition>(x => x.SchoolId == school && x.Id == operation, ct)
+            await schoolTransitionRepository.FindAsync(school, operation, ct)
                 ?? throw new NotFoundException(FailureReasons.NotFound)
         );
     }

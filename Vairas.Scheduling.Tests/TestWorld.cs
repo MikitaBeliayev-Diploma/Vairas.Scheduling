@@ -14,7 +14,7 @@ internal sealed class TestWorld : IOwners, IReservationAuthority, ISchoolTransit
         Group = Guid.NewGuid(),
         Programme = Guid.NewGuid();
     public readonly TestClock Clock = new();
-    public readonly MemoryStore Store = new();
+    public readonly TestDatabase Store = new();
     public SchedulingActor Actor { get; set; } =
         new(Guid.NewGuid(), Guid.NewGuid(), null, null, "Web", null, DateTimeOffset.Parse("2030-01-10T15:00:00Z"));
     public bool ParticipantsEligible = true;
@@ -44,8 +44,8 @@ internal sealed class TestWorld : IOwners, IReservationAuthority, ISchoolTransit
         SeedRules();
     }
 
-    public SchedulingService Service => new(Store, this, this, Clock, new());
-    public GateService Gates => new(Store, this, this, Clock, this);
+    public SchedulingService Service => Store.Create<SchedulingService>(this, Clock, new SchedulingOptions());
+    public GateService Gates => Store.Create<GateService>(this, Clock);
 
     public CreateLessonRequest Practical(DateTimeOffset? start = null) =>
         new(
@@ -249,7 +249,7 @@ internal sealed class TestWorld : IOwners, IReservationAuthority, ISchoolTransit
     public Task<UserRoleProfiles> UserProfilesAsync(Guid user, CancellationToken ct) =>
         Task.FromResult(Profiles ?? throw new NotFoundException(FailureReasons.NotFound));
 
-    public LessonReviewService Reviews => new(Store, this, this, Clock);
+    public LessonReviewService Reviews => Store.Create<LessonReviewService>(this, Clock);
 
     public Task RequireOwnershipAsync(Guid school, Guid vehicle, CancellationToken ct) => Task.CompletedTask;
 

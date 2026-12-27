@@ -5,8 +5,8 @@ using Vairas.Scheduling.Persistence;
 namespace Vairas.Scheduling.Middleware;
 
 /// <summary>
-/// Maps application exception categories to HTTP problem responses. Provider-specific database failures are translated
-/// at the persistence boundary (<see cref="DatabaseExceptionTranslator"/>) and never classified here.
+/// Answers every failure of a request as a problem. A refusal of the service gets the status of its kind, its code and
+/// its sentence. Anything else, a failure of the database included, is a 500 without details.
 /// </summary>
 public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : IExceptionHandler
 {
@@ -23,16 +23,13 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : I
             VairasBaseException e => (StatusOf(e), e.Reason.Code, e.Message),
             _ => (500, "INTERNAL_ERROR", "An unexpected error occurred."),
         };
-        // Never log exception messages: database/dependency errors can contain private parameters.
-        var failure =
-            exception as PersistenceFailureException ?? exception.InnerException as PersistenceFailureException;
+        // The whole exception goes to the log; the client only ever sees the status, the code and the title.
         logger.Log(
             status >= 500 ? LogLevel.Error : LogLevel.Warning,
-            "Request failed: {Code}; exception type {ExceptionType}; sqlstate {SqlState}; constraint {Constraint}",
+            exception,
+            "Request failed: {Code}, correlation {CorrelationId}",
             code,
-            exception.GetType().Name,
-            failure?.SqlState,
-            failure?.Constraint
+            CorrelationMiddleware.Id(http)
         );
         var failed = http.Features.Get<IExceptionHandlerFeature>();
         if (

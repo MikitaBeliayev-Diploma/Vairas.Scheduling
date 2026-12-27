@@ -2,7 +2,17 @@ namespace Vairas.Scheduling.Business;
 
 /// <summary>Transactional commands use trusted owner snapshots and one authoritative claim ledger.</summary>
 public sealed partial class SchedulingService(
-    ISchedulingStore store,
+    IUnitOfWork unitOfWork,
+    ILessonRepository lessonRepository,
+    IAssessmentAppointmentRepository assessmentAppointmentRepository,
+    IReservationClaimRepository reservationClaimRepository,
+    ISchedulingOperationRepository schedulingOperationRepository,
+    ISchedulingRequestRepository schedulingRequestRepository,
+    ICandidateLessonRepository candidateLessonRepository,
+    ISchedulingRuleVersionRepository schedulingRuleVersionRepository,
+    IVehicleBlockRepository vehicleBlockRepository,
+    ISchoolTransitionRepository schoolTransitionRepository,
+    IOutboxMessageRepository outboxMessageRepository,
     IOwners owners,
     IReservationAuthority authority,
     TimeProvider clock,
@@ -66,9 +76,9 @@ public sealed partial class SchedulingService(
             : null;
     }
 
-    private static async Task Barrier(ISchedulingSession s, SchoolSnapshot snapshot, CancellationToken ct)
+    private async Task Barrier(SchoolSnapshot snapshot, CancellationToken ct)
     {
-        var row = await s.FindAsync<SchoolBarrier>(x => x.SchoolId == snapshot.SchoolId, ct);
+        var row = await schoolTransitionRepository.FindBarrierAsync(snapshot.SchoolId, ct);
         if (row is not null && (row.PendingOperationId is not null || row.RevisionFloor > snapshot.SchoolRevision))
         {
             throw new ServiceUnavailableException(FailureReasons.EligibilityReconciliationPending);
@@ -88,8 +98,8 @@ public sealed partial class SchedulingService(
         Admission(actor);
         SchedulingRules.Id(school);
         SchedulingRules.Id(operation);
-        await using var s = await store.OpenAsync(school, false, ct);
-        var saved = await s.FindAsync<SchedulingOperation>(x => x.Id == operation && x.SchoolId == school, ct);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
+        var saved = await schedulingOperationRepository.FindAsync(school, operation, ct);
         if (saved is null)
         {
             return (false, default);
@@ -141,7 +151,7 @@ public sealed partial class SchedulingService(
         object payload,
         SchedulingActor actor,
         SchoolSnapshot snapshot,
-        Func<ISchedulingSession, DateTimeOffset, Task<T>> work,
+        Func<IUnitOfWorkTransaction, DateTimeOffset, Task<T>> work,
         CancellationToken ct
     )
     {
@@ -153,15 +163,15 @@ public sealed partial class SchedulingService(
             actor.Channel == "MCP" ? await owners.ConfirmAsync(actor, operation, fingerprint, ct) : null;
         try
         {
-            await using var s = await store.OpenAsync(school, true, ct);
+            await using var transaction = await unitOfWork.BeginTransactionAsync(school, true, ct);
             SchedulingRules.Fresh(actor, clock.GetUtcNow());
             if (snapshot.ValidUntil <= clock.GetUtcNow())
             {
                 throw new ServiceUnavailableException(FailureReasons.AuthorizationExpired);
             }
 
-            await Barrier(s, snapshot, ct);
-            var saved = await s.FindAsync<SchedulingOperation>(x => x.Id == operation, ct);
+            await Barrier(snapshot, ct);
+            var saved = await schedulingOperationRepository.FindAsync(operation, ct);
             if (saved is not null)
             {
                 return Replay<T>(saved, fingerprint, actor);
@@ -204,9 +214,9 @@ public sealed partial class SchedulingService(
                     ? expected
                     : null,
             };
-            s.Add(op);
-            await s.FlushAsync(ct);
-            var result = await work(s, now);
+            schedulingOperationRepository.Add(op);
+            await transaction.SaveChangesAsync(ct);
+            var result = await work(transaction, now);
             if (result is LessonResponse lessonResult)
             {
                 op.ResultLessonId = lessonResult.LessonId;
@@ -235,23 +245,23 @@ public sealed partial class SchedulingService(
                 await owners.ConfirmAsync(actor, operation, fingerprint, ct);
             }
 
-            await s.CommitAsync(ct);
+            await transaction.CommitAsync(ct);
             return result;
         }
         catch (VairasBaseException error)
             when (error is not (ServiceUnavailableException or OperationPendingException)
-                && error.Reason != FailureReasons.IdempotencyKeyReused
+                && error.Reason.Code != FailureReasons.IdempotencyKeyReused.Code
             )
         {
             // The failed transaction is disposed/rolled back before recording a stable rejection.
-            await using var rejected = await store.OpenAsync(school, true, ct);
-            var prior = await rejected.FindAsync<SchedulingOperation>(x => x.Id == operation, ct);
+            await using var transaction = await unitOfWork.BeginTransactionAsync(school, true, ct);
+            var prior = await schedulingOperationRepository.FindAsync(operation, ct);
             if (prior is not null)
             {
                 return Replay<T>(prior, fingerprint, actor);
             }
 
-            rejected.Add(
+            schedulingOperationRepository.Add(
                 new SchedulingOperation
                 {
                     Id = operation,
@@ -269,7 +279,7 @@ public sealed partial class SchedulingService(
                     ResultJson = "{}",
                 }
             );
-            await rejected.CommitAsync(ct);
+            await transaction.CommitAsync(ct);
             throw;
         }
     }
@@ -324,7 +334,23 @@ public sealed partial class SchedulingService(
         return Wire.Read<T>(saved.ResultJson);
     }
 
-    private async Task<Lesson> Read(Guid school, Guid id, CancellationToken ct, SchedulingActor? actor = null)
+    /// <summary>
+    /// A command that runs inside its writing transaction reads through it; anything else reads in a transaction of
+    /// its own. Only one transaction is open at a time.
+    /// </summary>
+    private async Task<IUnitOfWorkTransaction?> ReadingTransaction(
+        Guid school,
+        bool insideTransaction,
+        CancellationToken ct
+    ) => insideTransaction ? null : await unitOfWork.BeginTransactionAsync(school, false, ct);
+
+    private async Task<Lesson> Read(
+        Guid school,
+        Guid id,
+        CancellationToken ct,
+        SchedulingActor? actor = null,
+        bool insideTransaction = false
+    )
     {
         SchedulingRules.Id(school);
         SchedulingRules.Id(id);
@@ -344,14 +370,12 @@ public sealed partial class SchedulingService(
 
             SchedulingRules.Fresh(actor, clock.GetUtcNow());
         }
-        await using var s = await store.OpenAsync(school, false, ct);
-        return await s.FindAsync<Lesson>(x => x.Id == id && x.SchoolId == school, ct)
-            ?? throw new NotFoundException(FailureReasons.NotFound);
+        await using var transaction = await ReadingTransaction(school, insideTransaction, ct);
+        return await lessonRepository.FindAsync(school, id, ct) ?? throw new NotFoundException(FailureReasons.NotFound);
     }
 
     /// <param name="reserving">False when a past physical interval is recorded: a vehicle blocked after the lesson took place does not undo the fact.</param>
     private async Task Evaluate(
-        ISchedulingSession s,
         Guid school,
         IReadOnlyList<Session> incoming,
         IReadOnlyCollection<Guid> replaced,
@@ -360,7 +384,7 @@ public sealed partial class SchedulingService(
         bool reserving = true
     )
     {
-        var rules = (await s.ListAsync<SchedulingRuleVersion>(x => x.SchoolId == school || x.SchoolId == null, ct))
+        var rules = (await schedulingRuleVersionRepository.ListApplicableAsync(school, ct))
             .Select(SchedulingRules.Rule)
             .ToArray();
         var range = SchedulingRules.AccountingWindow(incoming, rules);
@@ -395,26 +419,27 @@ public sealed partial class SchedulingService(
                 : []
         )
         {
-            await s.GuardVehicleAsync(school, vehicle, ct);
-            if ((await s.ListAsync<VehicleBlock>(x => x.VehicleId == vehicle && x.Status == "Active", ct)).Count > 0)
+            if (
+                !await vehicleBlockRepository.LockVehicleAsync(school, vehicle, ct)
+                || await vehicleBlockRepository.HasActiveAsync(vehicle, ct)
+            )
             {
                 throw new ConflictException(FailureReasons.ResourceUnavailable);
             }
         }
         foreach (var rule in ReservationClaimFactory.Evidence(operation, result.AppliedRules ?? []))
         {
-            s.Add(rule);
+            schedulingOperationRepository.AddRule(rule);
         }
     }
 
-    private static void Event(
-        ISchedulingSession s,
+    private void Event(
         Lesson lesson,
         string type,
         DateTimeOffset now,
         DateTimeOffset? previousStart = null,
         DateTimeOffset? previousEnd = null
-    ) => s.Add(SchedulingEvents.Create(lesson, type, now, previousStart, previousEnd));
+    ) => outboxMessageRepository.Add(SchedulingEvents.Create(lesson, type, now, previousStart, previousEnd));
 
     private static Lesson Build(
         CreateLessonRequest r,
@@ -449,15 +474,9 @@ public sealed partial class SchedulingService(
             ? [lesson.StudentId!.Value]
             : snapshot.Participants.Select(x => x.StudentId).ToArray();
 
-    private static void AddLesson(
-        ISchedulingSession s,
-        Lesson lesson,
-        SchoolSnapshot snapshot,
-        Guid operation,
-        DateTimeOffset now
-    )
+    private void AddLesson(Lesson lesson, SchoolSnapshot snapshot, Guid operation, DateTimeOffset now)
     {
-        s.Add(lesson);
+        lessonRepository.Add(lesson);
         var participants =
             lesson.Kind == LessonKind.Theory
                 ? snapshot
@@ -472,15 +491,15 @@ public sealed partial class SchedulingService(
                 : [];
         foreach (var participant in participants)
         {
-            s.Add(participant);
+            lessonRepository.AddParticipant(participant);
         }
 
         foreach (var claim in ReservationClaimFactory.ForLesson(lesson, participants, operation, now))
         {
-            s.Add(claim);
+            reservationClaimRepository.Add(claim);
         }
 
-        Event(s, lesson, "LessonScheduled", now);
+        Event(lesson, "LessonScheduled", now);
     }
 
     public async Task<LessonResponse> CreateAsync(
@@ -521,19 +540,18 @@ public sealed partial class SchedulingService(
             new { request, kind },
             actor,
             snapshot,
-            async (s, now) =>
+            async (transaction, now) =>
             {
                 var lesson = Build(request, kind, snapshot, now);
                 lesson.Reason = request.Reason;
                 await Evaluate(
-                    s,
                     request.SchoolId,
                     [SchedulingRules.Session(lesson, Students(lesson, snapshot))],
                     [],
                     operation,
                     ct
                 );
-                AddLesson(s, lesson, snapshot, operation, now);
+                AddLesson(lesson, snapshot, operation, now);
                 return SchedulingRules.LessonDto(lesson);
             },
             ct
@@ -604,8 +622,8 @@ public sealed partial class SchedulingService(
     )
     {
         await GetAsync(school, id, actor, ct);
-        await using var s = await store.OpenAsync(school, false, ct);
-        return (await s.ListAsync<LessonChange>(x => x.SchoolId == school && x.LessonId == id, ct))
+        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
+        return (await lessonRepository.ListChangesAsync(school, id, ct))
             .OrderBy(x => x.Revision)
             .Select(x => new LessonChangeResponse(
                 x.Revision,
@@ -637,8 +655,8 @@ public sealed partial class SchedulingService(
         {
             throw new NotFoundException(FailureReasons.NotFound);
         }
-        await using var s = await store.OpenAsync(school, false, ct);
-        await Barrier(s, snapshot, ct);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
+        await Barrier(snapshot, ct);
         return SchedulingRules.LessonDto(lesson);
     }
 
@@ -675,9 +693,9 @@ public sealed partial class SchedulingService(
             request,
             actor,
             snapshot,
-            async (s, now) =>
+            async (transaction, now) =>
             {
-                var lesson = await s.FindAsync<Lesson>(x => x.Id == id && x.SchoolId == school, ct)
+                var lesson = await lessonRepository.FindAsync(school, id, ct)
                     ?? throw new NotFoundException(FailureReasons.NotFound);
                 if (lesson.Revision != request.ExpectedVersion || lesson.Status != LessonStatus.Scheduled)
                 {
@@ -687,28 +705,24 @@ public sealed partial class SchedulingService(
                 var changed = Build(input, lesson.Kind, snapshot, now);
                 changed.Id = id;
                 await Evaluate(
-                    s,
                     school,
                     [SchedulingRules.Session(changed, Students(changed, snapshot))],
                     [id],
                     operation,
                     ct
                 );
-                s.Add(LessonRevisionPolicy.BeginMaterialChange(lesson, request.ExpectedVersion, operation, now));
+                lessonRepository.AddChange(
+                    LessonRevisionPolicy.BeginMaterialChange(lesson, request.ExpectedVersion, operation, now)
+                );
                 lesson.StartsAt = request.StartsAt;
                 lesson.EndsAt = request.EndsAt;
-                foreach (
-                    var claim in await s.ListAsync<ReservationClaim>(
-                        x => x.LessonId == id && x.Status == ReservationStatus.Active,
-                        ct
-                    )
-                )
+                foreach (var claim in await reservationClaimRepository.ListActiveOfLessonAsync(id, ct))
                 {
                     claim.Status = ReservationStatus.Released;
                     claim.ReleasedAt = SchedulingRules.NotBefore(now, claim.CreatedAt);
                 }
-                await s.FlushAsync(ct);
-                var participants = await s.ListAsync<LessonParticipant>(x => x.LessonId == id && x.IsActive, ct);
+                await transaction.SaveChangesAsync(ct);
+                var participants = await lessonRepository.ListActiveParticipantsAsync(id, ct);
                 if (
                     lesson.Kind == LessonKind.Theory
                     && (
@@ -725,10 +739,10 @@ public sealed partial class SchedulingService(
 
                 foreach (var claim in ReservationClaimFactory.ForLesson(lesson, participants, operation, now))
                 {
-                    s.Add(claim);
+                    reservationClaimRepository.Add(claim);
                 }
 
-                Event(s, lesson, "LessonRescheduled", now, old.StartsAt, old.EndsAt);
+                Event(lesson, "LessonRescheduled", now, old.StartsAt, old.EndsAt);
                 return SchedulingRules.LessonDto(lesson);
             },
             ct
@@ -765,28 +779,25 @@ public sealed partial class SchedulingService(
             request,
             actor,
             snapshot,
-            async (s, now) =>
+            async (transaction, now) =>
             {
-                var row = await s.FindAsync<Lesson>(x => x.Id == id && x.SchoolId == school, ct)
+                var row = await lessonRepository.FindAsync(school, id, ct)
                     ?? throw new NotFoundException(FailureReasons.NotFound);
                 if (row.Revision != request.ExpectedVersion || row.Status != LessonStatus.Scheduled)
                 {
                     throw new ConflictException(FailureReasons.RevisionConflict);
                 }
 
-                s.Add(LessonRevisionPolicy.BeginMaterialChange(row, request.ExpectedVersion, operation, now));
+                lessonRepository.AddChange(
+                    LessonRevisionPolicy.BeginMaterialChange(row, request.ExpectedVersion, operation, now)
+                );
                 row.Status = LessonStatus.Cancelled;
-                foreach (
-                    var claim in await s.ListAsync<ReservationClaim>(
-                        x => x.LessonId == id && x.Status == ReservationStatus.Active,
-                        ct
-                    )
-                )
+                foreach (var claim in await reservationClaimRepository.ListActiveOfLessonAsync(id, ct))
                 {
                     claim.Status = ReservationStatus.Released;
                     claim.ReleasedAt = SchedulingRules.NotBefore(now, claim.CreatedAt);
                 }
-                Event(s, row, "LessonCancelled", now);
+                Event(row, "LessonCancelled", now);
                 return SchedulingRules.LessonDto(row);
             },
             ct
@@ -907,9 +918,9 @@ public sealed partial class SchedulingService(
             },
             actor,
             snapshot,
-            async (s, now) =>
+            async (transaction, now) =>
             {
-                var row = await s.FindAsync<Lesson>(x => x.Id == id && x.SchoolId == school, ct)
+                var row = await lessonRepository.FindAsync(school, id, ct)
                     ?? throw new NotFoundException(FailureReasons.NotFound);
                 if (
                     row.Revision != version
@@ -936,7 +947,6 @@ public sealed partial class SchedulingService(
                 );
                 check.Id = id;
                 await Evaluate(
-                    s,
                     school,
                     [SchedulingRules.Session(check, Students(check, snapshot))],
                     [id],
@@ -944,11 +954,11 @@ public sealed partial class SchedulingService(
                     ct,
                     false
                 );
-                s.Add(LessonRevisionPolicy.BeginMaterialChange(row, version, operation, now));
+                lessonRepository.AddChange(LessonRevisionPolicy.BeginMaterialChange(row, version, operation, now));
                 row.Status = LessonStatus.Completed;
                 row.ActualStart = from;
                 row.ActualEnd = to;
-                Event(s, row, "LessonCompleted", now);
+                Event(row, "LessonCompleted", now);
                 return SchedulingRules.LessonDto(row);
             },
             ct
@@ -991,12 +1001,14 @@ public sealed partial class SchedulingService(
             throw new ForbiddenException(FailureReasons.AccessDenied);
         }
 
-        await using var s = await store.OpenAsync(school, false, ct);
-        var x = await s.FindAsync<SchedulingOperation>(
-            x => x.SchoolId == school && x.Id == id && (x.ActorUserId == actor.UserId || access.Administrator),
-            ct
-        ) ?? throw new NotFoundException(FailureReasons.NotFound);
-        var lessons = (await s.ListAsync<ReservationClaim>(c => c.OperationId == id && c.LessonId != null, ct))
+        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
+        var x = await schedulingOperationRepository.FindAsync(school, id, ct);
+        if (x is null || x.ActorUserId != actor.UserId && !access.Administrator)
+        {
+            throw new NotFoundException(FailureReasons.NotFound);
+        }
+
+        var lessons = (await reservationClaimRepository.ListOfLessonsByOperationAsync(id, ct))
             .Select(c => c.LessonId!.Value)
             .Concat(x.ResultLessonId is Guid result ? [result] : [])
             .Distinct()

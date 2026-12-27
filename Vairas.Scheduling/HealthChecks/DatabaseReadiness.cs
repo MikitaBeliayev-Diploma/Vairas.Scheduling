@@ -4,13 +4,12 @@ using Vairas.Scheduling.Persistence;
 
 namespace Vairas.Scheduling.HealthChecks;
 
-public sealed class DatabaseReadiness(IDbContextFactory<SchedulingDbContext> factory) : IHealthCheck
+public sealed class DatabaseReadiness(SchedulingDbContext db) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken ct = default)
     {
         try
         {
-            await using var db = await factory.CreateDbContextAsync(ct);
             var valid = await db
                 .Database.SqlQueryRaw<bool>(
                     """

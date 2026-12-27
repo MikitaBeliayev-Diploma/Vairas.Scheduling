@@ -5,8 +5,8 @@ public sealed partial class SchedulingService
     public async Task<RuleResponse> RuleAsync(Guid school, Guid version, SchedulingActor actor, CancellationToken ct)
     {
         await AdminAccess(school, actor, ct);
-        await using var s = await store.OpenAsync(school, false, ct);
-        var row = await s.FindAsync<SchedulingRuleVersion>(x => x.SchoolId == school && x.Id == version, ct)
+        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
+        var row = await schedulingRuleVersionRepository.FindAsync(school, version, ct)
             ?? throw new NotFoundException(FailureReasons.NotFound);
         return new(row.Id, row.RuleId, row.Revision, row.VerificationStatus);
     }
@@ -30,11 +30,10 @@ public sealed partial class SchedulingService
         }
 
         await AdminAccess(school, actor, ct);
-        await using var s = await store.OpenAsync(school, false, ct);
-        var rows = await s.ListAsync<SchedulingRuleVersion>(
-            x => (x.SchoolId == school || x.SchoolId == null) && (ruleId == null || x.RuleId == ruleId),
-            ct
-        );
+        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
+        var rows = ruleId is Guid rule
+            ? await schedulingRuleVersionRepository.ListApplicableAsync(school, rule, ct)
+            : await schedulingRuleVersionRepository.ListApplicableAsync(school, ct);
         var latest = rows.GroupBy(x => x.RuleId).ToDictionary(g => g.Key, g => g.Max(x => x.Revision));
         var now = clock.GetUtcNow();
         return rows.Select(x =>
@@ -131,10 +130,10 @@ public sealed partial class SchedulingService
             request,
             actor,
             access,
-            async (s, now) =>
+            async (transaction, now) =>
             {
                 var ruleId = request.RuleId ?? Guid.NewGuid();
-                var previous = (await s.ListAsync<SchedulingRuleVersion>(x => x.RuleId == ruleId, ct))
+                var previous = (await schedulingRuleVersionRepository.ListRevisionsAsync(ruleId, ct))
                     .OrderByDescending(x => x.Revision)
                     .FirstOrDefault();
                 if (previous is not null && (previous.SchoolId != request.SchoolId || previous.SourceKind != "School"))
@@ -171,13 +170,8 @@ public sealed partial class SchedulingService
                     CreatedAt = now,
                     DecisionReason = request.Reason,
                 };
-                s.Add(version);
-                foreach (
-                    var proposal in await s.ListAsync<SchedulingRequest>(
-                        x => x.SchoolId == request.SchoolId && x.Status == RequestStatus.Ready,
-                        ct
-                    )
-                )
+                schedulingRuleVersionRepository.Add(version);
+                foreach (var proposal in await schedulingRequestRepository.ListReadyAsync(request.SchoolId, ct))
                 {
                     proposal.Status = RequestStatus.Stale;
                 }
@@ -295,9 +289,9 @@ public sealed partial class SchedulingService
             request,
             actor,
             access,
-            async (s, now) =>
+            async (transaction, now) =>
             {
-                await Barrier(s, snapshot, ct);
+                await Barrier(snapshot, ct);
                 if (evidence.ValidUntil <= clock.GetUtcNow())
                 {
                     throw new ServiceUnavailableException(FailureReasons.AssessmentEvidenceExpired);
@@ -340,15 +334,15 @@ public sealed partial class SchedulingService
                     true,
                     true
                 );
-                await Evaluate(s, row.SchoolId, [session], [], operation, ct);
-                s.Add(row);
+                await Evaluate(row.SchoolId, [session], [], operation, ct);
+                assessmentAppointmentRepository.Add(row);
                 foreach (
                     var resource in new[] { ("Student", row.StudentId), ("Instructor", row.TeacherId) }.Concat(
                         row.VehicleId is Guid v ? [("Vehicle", v)] : []
                     )
                 )
                 {
-                    s.Add(
+                    reservationClaimRepository.Add(
                         new ReservationClaim
                         {
                             Id = Guid.NewGuid(),
@@ -383,11 +377,8 @@ public sealed partial class SchedulingService
     {
         SchedulingRules.Id(enrollment);
         await AdminAccess(school, actor, ct);
-        await using var s = await store.OpenAsync(school, false, ct);
-        var rows = await s.ListAsync<AssessmentAppointment>(
-            x => x.SchoolId == school && x.EnrollmentId == enrollment,
-            ct
-        );
+        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
+        var rows = await assessmentAppointmentRepository.ListOfEnrollmentAsync(school, enrollment, ct);
         return rows.OrderByDescending(x => x.StartsAt)
             .Select(x => new AssessmentAppointmentDetail(
                 x.Id,
@@ -412,9 +403,9 @@ public sealed partial class SchedulingService
     )
     {
         await AdminAccess(school, actor, ct);
-        await using var s = await store.OpenAsync(school, false, ct);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
         return AssessmentDto(
-            await s.FindAsync<AssessmentAppointment>(x => x.Id == id && x.SchoolId == school, ct)
+            await assessmentAppointmentRepository.FindAsync(school, id, ct)
                 ?? throw new NotFoundException(FailureReasons.NotFound)
         );
     }
@@ -445,9 +436,9 @@ public sealed partial class SchedulingService
             request,
             actor,
             access,
-            async (s, now) =>
+            async (transaction, now) =>
             {
-                var row = await s.FindAsync<AssessmentAppointment>(x => x.Id == id && x.SchoolId == school, ct)
+                var row = await assessmentAppointmentRepository.FindAsync(school, id, ct)
                     ?? throw new NotFoundException(FailureReasons.NotFound);
                 if (row.Revision != request.ExpectedVersion || row.Status != LessonStatus.Scheduled)
                 {
@@ -456,12 +447,7 @@ public sealed partial class SchedulingService
 
                 row.Revision++;
                 row.Status = LessonStatus.Cancelled;
-                foreach (
-                    var claim in await s.ListAsync<ReservationClaim>(
-                        x => x.AssessmentAppointmentId == id && x.Status == ReservationStatus.Active,
-                        ct
-                    )
-                )
+                foreach (var claim in await reservationClaimRepository.ListActiveOfAppointmentAsync(id, ct))
                 {
                     claim.Status = ReservationStatus.Released;
                     claim.ReleasedAt = SchedulingRules.NotBefore(now, claim.CreatedAt);
@@ -497,22 +483,18 @@ public sealed partial class SchedulingService
             throw new ForbiddenException(FailureReasons.AccessDenied);
         }
 
-        await using var s = await store.OpenAsync(school, false, ct);
-        await Barrier(s, access, ct);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
+        await Barrier(access, ct);
         var participating = actor.StudentId is Guid student
-            ? (await s.ListAsync<LessonParticipant>(x => x.StudentId == student && x.IsActive, ct))
-                .Select(x => x.LessonId)
-                .ToArray()
+            ? (await lessonRepository.ListActiveParticipationsAsync(student, ct)).Select(x => x.LessonId).ToArray()
             : [];
-        var rows = await s.ListAsync<Lesson>(
-            x =>
-                x.SchoolId == school
-                && x.StartsAt < to
-                && x.EndsAt > from
-                && (
-                    actor.TeacherId != null && x.TeacherId == actor.TeacherId
-                    || actor.StudentId != null && (x.StudentId == actor.StudentId || participating.Contains(x.Id))
-                ),
+        var rows = await lessonRepository.ListOverlappingOfPersonAsync(
+            school,
+            from,
+            to,
+            actor.TeacherId,
+            actor.StudentId,
+            participating,
             ct
         );
         if (rows.Count > 1000)
@@ -538,9 +520,9 @@ public sealed partial class SchedulingService
         }
 
         var access = await AdminAccess(school, actor, ct);
-        await using var s = await store.OpenAsync(school, false, ct);
-        await Barrier(s, access, ct);
-        var rows = await s.ListAsync<Lesson>(x => x.SchoolId == school && x.StartsAt < to && x.EndsAt > from, ct);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
+        await Barrier(access, ct);
+        var rows = await lessonRepository.ListOverlappingAsync(school, from, to, ct);
         if (rows.Count > 1000)
         {
             throw new UnprocessableEntityException(FailureReasons.ResultLimitExceeded);
@@ -588,16 +570,11 @@ public sealed partial class SchedulingService
             {
                 var kind = input.GroupId is null ? LessonKind.Practical : LessonKind.Theory;
                 var snapshot = await Authorize(input, kind, actor, ct);
-                await using var s = await store.OpenAsync(input.SchoolId, false, ct);
-                await Barrier(s, snapshot, ct);
+                await using var transaction = await unitOfWork.BeginTransactionAsync(input.SchoolId, false, ct);
+                await Barrier(snapshot, ct);
                 // Availability runs the same checks, without recording evidence or holding reservations.
                 var lesson = Build(input, kind, snapshot, clock.GetUtcNow());
-                var rules = (
-                    await s.ListAsync<SchedulingRuleVersion>(
-                        x => x.SchoolId == input.SchoolId || x.SchoolId == null,
-                        ct
-                    )
-                )
+                var rules = (await schedulingRuleVersionRepository.ListApplicableAsync(input.SchoolId, ct))
                     .Select(SchedulingRules.Rule)
                     .ToArray();
                 var session = SchedulingRules.Session(lesson, Students(lesson, snapshot));
@@ -625,11 +602,7 @@ public sealed partial class SchedulingService
                     continue;
                 }
 
-                if (
-                    input.VehicleId is Guid vehicle
-                    && (await s.ListAsync<VehicleBlock>(x => x.VehicleId == vehicle && x.Status == "Active", ct)).Count
-                        > 0
-                )
+                if (input.VehicleId is Guid vehicle && await vehicleBlockRepository.HasActiveAsync(vehicle, ct))
                 {
                     continue;
                 }
@@ -641,7 +614,7 @@ public sealed partial class SchedulingService
                 }
             }
             catch (VairasBaseException e)
-                when (e is ConflictException || e.Reason == FailureReasons.CrossMidnightSession) { }
+                when (e is ConflictException || e.Reason.Code == FailureReasons.CrossMidnightSession.Code) { }
         }
         return new(template.SchoolId, slots);
     }

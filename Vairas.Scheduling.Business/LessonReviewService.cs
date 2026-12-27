@@ -6,7 +6,11 @@ namespace Vairas.Scheduling.Business;
 /// already denies new work for an inactive user; this consumer surfaces existing future bookings to administrators.
 /// </summary>
 public sealed class LessonReviewService(
-    ISchedulingStore store,
+    IUnitOfWork unitOfWork,
+    ILessonRepository lessonRepository,
+    IAssessmentAppointmentRepository assessmentAppointmentRepository,
+    ILessonReviewRepository lessonReviewRepository,
+    IIntegrationInboxRepository integrationInboxRepository,
     IOwners owners,
     IReservationAuthority authority,
     TimeProvider clock
@@ -30,9 +34,9 @@ public sealed class LessonReviewService(
             throw new BadRequestException(FailureReasons.InvalidEvent);
         }
 
-        await using (var read = await store.OpenAsync(Guid.Empty, false, ct))
+        await using (await unitOfWork.BeginSharedTransactionAsync(false, ct))
         {
-            var prior = await read.FindAsync<IntegrationInbox>(x => x.EventId == message.EventId, ct);
+            var prior = await integrationInboxRepository.FindAsync(message.EventId, ct);
             if (prior is not null)
             {
                 return prior.Fingerprint == message.Fingerprint
@@ -71,8 +75,8 @@ public sealed class LessonReviewService(
                 .ToArray();
             foreach (var school in affected.GroupBy(x => x.SchoolId))
             {
-                await using var s = await store.OpenAsync(school.Key, true, ct);
-                var existing = (await s.ListAsync<LessonReview>(x => x.SourceEventId == message.EventId, ct))
+                await using var schoolTransaction = await unitOfWork.BeginTransactionAsync(school.Key, true, ct);
+                var existing = (await lessonReviewRepository.ListBySourceEventAsync(message.EventId, ct))
                     .Select(x => (x.TargetKind, x.TargetId))
                     .ToHashSet();
                 foreach (
@@ -82,30 +86,21 @@ public sealed class LessonReviewService(
                 )
                 {
                     var scheduled = booking.IsAssessment
-                        ? await s.FindAsync<AssessmentAppointment>(
-                            x =>
-                                x.Id == booking.Id
-                                && x.SchoolId == school.Key
-                                && x.Status == LessonStatus.Scheduled
-                                && x.EndsAt > now,
+                        ? await assessmentAppointmentRepository.FindScheduledEndingAfterAsync(
+                            school.Key,
+                            booking.Id,
+                            now,
                             ct
                         )
                             is not null
-                        : await s.FindAsync<Lesson>(
-                            x =>
-                                x.Id == booking.Id
-                                && x.SchoolId == school.Key
-                                && x.Status == LessonStatus.Scheduled
-                                && x.EndsAt > now,
-                            ct
-                        )
+                        : await lessonRepository.FindScheduledEndingAfterAsync(school.Key, booking.Id, now, ct)
                             is not null;
                     if (!scheduled)
                     {
                         continue;
                     }
 
-                    s.Add(
+                    lessonReviewRepository.Add(
                         new LessonReview
                         {
                             Id = Guid.NewGuid(),
@@ -121,18 +116,18 @@ public sealed class LessonReviewService(
                     );
                     raised++;
                 }
-                await s.CommitAsync(ct);
+                await schoolTransaction.CommitAsync(ct);
             }
             outcome = raised > 0 ? "ReviewsRaised" : "NoFutureBookings";
         }
-        await using var write = await store.OpenAsync(Guid.Empty, true, ct);
-        var concurrent = await write.FindAsync<IntegrationInbox>(x => x.EventId == message.EventId, ct);
+        await using var transaction = await unitOfWork.BeginSharedTransactionAsync(true, ct);
+        var concurrent = await integrationInboxRepository.FindAsync(message.EventId, ct);
         if (concurrent is not null)
         {
             return new(concurrent.Outcome, concurrent.ReviewsRaised);
         }
 
-        write.Add(
+        integrationInboxRepository.Add(
             new IntegrationInbox
             {
                 EventId = message.EventId,
@@ -144,7 +139,7 @@ public sealed class LessonReviewService(
                 ProcessedAt = clock.GetUtcNow(),
             }
         );
-        await write.CommitAsync(ct);
+        await transaction.CommitAsync(ct);
         return new(outcome, raised);
     }
 
@@ -156,11 +151,8 @@ public sealed class LessonReviewService(
     )
     {
         await Administrator(school, actor, ct);
-        await using var s = await store.OpenAsync(school, false, ct);
-        var rows = await s.ListAsync<LessonReview>(
-            x => x.SchoolId == school && (includeResolved || x.ResolvedAt == null),
-            ct
-        );
+        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
+        var rows = await lessonReviewRepository.ListAsync(school, includeResolved, ct);
         return rows.OrderBy(x => x.RaisedAt).ThenBy(x => x.Id).Select(Dto).ToArray();
     }
 
@@ -179,8 +171,8 @@ public sealed class LessonReviewService(
         }
 
         await Administrator(school, actor, ct);
-        await using var s = await store.OpenAsync(school, true, ct);
-        var row = await s.FindAsync<LessonReview>(x => x.Id == review && x.SchoolId == school, ct)
+        await using var transaction = await unitOfWork.BeginTransactionAsync(school, true, ct);
+        var row = await lessonReviewRepository.FindAsync(school, review, ct)
             ?? throw new NotFoundException(FailureReasons.NotFound);
         if (row.ResolvedAt is not null)
         {
@@ -192,7 +184,7 @@ public sealed class LessonReviewService(
         row.ResolvedAt = SchedulingRules.NotBefore(clock.GetUtcNow(), row.RaisedAt);
         row.ResolvedByUserId = actor.UserId;
         row.ResolutionNote = note;
-        await s.CommitAsync(ct);
+        await transaction.CommitAsync(ct);
         return Dto(row);
     }
 
