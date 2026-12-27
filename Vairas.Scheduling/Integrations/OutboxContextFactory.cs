@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using Vairas.Scheduling.Persistance;
+using Vairas.Scheduling.Persistence;
 
 namespace Vairas.Scheduling.Integrations;
 

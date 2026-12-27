@@ -6,15 +6,15 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using Vairas.Scheduling.Domain;
-using Vairas.Scheduling.Persistance;
+using Vairas.Scheduling.Persistence;
 
 #nullable disable
 
-namespace Vairas.Scheduling.Persistance.Migrations
+namespace Vairas.Scheduling.Persistence.Migrations
 {
     [DbContext(typeof(SchedulingDbContext))]
-    [Migration("20261124220306_DeactivationReview")]
-    partial class DeactivationReview
+    [Migration("20261130140000_LegalRuleCatalogue")]
+    partial class LegalRuleCatalogue
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -359,6 +359,11 @@ namespace Vairas.Scheduling.Persistance.Migrations
                         .HasColumnType("lesson_kind")
                         .HasColumnName("kind");
 
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
                     b.Property<int>("Revision")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAdd()
@@ -416,6 +421,8 @@ namespace Vairas.Scheduling.Persistance.Migrations
                             t.HasCheckConstraint("lesson_interval", "ends_at > starts_at");
 
                             t.HasCheckConstraint("lesson_membership_basis", "(kind = 'Practical' AND group_membership_revision IS NULL) OR (kind = 'Theory' AND group_membership_revision IS NOT NULL AND group_membership_revision > 0)");
+
+                            t.HasCheckConstraint("lesson_reason", "reason IS NULL OR (kind = 'Practical' AND reason = btrim(reason) AND reason <> '')");
 
                             t.HasCheckConstraint("lesson_revision_positive", "revision > 0");
 

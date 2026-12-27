@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Vairas.Scheduling.Business;
-using Vairas.Scheduling.Persistance;
+using Vairas.Scheduling.Persistence;
 
 namespace Vairas.Scheduling.Middleware;
 

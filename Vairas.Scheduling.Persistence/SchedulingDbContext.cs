@@ -2,7 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Vairas.Scheduling.Domain;
 
-namespace Vairas.Scheduling.Persistance;
+namespace Vairas.Scheduling.Persistence;
 
 public sealed partial class SchedulingDbContext : DbContext
 {

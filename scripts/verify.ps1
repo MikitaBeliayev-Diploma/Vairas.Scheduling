@@ -12,7 +12,7 @@ try {
     if($LASTEXITCODE){throw 'Tool restore failed.'}
     dotnet build Vairas.Scheduling.slnx -c $Configuration --no-restore @properties --nologo
     if($LASTEXITCODE){throw 'Build failed.'}
-    dotnet ef migrations has-pending-model-changes --project Vairas.Scheduling.Persistance --startup-project Vairas.Scheduling.Persistance --configuration $Configuration --no-build
+    dotnet ef migrations has-pending-model-changes --project Vairas.Scheduling.Persistence --startup-project Vairas.Scheduling.Persistence --configuration $Configuration --no-build
     if($LASTEXITCODE){throw 'EF model differs from the migration snapshot.'}
     $unit=Join-Path $run 'unit'
     dotnet test Vairas.Scheduling.Tests -c $Configuration --no-build --no-restore @properties --filter 'TestCategory=Unit' --settings coverage.runsettings --collect:'XPlat Code Coverage' --logger 'trx;LogFileName=unit.trx' --results-directory $unit --nologo

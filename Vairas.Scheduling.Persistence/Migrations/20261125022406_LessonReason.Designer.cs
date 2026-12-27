@@ -6,11 +6,11 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using Vairas.Scheduling.Domain;
-using Vairas.Scheduling.Persistance;
+using Vairas.Scheduling.Persistence;
 
 #nullable disable
 
-namespace Vairas.Scheduling.Persistance.Migrations
+namespace Vairas.Scheduling.Persistence.Migrations
 {
     [DbContext(typeof(SchedulingDbContext))]
     [Migration("20261125022406_LessonReason")]

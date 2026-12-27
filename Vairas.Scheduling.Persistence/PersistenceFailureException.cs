@@ -1,4 +1,4 @@
-namespace Vairas.Scheduling.Persistance;
+namespace Vairas.Scheduling.Persistence;
 
 /// <summary>
 /// A database failure that is not a recognised, expected business outcome (for example an unexpected foreign-key or check

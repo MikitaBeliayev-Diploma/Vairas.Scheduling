@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace Vairas.Scheduling.Persistance.Migrations
+namespace Vairas.Scheduling.Persistence.Migrations
 {
     /// <summary>Owner-only import of a versioned catalogue of mandatory rules.</summary>
     public partial class LegalRuleCatalogue : Migration

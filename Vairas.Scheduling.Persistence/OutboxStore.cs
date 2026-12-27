@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Vairas.Scheduling.Business;
 using Vairas.Scheduling.Domain;
 
-namespace Vairas.Scheduling.Persistance;
+namespace Vairas.Scheduling.Persistence;
 
 public sealed class OutboxStore(IDbContextFactory<SchedulingDbContext> factory) : IOutboxStore
 {

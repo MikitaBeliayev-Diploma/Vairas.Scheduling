@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Vairas.Scheduling.Business;
 using Vairas.Scheduling.Domain;
 
-namespace Vairas.Scheduling.Persistance;
+namespace Vairas.Scheduling.Persistence;
 
 public sealed class SchedulingStore(IDbContextFactory<SchedulingDbContext> factory) : ISchedulingStore
 {

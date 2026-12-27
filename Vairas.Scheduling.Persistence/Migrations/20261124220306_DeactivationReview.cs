@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace Vairas.Scheduling.Persistance.Migrations
+namespace Vairas.Scheduling.Persistence.Migrations
 {
     /// <inheritdoc />
     public partial class DeactivationReview : Migration

@@ -1,5 +1,5 @@
 using System.Text.RegularExpressions;
-namespace Vairas.Scheduling.Persistance.Migrations;
+namespace Vairas.Scheduling.Persistence.Migrations;
 internal static class CanonicalSql
 {
     public static string Read(string name)

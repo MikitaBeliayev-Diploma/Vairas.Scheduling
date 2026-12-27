@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
-namespace Vairas.Scheduling.Persistance;
+namespace Vairas.Scheduling.Persistence;
 
 public sealed class DesignTimeFactory : IDesignTimeDbContextFactory<SchedulingDbContext>
 {

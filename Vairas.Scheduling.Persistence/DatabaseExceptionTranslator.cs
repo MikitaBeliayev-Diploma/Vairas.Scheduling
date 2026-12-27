@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Vairas.Scheduling.Business;
 
-namespace Vairas.Scheduling.Persistance;
+namespace Vairas.Scheduling.Persistence;
 
 /// <summary>
 /// Translates provider-specific failures to application exceptions at the persistence boundary, so the API layer never

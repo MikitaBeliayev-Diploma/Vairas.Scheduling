@@ -12,7 +12,7 @@ Vehicle Management owns operational eligibility.
 | `Vairas.Scheduling` | HTTP API: controllers, `Configure*` registration, security, integrations, workers |
 | `Vairas.Scheduling.Business` | Application services and ports |
 | `Vairas.Scheduling.Domain` | Rule engine and entities (no ASP.NET/EF dependencies) |
-| `Vairas.Scheduling.Persistance` | `SchedulingDbContext`, migrations, outbox store, reservation authority |
+| `Vairas.Scheduling.Persistence` | `SchedulingDbContext`, migrations, outbox store, reservation authority |
 | `Vairas.Scheduling.Tests` | Unit, PostgreSQL and four-service tests |
 
 ## Dependencies

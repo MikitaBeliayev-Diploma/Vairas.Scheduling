@@ -2,7 +2,7 @@ using Npgsql;
 using Vairas.Scheduling.Business;
 using Vairas.Scheduling.Domain.Rules;
 
-namespace Vairas.Scheduling.Persistance;
+namespace Vairas.Scheduling.Persistence;
 
 /// <summary>Minimal same-database read role, separate from tenant runtime. It cannot read profile/contact data.</summary>
 public sealed class ReservationAuthority(string connection) : IReservationAuthority

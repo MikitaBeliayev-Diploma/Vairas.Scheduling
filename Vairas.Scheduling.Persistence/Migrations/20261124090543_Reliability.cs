@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore.Migrations;
-namespace Vairas.Scheduling.Persistance.Migrations;
+namespace Vairas.Scheduling.Persistence.Migrations;
 public partial class Reliability:Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)

@@ -6,15 +6,15 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using Vairas.Scheduling.Domain;
-using Vairas.Scheduling.Persistance;
+using Vairas.Scheduling.Persistence;
 
 #nullable disable
 
-namespace Vairas.Scheduling.Persistance.Migrations
+namespace Vairas.Scheduling.Persistence.Migrations
 {
     [DbContext(typeof(SchedulingDbContext))]
-    [Migration("20261124090543_Reliability")]
-    partial class Reliability
+    [Migration("20261130142946_OutboxCorrelation")]
+    partial class OutboxCorrelation
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -266,6 +266,50 @@ namespace Vairas.Scheduling.Persistance.Migrations
                     b.ToTable("gate_command", (string)null);
                 });
 
+            modelBuilder.Entity("Vairas.Scheduling.Domain.IntegrationInbox", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("event_type");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("fingerprint");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("outcome");
+
+                    b.Property<DateTimeOffset>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("processed_at");
+
+                    b.Property<string>("Producer")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("producer");
+
+                    b.Property<int>("ReviewsRaised")
+                        .HasColumnType("integer")
+                        .HasColumnName("reviews_raised");
+
+                    b.HasKey("EventId");
+
+                    b.ToTable("integration_inbox", (string)null);
+                });
+
             modelBuilder.Entity("Vairas.Scheduling.Domain.Lesson", b =>
                 {
                     b.Property<Guid>("Id")
@@ -314,6 +358,11 @@ namespace Vairas.Scheduling.Persistance.Migrations
                     b.Property<LessonKind>("Kind")
                         .HasColumnType("lesson_kind")
                         .HasColumnName("kind");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
 
                     b.Property<int>("Revision")
                         .IsConcurrencyToken()
@@ -372,6 +421,8 @@ namespace Vairas.Scheduling.Persistance.Migrations
                             t.HasCheckConstraint("lesson_interval", "ends_at > starts_at");
 
                             t.HasCheckConstraint("lesson_membership_basis", "(kind = 'Practical' AND group_membership_revision IS NULL) OR (kind = 'Theory' AND group_membership_revision IS NOT NULL AND group_membership_revision > 0)");
+
+                            t.HasCheckConstraint("lesson_reason", "reason IS NULL OR (kind = 'Practical' AND reason = btrim(reason) AND reason <> '')");
 
                             t.HasCheckConstraint("lesson_revision_positive", "revision > 0");
 
@@ -498,6 +549,74 @@ namespace Vairas.Scheduling.Persistance.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Vairas.Scheduling.Domain.LessonReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("RaisedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("raised_at");
+
+                    b.Property<string>("ReasonCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<string>("ResolutionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("resolution_note");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<Guid?>("ResolvedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resolved_by_user_id");
+
+                    b.Property<Guid>("SchoolId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("school_id");
+
+                    b.Property<Guid>("SourceEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_event_id");
+
+                    b.Property<string>("SubjectRole")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("subject_role");
+
+                    b.Property<Guid>("SubjectUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subject_user_id");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_id");
+
+                    b.Property<string>("TargetKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("target_kind");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SchoolId", "ResolvedAt");
+
+                    b.HasIndex("SourceEventId", "TargetKind", "TargetId")
+                        .IsUnique();
+
+                    b.ToTable("lesson_review", (string)null);
+                });
+
             modelBuilder.Entity("Vairas.Scheduling.Domain.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -520,6 +639,11 @@ namespace Vairas.Scheduling.Persistance.Migrations
                     b.Property<DateTimeOffset>("AvailableAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("available_at");
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("correlation_id");
 
                     b.Property<string>("EventType")
                         .IsRequired()
@@ -550,6 +674,11 @@ namespace Vairas.Scheduling.Persistance.Migrations
                     b.Property<Guid>("SchoolId")
                         .HasColumnType("uuid")
                         .HasColumnName("school_id");
+
+                    b.Property<string>("TraceParent")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("trace_parent");
 
                     b.HasKey("Id");
 

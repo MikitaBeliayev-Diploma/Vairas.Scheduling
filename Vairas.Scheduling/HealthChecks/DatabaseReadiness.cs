@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Vairas.Scheduling.Persistance;
+using Vairas.Scheduling.Persistence;
 
 namespace Vairas.Scheduling.HealthChecks;
 

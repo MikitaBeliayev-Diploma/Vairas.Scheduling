@@ -6,15 +6,15 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using Vairas.Scheduling.Domain;
-using Vairas.Scheduling.Persistance;
+using Vairas.Scheduling.Persistence;
 
 #nullable disable
 
-namespace Vairas.Scheduling.Persistance.Migrations
+namespace Vairas.Scheduling.Persistence.Migrations
 {
     [DbContext(typeof(SchedulingDbContext))]
-    [Migration("20261130142946_OutboxCorrelation")]
-    partial class OutboxCorrelation
+    [Migration("20261124220306_DeactivationReview")]
+    partial class DeactivationReview
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -359,11 +359,6 @@ namespace Vairas.Scheduling.Persistance.Migrations
                         .HasColumnType("lesson_kind")
                         .HasColumnName("kind");
 
-                    b.Property<string>("Reason")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("reason");
-
                     b.Property<int>("Revision")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAdd()
@@ -421,8 +416,6 @@ namespace Vairas.Scheduling.Persistance.Migrations
                             t.HasCheckConstraint("lesson_interval", "ends_at > starts_at");
 
                             t.HasCheckConstraint("lesson_membership_basis", "(kind = 'Practical' AND group_membership_revision IS NULL) OR (kind = 'Theory' AND group_membership_revision IS NOT NULL AND group_membership_revision > 0)");
-
-                            t.HasCheckConstraint("lesson_reason", "reason IS NULL OR (kind = 'Practical' AND reason = btrim(reason) AND reason <> '')");
 
                             t.HasCheckConstraint("lesson_revision_positive", "revision > 0");
 
@@ -640,11 +633,6 @@ namespace Vairas.Scheduling.Persistance.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("available_at");
 
-                    b.Property<string>("CorrelationId")
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)")
-                        .HasColumnName("correlation_id");
-
                     b.Property<string>("EventType")
                         .IsRequired()
                         .HasColumnType("text")
@@ -674,11 +662,6 @@ namespace Vairas.Scheduling.Persistance.Migrations
                     b.Property<Guid>("SchoolId")
                         .HasColumnType("uuid")
                         .HasColumnName("school_id");
-
-                    b.Property<string>("TraceParent")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("trace_parent");
 
                     b.HasKey("Id");
 

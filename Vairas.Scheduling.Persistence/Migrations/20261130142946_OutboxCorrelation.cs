@@ -2,7 +2,7 @@
 
 #nullable disable
 
-namespace Vairas.Scheduling.Persistance.Migrations
+namespace Vairas.Scheduling.Persistence.Migrations
 {
     /// <inheritdoc />
     public partial class OutboxCorrelation : Migration

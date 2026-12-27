@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace Vairas.Scheduling.Persistance.Migrations
+namespace Vairas.Scheduling.Persistence.Migrations
 {
     /// <summary>AC-024: an additional lesson states its reason whether it is practical or theoretical.</summary>
     [DbContext(typeof(SchedulingDbContext))]

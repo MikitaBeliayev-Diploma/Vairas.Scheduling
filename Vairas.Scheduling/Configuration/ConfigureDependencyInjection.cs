@@ -1,6 +1,6 @@
 using Vairas.Scheduling.Business;
 using Vairas.Scheduling.Integrations;
-using Vairas.Scheduling.Persistance;
+using Vairas.Scheduling.Persistence;
 
 namespace Vairas.Scheduling.Configuration;
 

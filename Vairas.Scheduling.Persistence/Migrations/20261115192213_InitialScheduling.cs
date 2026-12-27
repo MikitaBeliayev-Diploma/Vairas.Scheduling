@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-namespace Vairas.Scheduling.Persistance.Migrations;
+namespace Vairas.Scheduling.Persistence.Migrations;
 [DbContext(typeof(SchedulingDbContext)),Migration("20261115192213_InitialScheduling")]
 public sealed class InitialScheduling:Migration
 {

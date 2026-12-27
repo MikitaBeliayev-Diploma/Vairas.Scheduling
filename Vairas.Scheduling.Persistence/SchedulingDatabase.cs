@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql.NameTranslation;
 using Vairas.Scheduling.Domain;
 
-namespace Vairas.Scheduling.Persistance;
+namespace Vairas.Scheduling.Persistence;
 
 public static class SchedulingDatabase
 {
