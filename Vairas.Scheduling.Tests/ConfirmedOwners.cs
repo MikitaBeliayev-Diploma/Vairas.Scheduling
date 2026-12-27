@@ -22,7 +22,7 @@ internal sealed class ConfirmedOwners(TestWorld fixture) : IOwners
         );
 
     public Task<SchoolSnapshot> SchoolAsync(
-        CreateLessonRequest r,
+        CreateLessonCommand r,
         SchedulingActor a,
         CancellationToken ct,
         bool allocating = true
@@ -31,14 +31,17 @@ internal sealed class ConfirmedOwners(TestWorld fixture) : IOwners
     public Task<SchoolSnapshot> AccessAsync(Guid school, SchedulingActor a, CancellationToken ct) =>
         fixture.AccessAsync(school, a, ct);
 
-    public Task<VehicleSnapshot> VehicleAsync(CreateLessonRequest r, CancellationToken ct) =>
+    public Task<VehicleSnapshot> VehicleAsync(CreateLessonCommand r, CancellationToken ct) =>
         fixture.VehicleAsync(r, ct);
 
-    public Task<LearningPlan> PlanAsync(DraftInputs i, SchedulingActor a, CancellationToken ct) =>
+    public Task<LearningPlan> PlanAsync(SchedulingRequestInputs i, SchedulingActor a, CancellationToken ct) =>
         fixture.PlanAsync(i, a, ct);
 
-    public Task<AssessmentEvidence> AssessmentAsync(AssessmentRequest r, SchedulingActor a, CancellationToken ct) =>
-        fixture.AssessmentAsync(r, a, ct);
+    public Task<AssessmentEvidence> AssessmentAsync(
+        CreateAssessmentAppointmentCommand r,
+        SchedulingActor a,
+        CancellationToken ct
+    ) => fixture.AssessmentAsync(r, a, ct);
 
     public Task<TrainingRequirementEvidence> RequirementAsync(
         Guid school,
@@ -48,11 +51,14 @@ internal sealed class ConfirmedOwners(TestWorld fixture) : IOwners
         CancellationToken ct
     ) => fixture.RequirementAsync(school, enrollment, kind, a, ct);
 
-    public Task ConfirmRuleScopeAsync(SchoolRuleRequest r, SchedulingActor a, CancellationToken ct) =>
+    public Task ConfirmRuleScopeAsync(PublishSchedulingRuleCommand r, SchedulingActor a, CancellationToken ct) =>
         fixture.ConfirmRuleScopeAsync(r, a, ct);
 
-    public Task<string[]> ConfirmDraftReferencesAsync(DraftInputs d, SchedulingActor a, CancellationToken ct) =>
-        fixture.ConfirmDraftReferencesAsync(d, a, ct);
+    public Task<string[]> ConfirmDraftReferencesAsync(
+        SchedulingRequestInputs d,
+        SchedulingActor a,
+        CancellationToken ct
+    ) => fixture.ConfirmDraftReferencesAsync(d, a, ct);
 
     public async Task<DateTimeOffset> ConfirmAsync(
         SchedulingActor actor,

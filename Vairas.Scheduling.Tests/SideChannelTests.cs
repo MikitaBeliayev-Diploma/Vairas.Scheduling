@@ -108,7 +108,7 @@ public sealed class SideChannelTests
     private static async Task<TestWorld> Case(string name)
     {
         var w = new TestWorld();
-        async Task Own(CreateLessonRequest r) =>
+        async Task Own(CreateLessonCommand r) =>
             await w.Services.Lessons.CreateAsync(r, LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
         async Task Foreign(params DateTimeOffset[] starts)
         {
@@ -247,7 +247,7 @@ public sealed class SideChannelTests
                 HttpMethod.Post,
                 $"/api/v1/practical-lessons/{original.LessonId}/rescheduling?schoolId={w.School}",
                 Guid.NewGuid(),
-                new RescheduleLessonRequest(1, Slot, Slot.AddMinutes(45), "Synthetic move"),
+                new RescheduleLessonCommand(1, Slot, Slot.AddMinutes(45), "Synthetic move"),
                 Guid.NewGuid(),
                 original.LessonId
             );

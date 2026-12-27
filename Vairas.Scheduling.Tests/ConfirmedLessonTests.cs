@@ -33,7 +33,7 @@ public sealed class ConfirmedLessonTests
     private SchedulingServices Service(TestWorld w, ConfirmedOwners owners) =>
         pg.Create(owners, pg.Reader, w.Clock, new SchedulingOptions { ConfirmedLessonActionsEnabled = true });
 
-    private static LessonAction Action(LessonPreviewResponse preview, TestWorld w)
+    private static LessonAction Action(LessonPreviewDto preview, TestWorld w)
     {
         var b = new LessonActionBinding(
             w.School,
@@ -86,7 +86,7 @@ public sealed class ConfirmedLessonTests
             await service.Confirmed.ExecuteConfirmedAsync(booking, Actor(w, booking), default),
             Is.EqualTo(created)
         );
-        var request = new RescheduleLessonRequest(
+        var request = new RescheduleLessonCommand(
             1,
             input.StartsAt.AddHours(2),
             input.EndsAt.AddHours(2),
@@ -148,7 +148,7 @@ public sealed class ConfirmedLessonTests
             await service.Confirmed.ExecuteConfirmedAsync(booking, Actor(w, booking), default),
             Is.EqualTo(created)
         );
-        var request = new RescheduleLessonRequest(
+        var request = new RescheduleLessonCommand(
             1,
             w.Practical().StartsAt.AddHours(3),
             w.Practical().EndsAt.AddHours(3),
@@ -284,7 +284,7 @@ public sealed class ConfirmedLessonTests
             w.Actor,
             default
         );
-        var request = new RescheduleLessonRequest(
+        var request = new RescheduleLessonCommand(
             1,
             created.StartsAt.AddHours(3),
             created.EndsAt.AddHours(3),

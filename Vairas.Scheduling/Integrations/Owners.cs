@@ -52,7 +52,7 @@ public sealed class Owners(IDependencyTransport transport, IOptions<DependencyOp
     );
 
     public Task<SchoolSnapshot> SchoolAsync(
-        CreateLessonRequest request,
+        CreateLessonCommand request,
         SchedulingActor actor,
         CancellationToken ct,
         bool allocating = true
@@ -84,7 +84,7 @@ public sealed class Owners(IDependencyTransport transport, IOptions<DependencyOp
             ? url
             : throw new ServiceUnavailableException(FailureReasons.ProviderNotConfigured);
 
-    public Task<VehicleSnapshot> VehicleAsync(CreateLessonRequest r, CancellationToken ct) =>
+    public Task<VehicleSnapshot> VehicleAsync(CreateLessonCommand r, CancellationToken ct) =>
         transport.SendAsync<VehicleSnapshot>(
             Required(options.VehicleBaseUrl),
             $"internal/v1/vehicles/{r.VehicleId:D}/scheduling-eligibility?schoolId={r.SchoolId:D}&branchId={r.BranchId:D}&teacherId={r.TeacherId:D}&category={Uri.EscapeDataString(r.Category)}",
@@ -93,7 +93,7 @@ public sealed class Owners(IDependencyTransport transport, IOptions<DependencyOp
             ct
         );
 
-    public Task<LearningPlan> PlanAsync(DraftInputs inputs, SchedulingActor actor, CancellationToken ct) =>
+    public Task<LearningPlan> PlanAsync(SchedulingRequestInputs inputs, SchedulingActor actor, CancellationToken ct) =>
         transport.SendAsync<LearningPlan>(
             Required(options.LearningBaseUrl),
             "internal/v1/scheduling/planning-inputs",
@@ -103,7 +103,7 @@ public sealed class Owners(IDependencyTransport transport, IOptions<DependencyOp
         );
 
     public Task<AssessmentEvidence> AssessmentAsync(
-        AssessmentRequest request,
+        CreateAssessmentAppointmentCommand request,
         SchedulingActor actor,
         CancellationToken ct
     ) =>
@@ -175,7 +175,7 @@ public sealed class Owners(IDependencyTransport transport, IOptions<DependencyOp
     }
 
     public async Task<string[]> ConfirmDraftReferencesAsync(
-        DraftInputs draft,
+        SchedulingRequestInputs draft,
         SchedulingActor actor,
         CancellationToken ct
     )
@@ -220,7 +220,11 @@ public sealed class Owners(IDependencyTransport transport, IOptions<DependencyOp
         return issues.ToArray();
     }
 
-    public async Task ConfirmRuleScopeAsync(SchoolRuleRequest request, SchedulingActor actor, CancellationToken ct)
+    public async Task ConfirmRuleScopeAsync(
+        PublishSchedulingRuleCommand request,
+        SchedulingActor actor,
+        CancellationToken ct
+    )
     {
         var origin = request.ScopeKind == "Vehicle" ? Required(options.VehicleBaseUrl) : options.SchoolBaseUrl;
         var route =

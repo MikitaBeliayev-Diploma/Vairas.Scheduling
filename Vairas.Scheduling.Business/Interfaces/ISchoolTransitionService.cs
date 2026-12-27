@@ -2,13 +2,18 @@ namespace Vairas.Scheduling.Business.Interfaces;
 
 public interface ISchoolTransitionService
 {
-    Task<TransitionOutcome> PrepareAsync(SchoolTransitionRequest r, CancellationToken ct);
+    Task<SchoolTransitionOutcomeDto> PrepareAsync(PrepareSchoolTransitionCommand r, CancellationToken ct);
 
-    Task<TransitionOutcome> TransitionAsync(Guid school, Guid operation, string decision, CancellationToken ct);
+    Task<SchoolTransitionOutcomeDto> TransitionAsync(
+        Guid school,
+        Guid operation,
+        string decision,
+        CancellationToken ct
+    );
 
-    Task<TransitionOutcome> GetOutcomeAsync(Guid school, Guid operation, CancellationToken ct);
+    Task<SchoolTransitionOutcomeDto> GetOutcomeAsync(Guid school, Guid operation, CancellationToken ct);
 
-    Task<IReadOnlyList<LessonResponse>> ListImpactsAsync(
+    Task<IReadOnlyList<LessonDto>> ListImpactsAsync(
         Guid school,
         string kind,
         Guid target,

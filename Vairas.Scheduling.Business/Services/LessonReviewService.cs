@@ -143,7 +143,7 @@ public sealed class LessonReviewService(
         return new(outcome, raised);
     }
 
-    public async Task<LessonReviewResponse[]> ListAsync(
+    public async Task<LessonReviewDto[]> ListAsync(
         Guid school,
         bool includeResolved,
         SchedulingActor actor,
@@ -153,13 +153,13 @@ public sealed class LessonReviewService(
         await Administrator(school, actor, ct);
         await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
         var rows = await lessonReviewRepository.ListAsync(school, includeResolved, ct);
-        return rows.OrderBy(x => x.RaisedAt).ThenBy(x => x.Id).Select(Dto).ToArray();
+        return rows.OrderBy(x => x.RaisedAt).ThenBy(x => x.Id).Select(LessonReviewMappings.ToDto).ToArray();
     }
 
-    public async Task<LessonReviewResponse> ResolveAsync(
+    public async Task<LessonReviewDto> ResolveAsync(
         Guid school,
         Guid review,
-        ResolveLessonReviewRequest request,
+        ResolveLessonReviewCommand request,
         SchedulingActor actor,
         CancellationToken ct
     )
@@ -177,7 +177,7 @@ public sealed class LessonReviewService(
         if (row.ResolvedAt is not null)
         {
             return row.ResolvedByUserId == actor.UserId && row.ResolutionNote == note
-                ? Dto(row)
+                ? LessonReviewMappings.ToDto(row)
                 : throw new ConflictException(FailureReasons.ReviewAlreadyResolved);
         }
 
@@ -185,7 +185,7 @@ public sealed class LessonReviewService(
         row.ResolvedByUserId = actor.UserId;
         row.ResolutionNote = note;
         await transaction.CommitAsync(ct);
-        return Dto(row);
+        return LessonReviewMappings.ToDto(row);
     }
 
     private async Task Administrator(Guid school, SchedulingActor actor, CancellationToken ct)
@@ -204,20 +204,4 @@ public sealed class LessonReviewService(
             throw new ForbiddenException(FailureReasons.AccessDenied);
         }
     }
-
-    private static LessonReviewResponse Dto(LessonReview x) =>
-        new(
-            x.Id,
-            x.SchoolId,
-            x.TargetKind,
-            x.TargetId,
-            x.ReasonCode,
-            x.SubjectRole,
-            x.SubjectUserId,
-            x.SourceEventId,
-            x.RaisedAt,
-            x.ResolvedAt,
-            x.ResolvedByUserId,
-            x.ResolutionNote
-        );
 }

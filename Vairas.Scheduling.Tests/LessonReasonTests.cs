@@ -190,7 +190,7 @@ public sealed class LessonReasonTests
         Assert.That(Wire.Save(r), Does.Not.Contain("reason"));
         Assert.That(Wire.Save(r with { Reason = Reason }), Does.Contain("\"reason\":"));
         Assert.That(
-            Wire.Read<LessonResponse>(
+            Wire.Read<LessonDto>(
                 "{\"lessonId\":\""
                     + Guid.NewGuid()
                     + "\",\"kind\":\"Practical\",\"status\":\"Scheduled\",\"version\":1}"

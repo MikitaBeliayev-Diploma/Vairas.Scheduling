@@ -13,8 +13,8 @@ public sealed class AvailabilityService(
     TimeProvider clock
 ) : IAvailabilityService
 {
-    public async Task<AvailabilityResponse> GetAsync(
-        CreateLessonRequest template,
+    public async Task<AvailabilityDto> GetAsync(
+        CreateLessonCommand template,
         DateTimeOffset from,
         DateTimeOffset to,
         SchedulingActor actor,
@@ -44,7 +44,7 @@ public sealed class AvailabilityService(
             throw new ForbiddenException(FailureReasons.AccessDenied);
         }
 
-        var slots = new List<TimeWindow>();
+        var slots = new List<TimeInterval>();
         for (var start = from; start + duration <= to; start = start.Add(duration))
         {
             var input = template with { StartsAt = start, EndsAt = start + duration };

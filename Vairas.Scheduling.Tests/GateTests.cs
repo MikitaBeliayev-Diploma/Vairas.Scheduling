@@ -10,7 +10,7 @@ public sealed class GateTests
     public async Task Vehicle_block_and_exact_release_are_durable_and_payload_bound()
     {
         var w = new TestWorld();
-        var request = new CreateBlockRequest(
+        var request = new CreateVehicleBlockCommand(
             w.School,
             Guid.NewGuid(),
             w.Vehicle,
@@ -30,7 +30,7 @@ public sealed class GateTests
         Business.ThrowsBusinessAsync(async () =>
             await w.Services.Blocks.BlockAsync(request with { Reason = "Deactivation" }, "vehicle-management", default)
         );
-        var release = new ReleaseBlockRequest(w.School, request.OperationId, Guid.NewGuid(), "Reactivated");
+        var release = new ReleaseVehicleBlockCommand(w.School, request.OperationId, Guid.NewGuid(), "Reactivated");
         var done = await w.Services.Blocks.ReleaseAsync(blocked.BlockId!.Value, release, "vehicle-management", default);
         Assert.That(done.Status, Is.EqualTo("Released"));
         Assert.That(
@@ -94,7 +94,7 @@ public sealed class GateTests
             w.Actor,
             default
         );
-        var request = new CreateBlockRequest(
+        var request = new CreateVehicleBlockCommand(
             w.School,
             Guid.NewGuid(),
             w.Vehicle,
@@ -125,7 +125,7 @@ public sealed class GateTests
         );
         var impostor = new Participant(w.Enrollment, Guid.NewGuid());
         var op = Guid.NewGuid();
-        var request = new SchoolTransitionRequest(
+        var request = new PrepareSchoolTransitionCommand(
             w.School,
             op,
             w.Actor.UserId,
@@ -166,7 +166,7 @@ public sealed class GateTests
         );
         var replacement = new Participant(Guid.NewGuid(), Guid.NewGuid());
         var op = Guid.NewGuid();
-        var request = new SchoolTransitionRequest(
+        var request = new PrepareSchoolTransitionCommand(
             w.School,
             op,
             w.Actor.UserId,
@@ -223,7 +223,7 @@ public sealed class GateTests
     public async Task Unknown_School_outcome_never_releases_barrier_and_proved_abort_restores_floor()
     {
         var w = new TestWorld();
-        var request = new SchoolTransitionRequest(
+        var request = new PrepareSchoolTransitionCommand(
             w.School,
             Guid.NewGuid(),
             w.Actor.UserId,
@@ -254,7 +254,7 @@ public sealed class GateTests
     public async Task Proved_abort_before_delayed_prepare_creates_a_durable_tombstone()
     {
         var w = new TestWorld();
-        var r = new SchoolTransitionRequest(
+        var r = new PrepareSchoolTransitionCommand(
             w.School,
             Guid.NewGuid(),
             w.Actor.UserId,
@@ -292,7 +292,7 @@ public sealed class GateTests
             (await w.Services.Transitions.ListImpactsAsync(w.School, "School", w.School, w.Clock.Now, default)).Count,
             Is.EqualTo(1)
         );
-        var transition = new SchoolTransitionRequest(
+        var transition = new PrepareSchoolTransitionCommand(
             w.School,
             Guid.NewGuid(),
             w.Actor.UserId,
@@ -334,7 +334,7 @@ public sealed class GateTests
     [Test]
     public void Recurrence_is_bounded_and_rejects_DST_ambiguity()
     {
-        var daily = new RecurrenceRequest(
+        var daily = new LessonRecurrence(
             RecurrenceFrequency.Daily,
             1,
             [],

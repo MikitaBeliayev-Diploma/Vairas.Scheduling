@@ -6,16 +6,16 @@ namespace Vairas.Scheduling.Business.Interfaces;
 
 public interface ILessonPreviewService
 {
-    Task<LessonPreviewResponse> BookingPreviewAsync(
-        CreateLessonRequest request,
+    Task<LessonPreviewDto> BookingPreviewAsync(
+        CreateLessonCommand request,
         SchedulingActor actor,
         CancellationToken ct
     );
 
-    Task<LessonPreviewResponse> ReschedulingPreviewAsync(
+    Task<LessonPreviewDto> ReschedulingPreviewAsync(
         Guid school,
         Guid lesson,
-        RescheduleLessonRequest request,
+        RescheduleLessonCommand request,
         SchedulingActor actor,
         CancellationToken ct
     );

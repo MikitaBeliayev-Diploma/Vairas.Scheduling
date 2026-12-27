@@ -13,7 +13,12 @@ public sealed class SchedulingRuleService(
     TimeProvider clock
 ) : ISchedulingRuleService
 {
-    public async Task<RuleResponse> GetAsync(Guid school, Guid version, SchedulingActor actor, CancellationToken ct)
+    public async Task<SchedulingRuleDto> GetAsync(
+        Guid school,
+        Guid version,
+        SchedulingActor actor,
+        CancellationToken ct
+    )
     {
         await accessService.RequireAdministratorAsync(school, actor, ct);
         await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
@@ -26,7 +31,7 @@ public sealed class SchedulingRuleService(
     /// School rule history (newest first) plus the verified legal baseline that applies to the school. With
     /// <paramref name="effectiveOnly"/> only the latest revision of each rule that is effective now is returned.
     /// </summary>
-    public async Task<RuleVersionDetail[]> ListVersionsAsync(
+    public async Task<SchedulingRuleVersionDto[]> ListVersionsAsync(
         Guid school,
         Guid? ruleId,
         bool effectiveOnly,
@@ -50,7 +55,7 @@ public sealed class SchedulingRuleService(
         return rows.Select(x =>
             {
                 var superseded = latest[x.RuleId] > x.Revision;
-                return new RuleVersionDetail(
+                return new SchedulingRuleVersionDto(
                     x.Id,
                     x.RuleId,
                     x.Revision,
@@ -76,14 +81,14 @@ public sealed class SchedulingRuleService(
             .ToArray();
     }
 
-    public async Task<RuleResponse> PublishAsync(
-        SchoolRuleRequest request,
+    public async Task<SchedulingRuleDto> PublishAsync(
+        PublishSchedulingRuleCommand request,
         Guid operation,
         SchedulingActor actor,
         CancellationToken ct
     )
     {
-        var prior = await operationService.FindRecordedAsync<RuleResponse>(
+        var prior = await operationService.FindRecordedAsync<SchedulingRuleDto>(
             request.SchoolId,
             operation,
             "PublishRule",
@@ -187,7 +192,7 @@ public sealed class SchedulingRuleService(
                     proposal.Status = RequestStatus.Stale;
                 }
 
-                return new RuleResponse(version.Id, ruleId, version.Revision, "Verified");
+                return new SchedulingRuleDto(version.Id, ruleId, version.Revision, "Verified");
             },
             ct
         );

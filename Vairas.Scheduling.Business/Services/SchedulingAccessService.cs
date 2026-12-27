@@ -12,7 +12,7 @@ public sealed class SchedulingAccessService(
     public void RequireFresh(SchedulingActor actor) => SchedulingRules.Fresh(actor, clock.GetUtcNow());
 
     public async Task<SchoolSnapshot> AuthorizeLessonAsync(
-        CreateLessonRequest request,
+        CreateLessonCommand request,
         LessonKind kind,
         SchedulingActor actor,
         CancellationToken ct,

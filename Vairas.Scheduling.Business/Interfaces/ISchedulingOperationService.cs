@@ -2,7 +2,7 @@ namespace Vairas.Scheduling.Business.Interfaces;
 
 public interface ISchedulingOperationService
 {
-    Task<OperationResponse> GetAsync(Guid school, Guid id, SchedulingActor actor, CancellationToken ct);
+    Task<SchedulingOperationDto> GetAsync(Guid school, Guid id, SchedulingActor actor, CancellationToken ct);
 
     /// <summary>The recorded outcome of a command, when the command has run before.</summary>
     Task<(bool Found, T? Value)> FindRecordedAsync<T>(

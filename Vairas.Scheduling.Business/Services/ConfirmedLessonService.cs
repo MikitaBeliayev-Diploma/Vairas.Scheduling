@@ -127,7 +127,7 @@ public sealed class ConfirmedLessonService(
                     throw new ServiceUnavailableException(FailureReasons.ConfirmationEvidenceUnavailable);
                 }
 
-                var result = Wire.Read<LessonResponse>(saved.ResultJson);
+                var result = Wire.Read<LessonDto>(saved.ResultJson);
                 return new(
                     b.OperationId,
                     "Committed",

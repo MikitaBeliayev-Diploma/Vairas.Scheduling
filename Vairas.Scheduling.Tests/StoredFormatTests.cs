@@ -159,7 +159,7 @@ public sealed class StoredFormatTests
         );
         var id = lesson.LessonId;
         var move = Guid.NewGuid();
-        var moved = new RescheduleLessonRequest(
+        var moved = new RescheduleLessonCommand(
             1,
             lesson.StartsAt.AddHours(2),
             lesson.EndsAt.AddHours(2),
@@ -518,7 +518,7 @@ public sealed class StoredFormatTests
         var w = new TestWorld();
         var operation = Guid.NewGuid();
         var rule = await w.Services.Rules.PublishAsync(
-            new SchoolRuleRequest(
+            new PublishSchedulingRuleCommand(
                 w.School,
                 RuleCodes.SchoolMaxPracticalLessonsPerWeek,
                 2,
@@ -567,7 +567,7 @@ public sealed class StoredFormatTests
         var readiness = Guid.NewGuid();
         var create = Guid.NewGuid();
         var appointment = await w.Services.Assessments.CreateAsync(
-            new AssessmentRequest(
+            new CreateAssessmentAppointmentCommand(
                 w.School,
                 w.Enrollment,
                 definition,
@@ -636,7 +636,7 @@ public sealed class StoredFormatTests
     public async Task A_vehicle_block_and_its_release_are_fingerprinted_by_the_workload_and_the_request()
     {
         var w = new TestWorld();
-        var block = new CreateBlockRequest(
+        var block = new CreateVehicleBlockCommand(
             w.School,
             Guid.NewGuid(),
             w.Vehicle,
@@ -644,7 +644,7 @@ public sealed class StoredFormatTests
             "RejectIfFutureBookings"
         );
         var blocked = await w.Services.Blocks.BlockAsync(block, "vehicle-management", default);
-        var release = new ReleaseBlockRequest(w.School, block.OperationId, Guid.NewGuid(), "Reactivated");
+        var release = new ReleaseVehicleBlockCommand(w.School, block.OperationId, Guid.NewGuid(), "Reactivated");
         await w.Services.Blocks.ReleaseAsync(blocked.BlockId!.Value, release, "vehicle-management", default);
         var commands = w.Store.Rows.OfType<GateCommand>().ToDictionary(x => x.Id);
         string Answer(string status) =>
@@ -693,7 +693,7 @@ public sealed class StoredFormatTests
         );
         var replacement = new Participant(Guid.NewGuid(), Guid.NewGuid());
         var operation = Guid.NewGuid();
-        var request = new SchoolTransitionRequest(
+        var request = new PrepareSchoolTransitionCommand(
             w.School,
             operation,
             w.Actor.UserId,

@@ -2,62 +2,62 @@ namespace Vairas.Scheduling.Business.Interfaces;
 
 public interface ILessonService
 {
-    Task<LessonResponse> CreateAsync(
-        CreateLessonRequest request,
+    Task<LessonDto> CreateAsync(
+        CreateLessonCommand request,
         LessonKind kind,
         Guid operation,
         SchedulingActor actor,
         CancellationToken ct
     );
 
-    Task<LessonResponse> GetAsync(Guid school, Guid id, SchedulingActor actor, CancellationToken ct);
+    Task<LessonDto> GetAsync(Guid school, Guid id, SchedulingActor actor, CancellationToken ct);
 
-    Task<IReadOnlyList<LessonChangeResponse>> ListChangesAsync(
+    Task<IReadOnlyList<LessonChangeDto>> ListChangesAsync(
         Guid school,
         Guid id,
         SchedulingActor actor,
         CancellationToken ct
     );
 
-    Task<LessonResponse> RescheduleAsync(
+    Task<LessonDto> RescheduleAsync(
         Guid school,
         Guid id,
-        RescheduleLessonRequest request,
+        RescheduleLessonCommand request,
         Guid operation,
         SchedulingActor actor,
         CancellationToken ct
     );
 
-    Task<LessonResponse> CancelAsync(
+    Task<LessonDto> CancelAsync(
         Guid school,
         Guid id,
-        CancelLessonRequest request,
+        CancelLessonCommand request,
         Guid operation,
         SchedulingActor actor,
         CancellationToken ct
     );
 
-    Task<LessonResponse> CompleteAsync(
+    Task<LessonDto> CompleteAsync(
         Guid school,
         Guid id,
-        CompleteLessonRequest request,
+        CompleteLessonCommand request,
         Guid operation,
         SchedulingActor actor,
         CancellationToken ct
     );
 
-    Task<LessonResponse> CorrectAsync(
+    Task<LessonDto> CorrectAsync(
         Guid school,
         Guid id,
-        CorrectIntervalRequest request,
+        CorrectLessonIntervalCommand request,
         Guid operation,
         SchedulingActor actor,
         CancellationToken ct
     );
 
-    Task<TrainingSourceResponse> GetTrainingSourceAsync(Guid school, Guid id, CancellationToken ct);
+    Task<TrainingSourceDto> GetTrainingSourceAsync(Guid school, Guid id, CancellationToken ct);
 
-    Task<IReadOnlyList<LessonResponse>> ListMineAsync(
+    Task<IReadOnlyList<LessonDto>> ListMineAsync(
         Guid school,
         DateTimeOffset from,
         DateTimeOffset to,
@@ -65,7 +65,7 @@ public interface ILessonService
         CancellationToken ct
     );
 
-    Task<IReadOnlyList<LessonResponse>> ListOfSchoolAsync(
+    Task<IReadOnlyList<LessonDto>> ListOfSchoolAsync(
         Guid school,
         DateTimeOffset from,
         DateTimeOffset to,

@@ -4,39 +4,45 @@ namespace Vairas.Scheduling.Business.Interfaces;
 
 public interface ISchedulingRequestService
 {
-    Task<RequestResponse> DraftAsync(
+    Task<SchedulingRequestDto> DraftAsync(
         Guid? id,
-        DraftInputs request,
+        SchedulingRequestInputs request,
         Guid operation,
         SchedulingActor actor,
         CancellationToken ct
     );
 
-    Task<DraftInputs> GetInputsAsync(Guid school, Guid id, SchedulingActor actor, CancellationToken ct);
+    Task<SchedulingRequestInputs> GetInputsAsync(Guid school, Guid id, SchedulingActor actor, CancellationToken ct);
 
-    Task<RequestPage> ListAsync(Guid school, int offset, int limit, SchedulingActor actor, CancellationToken ct);
+    Task<SchedulingRequestPageDto> ListAsync(
+        Guid school,
+        int offset,
+        int limit,
+        SchedulingActor actor,
+        CancellationToken ct
+    );
 
-    Task<RequestResponse> GetAsync(Guid school, Guid id, SchedulingActor actor, CancellationToken ct);
+    Task<SchedulingRequestDto> GetAsync(Guid school, Guid id, SchedulingActor actor, CancellationToken ct);
 
-    Task<RequestResponse> SubmitAsync(
+    Task<SchedulingRequestDto> SubmitAsync(
         Guid school,
         Guid id,
-        RevisionRequest request,
+        RequestRevisionCommand request,
         Guid operation,
         SchedulingActor actor,
         CancellationToken ct
     );
 
-    Task<ProposalResponse> GenerateAsync(
+    Task<ScheduleProposalDto> GenerateAsync(
         Guid school,
         Guid id,
-        RevisionRequest request,
+        RequestRevisionCommand request,
         Guid operation,
         SchedulingActor actor,
         CancellationToken ct
     );
 
-    Task<ProposalResponse> GetProposalAsync(
+    Task<ScheduleProposalDto> GetProposalAsync(
         Guid school,
         Guid id,
         int revision,
@@ -44,10 +50,10 @@ public interface ISchedulingRequestService
         CancellationToken ct
     );
 
-    Task<OperationResponse> ConfirmAsync(
+    Task<SchedulingOperationDto> ConfirmAsync(
         Guid school,
         Guid id,
-        RevisionRequest request,
+        RequestRevisionCommand request,
         Guid operation,
         SchedulingActor actor,
         CancellationToken ct

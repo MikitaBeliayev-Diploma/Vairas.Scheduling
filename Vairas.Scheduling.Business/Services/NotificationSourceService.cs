@@ -3,7 +3,7 @@ namespace Vairas.Scheduling.Business.Services;
 public sealed class NotificationSourceService(IUnitOfWork unitOfWork, ILessonRepository lessonRepository)
     : INotificationSourceService
 {
-    public async Task<NotificationSourceResponse> ReadAsync(Guid school, Guid lesson, CancellationToken ct)
+    public async Task<NotificationSourceDto> ReadAsync(Guid school, Guid lesson, CancellationToken ct)
     {
         SchedulingRules.Id(school);
         SchedulingRules.Id(lesson);

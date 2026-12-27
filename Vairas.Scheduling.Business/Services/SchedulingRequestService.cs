@@ -20,16 +20,16 @@ public sealed class SchedulingRequestService(
     SchedulingOptions options
 ) : ISchedulingRequestService
 {
-    public async Task<RequestResponse> DraftAsync(
+    public async Task<SchedulingRequestDto> DraftAsync(
         Guid? id,
-        DraftInputs request,
+        SchedulingRequestInputs request,
         Guid operation,
         SchedulingActor actor,
         CancellationToken ct
     )
     {
         request = request with { Issues = null };
-        var prior = await operationService.FindRecordedAsync<RequestResponse>(
+        var prior = await operationService.FindRecordedAsync<SchedulingRequestDto>(
             request.SchoolId,
             operation,
             id is null ? "CreateDraft" : "ReviseDraft",
@@ -196,15 +196,20 @@ public sealed class SchedulingRequestService(
         );
     }
 
-    public async Task<DraftInputs> GetInputsAsync(Guid school, Guid id, SchedulingActor actor, CancellationToken ct)
+    public async Task<SchedulingRequestInputs> GetInputsAsync(
+        Guid school,
+        Guid id,
+        SchedulingActor actor,
+        CancellationToken ct
+    )
     {
         var access = await accessService.RequireAdministratorAsync(school, actor, ct);
         await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
         await accessService.RequireNoBarrierAsync(access, ct);
-        return Wire.Read<DraftInputs>((await Latest(school, id, ct)).InputsJson);
+        return Wire.Read<SchedulingRequestInputs>((await Latest(school, id, ct)).InputsJson);
     }
 
-    public async Task<RequestPage> ListAsync(
+    public async Task<SchedulingRequestPageDto> ListAsync(
         Guid school,
         int offset,
         int limit,
@@ -231,9 +236,9 @@ public sealed class SchedulingRequestService(
         return new(
             groups
                 .Take(limit)
-                .Select(x => new RequestListItem(
+                .Select(x => new SchedulingRequestListItemDto(
                     RequestDto(x.Row),
-                    Wire.Read<DraftInputs>(x.Row.InputsJson),
+                    Wire.Read<SchedulingRequestInputs>(x.Row.InputsJson),
                     x.Created,
                     x.Row.CreatedAt,
                     x.Row.GeneratedAt is not null
@@ -243,7 +248,7 @@ public sealed class SchedulingRequestService(
         );
     }
 
-    public async Task<RequestResponse> GetAsync(Guid school, Guid id, SchedulingActor actor, CancellationToken ct)
+    public async Task<SchedulingRequestDto> GetAsync(Guid school, Guid id, SchedulingActor actor, CancellationToken ct)
     {
         var access = await accessService.RequireAdministratorAsync(school, actor, ct);
         await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
@@ -251,16 +256,16 @@ public sealed class SchedulingRequestService(
         return RequestDto(await Latest(school, id, ct));
     }
 
-    public async Task<RequestResponse> SubmitAsync(
+    public async Task<SchedulingRequestDto> SubmitAsync(
         Guid school,
         Guid id,
-        RevisionRequest request,
+        RequestRevisionCommand request,
         Guid operation,
         SchedulingActor actor,
         CancellationToken ct
     )
     {
-        var prior = await operationService.FindRecordedAsync<RequestResponse>(
+        var prior = await operationService.FindRecordedAsync<SchedulingRequestDto>(
             school,
             operation,
             "SubmitRequest",
@@ -382,16 +387,16 @@ public sealed class SchedulingRequestService(
         );
     }
 
-    public async Task<ProposalResponse> GenerateAsync(
+    public async Task<ScheduleProposalDto> GenerateAsync(
         Guid school,
         Guid id,
-        RevisionRequest request,
+        RequestRevisionCommand request,
         Guid operation,
         SchedulingActor actor,
         CancellationToken ct
     )
     {
-        var prior = await operationService.FindRecordedAsync<ProposalResponse>(
+        var prior = await operationService.FindRecordedAsync<ScheduleProposalDto>(
             school,
             operation,
             "GenerateProposal",
@@ -528,8 +533,8 @@ public sealed class SchedulingRequestService(
 
                 row.GeneratedAt = now;
                 row.Status = selected is null ? RequestStatus.Infeasible : RequestStatus.Ready;
-                var practical = new List<CreateLessonRequest>();
-                var theory = new List<CreateLessonRequest>();
+                var practical = new List<CreateLessonCommand>();
+                var theory = new List<CreateLessonCommand>();
                 var series = new Dictionary<Guid, Guid>();
                 foreach (var recurrence in inputs.Recurrences ?? [])
                 {
@@ -601,7 +606,7 @@ public sealed class SchedulingRequestService(
                     }
                     (template.Kind == LessonKind.Practical ? practical : theory).Add(template.Input);
                 }
-                return new ProposalResponse(
+                return new ScheduleProposalDto(
                     id,
                     row.Revision,
                     row.Status,
@@ -615,7 +620,7 @@ public sealed class SchedulingRequestService(
         );
     }
 
-    public async Task<ProposalResponse> GetProposalAsync(
+    public async Task<ScheduleProposalDto> GetProposalAsync(
         Guid school,
         Guid id,
         int revision,
@@ -645,13 +650,13 @@ public sealed class SchedulingRequestService(
             )
                 .OrderByDescending(x => x.FinishedAt)
                 .FirstOrDefault(x => x.ResultJson.Length > 0);
-            var kept = generated is null ? null : Wire.Read<ProposalResponse>(generated.ResultJson);
+            var kept = generated is null ? null : Wire.Read<ScheduleProposalDto>(generated.ResultJson);
             issues =
                 kept is { Revision: var r, Issues.Count: > 0 } && r == revision
                     ? kept.Issues
                     : ["HARD_CONSTRAINTS_UNSATISFIED"];
         }
-        CreateLessonRequest Dto(CandidateLesson x) =>
+        CreateLessonCommand Dto(CandidateLesson x) =>
             new(
                 school,
                 x.BranchId,
@@ -674,16 +679,16 @@ public sealed class SchedulingRequestService(
         );
     }
 
-    public async Task<OperationResponse> ConfirmAsync(
+    public async Task<SchedulingOperationDto> ConfirmAsync(
         Guid school,
         Guid id,
-        RevisionRequest request,
+        RequestRevisionCommand request,
         Guid operation,
         SchedulingActor actor,
         CancellationToken ct
     )
     {
-        var prior = await operationService.FindRecordedAsync<OperationResponse>(
+        var prior = await operationService.FindRecordedAsync<SchedulingOperationDto>(
             school,
             operation,
             "ConfirmSchedule",
@@ -844,7 +849,7 @@ public sealed class SchedulingRequestService(
                 row.Status = RequestStatus.Confirmed;
                 row.ConfirmedAt = now;
                 row.ConfirmedOperationId = operation;
-                return new OperationResponse(
+                return new SchedulingOperationDto(
                     operation,
                     OperationStatus.Committed,
                     lessons.Select(x => x.Id).ToArray(),
@@ -860,7 +865,11 @@ public sealed class SchedulingRequestService(
     /// they refuse is kept with the draft as a named problem: a category that does not match the programme, a learner on
     /// another programme version, a group nobody can be planned for. The draft is saved either way and stays unsubmitted.
     /// </summary>
-    private async Task<string[]?> DraftIssues(DraftInputs draft, SchedulingActor actor, CancellationToken ct)
+    private async Task<string[]?> DraftIssues(
+        SchedulingRequestInputs draft,
+        SchedulingActor actor,
+        CancellationToken ct
+    )
     {
         if (Missing(draft).Length > 0)
         {
@@ -949,7 +958,7 @@ public sealed class SchedulingRequestService(
             .FirstOrDefault()
         ?? throw new NotFoundException(FailureReasons.NotFound);
 
-    private async Task<(SchedulingRequest Row, DraftInputs Inputs)> PlanningRead(
+    private async Task<(SchedulingRequest Row, SchedulingRequestInputs Inputs)> PlanningRead(
         Guid school,
         Guid id,
         int revision,
@@ -964,10 +973,14 @@ public sealed class SchedulingRequestService(
             throw new ConflictException(FailureReasons.RevisionConflict);
         }
 
-        return (row, Wire.Read<DraftInputs>(row.InputsJson));
+        return (row, Wire.Read<SchedulingRequestInputs>(row.InputsJson));
     }
 
-    private async Task<PlanningBasis> ResolvePlan(DraftInputs inputs, SchedulingActor actor, CancellationToken ct)
+    private async Task<PlanningBasis> ResolvePlan(
+        SchedulingRequestInputs inputs,
+        SchedulingActor actor,
+        CancellationToken ct
+    )
     {
         // What the owners said when the draft was saved is advice; the submission asks them again.
         inputs = inputs with { Issues = null };
@@ -1041,12 +1054,12 @@ public sealed class SchedulingRequestService(
         return new(plan, snapshots.ToArray(), []);
     }
 
-    private bool TooLong(DraftInputs x) =>
+    private bool TooLong(SchedulingRequestInputs x) =>
         x.PlanningStart is DateOnly first
         && x.PlanningEnd is DateOnly last
         && last.DayNumber - first.DayNumber >= options.MaximumPlanningDays;
 
-    private static string[] Missing(DraftInputs x)
+    private static string[] Missing(SchedulingRequestInputs x)
     {
         var list = new List<string>();
         if (x.ProgramVersionId is null || x.ProgramVersionId == Guid.Empty)
@@ -1084,7 +1097,7 @@ public sealed class SchedulingRequestService(
     }
 
     // What the owners said at save time concerns the draft only: a submitted request passed their checks again.
-    private static RequestResponse RequestDto(SchedulingRequest x) =>
+    private static SchedulingRequestDto RequestDto(SchedulingRequest x) =>
         new(
             x.Id,
             x.Revision,
@@ -1092,8 +1105,8 @@ public sealed class SchedulingRequestService(
             x.Status,
             Missing(
                 x.Status == RequestStatus.Draft
-                    ? Wire.Read<DraftInputs>(x.InputsJson)
-                    : Wire.Read<DraftInputs>(x.InputsJson) with
+                    ? Wire.Read<SchedulingRequestInputs>(x.InputsJson)
+                    : Wire.Read<SchedulingRequestInputs>(x.InputsJson) with
                     {
                         Issues = null,
                     }

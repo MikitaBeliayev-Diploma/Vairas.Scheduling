@@ -14,8 +14,8 @@ public sealed class LessonService(
     TimeProvider clock
 ) : ILessonService
 {
-    public async Task<LessonResponse> CreateAsync(
-        CreateLessonRequest request,
+    public async Task<LessonDto> CreateAsync(
+        CreateLessonCommand request,
         LessonKind kind,
         Guid operation,
         SchedulingActor actor,
@@ -23,7 +23,7 @@ public sealed class LessonService(
     )
     {
         request = SchedulingRules.LessonReason(request, kind);
-        var prior = await operationService.FindRecordedAsync<LessonResponse>(
+        var prior = await operationService.FindRecordedAsync<LessonDto>(
             request.SchoolId,
             operation,
             "CreateLesson",
@@ -64,13 +64,13 @@ public sealed class LessonService(
                     ct
                 );
                 placementService.Add(lesson, snapshot, operation, now);
-                return SchedulingRules.LessonDto(lesson);
+                return LessonMappings.ToDto(lesson);
             },
             ct
         );
     }
 
-    public async Task<LessonResponse> GetAsync(Guid school, Guid id, SchedulingActor actor, CancellationToken ct)
+    public async Task<LessonDto> GetAsync(Guid school, Guid id, SchedulingActor actor, CancellationToken ct)
     {
         var lesson = await placementService.ReadAsync(school, id, ct, actor);
         // Administrators read under school authority, so a booking whose participant later lost eligibility stays visible.
@@ -94,11 +94,11 @@ public sealed class LessonService(
         }
         await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
         await accessService.RequireNoBarrierAsync(snapshot, ct);
-        return SchedulingRules.LessonDto(lesson);
+        return LessonMappings.ToDto(lesson);
     }
 
     /// <summary>AC-021: the retained history of a lesson, readable by whoever may read the lesson itself.</summary>
-    public async Task<IReadOnlyList<LessonChangeResponse>> ListChangesAsync(
+    public async Task<IReadOnlyList<LessonChangeDto>> ListChangesAsync(
         Guid school,
         Guid id,
         SchedulingActor actor,
@@ -109,7 +109,7 @@ public sealed class LessonService(
         await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
         return (await lessonRepository.ListChangesAsync(school, id, ct))
             .OrderBy(x => x.Revision)
-            .Select(x => new LessonChangeResponse(
+            .Select(x => new LessonChangeDto(
                 x.Revision,
                 x.ChangedAt,
                 x.PreviousStatus,
@@ -124,16 +124,16 @@ public sealed class LessonService(
             .ToArray();
     }
 
-    public async Task<LessonResponse> RescheduleAsync(
+    public async Task<LessonDto> RescheduleAsync(
         Guid school,
         Guid id,
-        RescheduleLessonRequest request,
+        RescheduleLessonCommand request,
         Guid operation,
         SchedulingActor actor,
         CancellationToken ct
     )
     {
-        var prior = await operationService.FindRecordedAsync<LessonResponse>(
+        var prior = await operationService.FindRecordedAsync<LessonDto>(
             school,
             operation,
             "Reschedule",
@@ -215,22 +215,22 @@ public sealed class LessonService(
                 }
 
                 placementService.AddEvent(lesson, "LessonRescheduled", now, old.StartsAt, old.EndsAt);
-                return SchedulingRules.LessonDto(lesson);
+                return LessonMappings.ToDto(lesson);
             },
             ct
         );
     }
 
-    public async Task<LessonResponse> CancelAsync(
+    public async Task<LessonDto> CancelAsync(
         Guid school,
         Guid id,
-        CancelLessonRequest request,
+        CancelLessonCommand request,
         Guid operation,
         SchedulingActor actor,
         CancellationToken ct
     )
     {
-        var prior = await operationService.FindRecordedAsync<LessonResponse>(
+        var prior = await operationService.FindRecordedAsync<LessonDto>(
             school,
             operation,
             "Cancel",
@@ -278,16 +278,16 @@ public sealed class LessonService(
                     claim.ReleasedAt = SchedulingRules.NotBefore(now, claim.CreatedAt);
                 }
                 placementService.AddEvent(row, "LessonCancelled", now);
-                return SchedulingRules.LessonDto(row);
+                return LessonMappings.ToDto(row);
             },
             ct
         );
     }
 
-    public async Task<LessonResponse> CompleteAsync(
+    public async Task<LessonDto> CompleteAsync(
         Guid school,
         Guid id,
-        CompleteLessonRequest request,
+        CompleteLessonCommand request,
         Guid operation,
         SchedulingActor actor,
         CancellationToken ct
@@ -304,10 +304,10 @@ public sealed class LessonService(
             ct
         );
 
-    public async Task<LessonResponse> CorrectAsync(
+    public async Task<LessonDto> CorrectAsync(
         Guid school,
         Guid id,
-        CorrectIntervalRequest request,
+        CorrectLessonIntervalCommand request,
         Guid operation,
         SchedulingActor actor,
         CancellationToken ct
@@ -327,7 +327,7 @@ public sealed class LessonService(
         );
     }
 
-    public async Task<TrainingSourceResponse> GetTrainingSourceAsync(Guid school, Guid id, CancellationToken ct)
+    public async Task<TrainingSourceDto> GetTrainingSourceAsync(Guid school, Guid id, CancellationToken ct)
     {
         var x = await placementService.ReadAsync(school, id, ct);
         var valid = x.Status != LessonStatus.Completed || x.ActualStart.HasValue && x.ActualEnd > x.ActualStart;
@@ -349,7 +349,7 @@ public sealed class LessonService(
         );
     }
 
-    public async Task<IReadOnlyList<LessonResponse>> ListMineAsync(
+    public async Task<IReadOnlyList<LessonDto>> ListMineAsync(
         Guid school,
         DateTimeOffset from,
         DateTimeOffset to,
@@ -393,11 +393,11 @@ public sealed class LessonService(
             throw new UnprocessableEntityException(FailureReasons.ResultLimitExceeded);
         }
 
-        return rows.OrderBy(x => x.StartsAt).ThenBy(x => x.Id).Select(SchedulingRules.LessonDto).ToArray();
+        return rows.OrderBy(x => x.StartsAt).ThenBy(x => x.Id).Select(LessonMappings.ToDto).ToArray();
     }
 
     /// <summary>Every lesson of the School in the window. Administrators only: they reschedule and cancel any lesson.</summary>
-    public async Task<IReadOnlyList<LessonResponse>> ListOfSchoolAsync(
+    public async Task<IReadOnlyList<LessonDto>> ListOfSchoolAsync(
         Guid school,
         DateTimeOffset from,
         DateTimeOffset to,
@@ -419,7 +419,7 @@ public sealed class LessonService(
             throw new UnprocessableEntityException(FailureReasons.ResultLimitExceeded);
         }
 
-        return rows.OrderBy(x => x.StartsAt).ThenBy(x => x.Id).Select(SchedulingRules.LessonDto).ToArray();
+        return rows.OrderBy(x => x.StartsAt).ThenBy(x => x.Id).Select(LessonMappings.ToDto).ToArray();
     }
 
     /// <summary>
@@ -427,7 +427,7 @@ public sealed class LessonService(
     /// still reports as outstanding for that exact enrollment; the free-text reason alone is not proof of applicability.
     /// </summary>
     private async Task RequireOutstandingRequirement(
-        CreateLessonRequest request,
+        CreateLessonCommand request,
         LessonKind kind,
         SchedulingActor actor,
         SchoolSnapshot snapshot,
@@ -477,7 +477,7 @@ public sealed class LessonService(
         }
     }
 
-    private async Task<LessonResponse> Actual(
+    private async Task<LessonDto> Actual(
         Guid school,
         Guid id,
         int version,
@@ -489,7 +489,7 @@ public sealed class LessonService(
         CancellationToken ct
     )
     {
-        var prior = await operationService.FindRecordedAsync<LessonResponse>(
+        var prior = await operationService.FindRecordedAsync<LessonDto>(
             school,
             operation,
             reason is null ? "CompleteLesson" : "CorrectActualInterval",
@@ -569,7 +569,7 @@ public sealed class LessonService(
 
                 if (row.ActualStart == from && row.ActualEnd == to)
                 {
-                    return SchedulingRules.LessonDto(row);
+                    return LessonMappings.ToDto(row);
                 }
                 // Evaluate physical interval separately without replacing the original planned reservation ledger.
                 var check = LessonMappings.ToLesson(
@@ -596,7 +596,7 @@ public sealed class LessonService(
                 row.ActualStart = from;
                 row.ActualEnd = to;
                 placementService.AddEvent(row, "LessonCompleted", now);
-                return SchedulingRules.LessonDto(row);
+                return LessonMappings.ToDto(row);
             },
             ct
         );

@@ -5,7 +5,7 @@ public interface ISchedulingAccessService
     void RequireFresh(SchedulingActor actor);
 
     Task<SchoolSnapshot> AuthorizeLessonAsync(
-        CreateLessonRequest request,
+        CreateLessonCommand request,
         LessonKind kind,
         SchedulingActor actor,
         CancellationToken ct,

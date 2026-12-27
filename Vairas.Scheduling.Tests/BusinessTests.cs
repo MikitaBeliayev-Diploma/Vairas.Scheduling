@@ -84,7 +84,7 @@ public sealed class BusinessTests
             default
         );
         var op = Guid.NewGuid();
-        var change = new RescheduleLessonRequest(1, first.StartsAt, first.EndsAt, "conflict");
+        var change = new RescheduleLessonCommand(1, first.StartsAt, first.EndsAt, "conflict");
         Business.ThrowsBusinessAsync(async () =>
             await s.Lessons.RescheduleAsync(w.School, second.LessonId, change, op, w.Actor, default)
         );
@@ -349,7 +349,7 @@ public sealed class BusinessTests
     {
         var w = new TestWorld();
         var s = w.Services;
-        var request = new SchoolRuleRequest(
+        var request = new PublishSchedulingRuleCommand(
             w.School,
             RuleCodes.SchoolMaxPracticalLessonsPerWeek,
             2,
@@ -382,7 +382,7 @@ public sealed class BusinessTests
     {
         var w = new TestWorld();
         var s = w.Services;
-        var request = new SchoolRuleRequest(
+        var request = new PublishSchedulingRuleCommand(
             w.School,
             RuleCodes.SchoolMaxPracticalLessonsPerWeek,
             2,
@@ -424,7 +424,7 @@ public sealed class BusinessTests
     {
         var w = new TestWorld();
         var s = w.Services;
-        var input = new AssessmentRequest(
+        var input = new CreateAssessmentAppointmentCommand(
             w.School,
             w.Enrollment,
             Guid.NewGuid(),

@@ -38,7 +38,7 @@ public sealed class PostgresTests
         var w = new TestWorld();
         var s = pg.Services(w);
         var first = DateTimeOffset.Parse("2030-03-12T08:00:00Z");
-        AssessmentRequest Theory(DateTimeOffset at) =>
+        CreateAssessmentAppointmentCommand Theory(DateTimeOffset at) =>
             new(
                 w.School,
                 w.Enrollment,
@@ -312,7 +312,7 @@ public sealed class PostgresTests
         var a = pg.Services(first);
         var b = pg.Services(second);
         var input = second.Practical() with { StudentId = first.Student };
-        async Task<bool> Attempt(SchedulingServices service, CreateLessonRequest request, TestWorld w)
+        async Task<bool> Attempt(SchedulingServices service, CreateLessonCommand request, TestWorld w)
         {
             try
             {
@@ -442,7 +442,7 @@ public sealed class PostgresTests
             default
         );
         var p = new Participant(Guid.NewGuid(), Guid.NewGuid());
-        var r = new SchoolTransitionRequest(
+        var r = new PrepareSchoolTransitionCommand(
             w.School,
             Guid.NewGuid(),
             w.Actor.UserId,

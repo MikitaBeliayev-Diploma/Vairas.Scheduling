@@ -12,7 +12,7 @@ public sealed class LessonReviewTests
 
     private static string Fingerprint(char c = 'a') => new(c, 64);
 
-    private static async Task<(TestWorld World, LessonResponse Lesson, Guid User)> WorldWithFutureLesson()
+    private static async Task<(TestWorld World, LessonDto Lesson, Guid User)> WorldWithFutureLesson()
     {
         var w = new TestWorld();
         var lesson = await w.Services.Lessons.CreateAsync(

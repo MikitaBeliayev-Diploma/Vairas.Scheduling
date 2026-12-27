@@ -12,7 +12,11 @@ public sealed class VehicleBlockService(
     TimeProvider clock
 ) : IVehicleBlockService
 {
-    public async Task<BlockOutcome> BlockAsync(CreateBlockRequest r, string workload, CancellationToken ct)
+    public async Task<VehicleBlockOutcomeDto> BlockAsync(
+        CreateVehicleBlockCommand r,
+        string workload,
+        CancellationToken ct
+    )
     {
         SchedulingRules.Id(r.SchoolId);
         SchedulingRules.Id(r.OperationId);
@@ -50,7 +54,7 @@ public sealed class VehicleBlockService(
             (await reservationClaimRepository.ListActiveOfVehicleEndingAfterAsync(r.VehicleId, now, ct)).Count > 0;
         var result =
             blocked || future
-                ? new BlockOutcome(
+                ? new VehicleBlockOutcomeDto(
                     r.OperationId,
                     r.VehicleId,
                     "Rejected",
@@ -58,7 +62,7 @@ public sealed class VehicleBlockService(
                     null,
                     blocked ? "VEHICLE_ALREADY_BLOCKED" : "FUTURE_LESSONS_EXIST"
                 )
-                : new BlockOutcome(r.OperationId, r.VehicleId, "Active", now, Guid.NewGuid());
+                : new VehicleBlockOutcomeDto(r.OperationId, r.VehicleId, "Active", now, Guid.NewGuid());
         if (result.BlockId is Guid id)
         {
             vehicleBlockRepository.Add(
@@ -89,17 +93,17 @@ public sealed class VehicleBlockService(
         return result;
     }
 
-    public async Task<BlockOutcome> GetOutcomeAsync(Guid school, Guid operation, CancellationToken ct)
+    public async Task<VehicleBlockOutcomeDto> GetOutcomeAsync(Guid school, Guid operation, CancellationToken ct)
     {
         await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
         var row = await gateCommandRepository.FindAsync(school, operation, ct)
             ?? throw new NotFoundException(FailureReasons.NotFound);
-        return Wire.Read<BlockOutcome>(row.ResultJson);
+        return Wire.Read<VehicleBlockOutcomeDto>(row.ResultJson);
     }
 
-    public async Task<BlockOutcome> ReleaseAsync(
+    public async Task<VehicleBlockOutcomeDto> ReleaseAsync(
         Guid block,
-        ReleaseBlockRequest r,
+        ReleaseVehicleBlockCommand r,
         string workload,
         CancellationToken ct
     )
@@ -133,7 +137,7 @@ public sealed class VehicleBlockService(
         }
 
         row.Status = "Released";
-        var result = new BlockOutcome(r.OperationId, row.VehicleId, "Released", clock.GetUtcNow(), row.Id);
+        var result = new VehicleBlockOutcomeDto(r.OperationId, row.VehicleId, "Released", clock.GetUtcNow(), row.Id);
         gateCommandRepository.Add(
             new GateCommand
             {
@@ -149,14 +153,14 @@ public sealed class VehicleBlockService(
         return result;
     }
 
-    private static BlockOutcome BlockReplay(GateCommand prior, string fingerprint)
+    private static VehicleBlockOutcomeDto BlockReplay(GateCommand prior, string fingerprint)
     {
         if (prior.Fingerprint != fingerprint)
         {
             throw new ConflictException(FailureReasons.CommandPayloadMismatch);
         }
 
-        return Wire.Read<BlockOutcome>(prior.ResultJson) with
+        return Wire.Read<VehicleBlockOutcomeDto>(prior.ResultJson) with
         {
             Replayed = true,
         };

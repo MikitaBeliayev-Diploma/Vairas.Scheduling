@@ -17,7 +17,7 @@ public sealed class SchoolTransitionService(
     TimeProvider clock
 ) : ISchoolTransitionService
 {
-    public async Task<TransitionOutcome> PrepareAsync(SchoolTransitionRequest r, CancellationToken ct)
+    public async Task<SchoolTransitionOutcomeDto> PrepareAsync(PrepareSchoolTransitionCommand r, CancellationToken ct)
     {
         SchedulingRules.Id(r.SchoolId);
         SchedulingRules.Id(r.OperationId);
@@ -179,7 +179,7 @@ public sealed class SchoolTransitionService(
         return Outcome(transition);
     }
 
-    public async Task<TransitionOutcome> TransitionAsync(
+    public async Task<SchoolTransitionOutcomeDto> TransitionAsync(
         Guid school,
         Guid operation,
         string decision,
@@ -249,7 +249,7 @@ public sealed class SchoolTransitionService(
             throw new ConflictException(FailureReasons.SchoolDecisionNotFinal);
         }
 
-        var request = Wire.Read<SchoolTransitionRequest>(row.PayloadJson);
+        var request = Wire.Read<PrepareSchoolTransitionCommand>(row.PayloadJson);
         var now = clock.GetUtcNow();
         foreach (var delta in request.Rosters)
         {
@@ -340,7 +340,7 @@ public sealed class SchoolTransitionService(
         return Outcome(row);
     }
 
-    public async Task<TransitionOutcome> GetOutcomeAsync(Guid school, Guid operation, CancellationToken ct)
+    public async Task<SchoolTransitionOutcomeDto> GetOutcomeAsync(Guid school, Guid operation, CancellationToken ct)
     {
         await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
         return Outcome(
@@ -349,7 +349,7 @@ public sealed class SchoolTransitionService(
         );
     }
 
-    public async Task<IReadOnlyList<LessonResponse>> ListImpactsAsync(
+    public async Task<IReadOnlyList<LessonDto>> ListImpactsAsync(
         Guid school,
         string kind,
         Guid target,
@@ -366,9 +366,10 @@ public sealed class SchoolTransitionService(
                 || kind == "Branch" && x.BranchId == target
                 || kind == "Enrollment" && x.EnrollmentId == target
             )
-            .Select(SchedulingRules.LessonDto)
+            .Select(LessonMappings.ToDto)
             .ToArray();
     }
 
-    private static TransitionOutcome Outcome(SchoolTransition t) => new(t.Id, t.SchoolId, t.Status, t.AfterRevision);
+    private static SchoolTransitionOutcomeDto Outcome(SchoolTransition t) =>
+        new(t.Id, t.SchoolId, t.Status, t.AfterRevision);
 }

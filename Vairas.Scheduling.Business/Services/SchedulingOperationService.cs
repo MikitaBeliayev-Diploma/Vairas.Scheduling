@@ -13,7 +13,12 @@ public sealed class SchedulingOperationService(
     TimeProvider clock
 ) : ISchedulingOperationService
 {
-    public async Task<OperationResponse> GetAsync(Guid school, Guid id, SchedulingActor actor, CancellationToken ct)
+    public async Task<SchedulingOperationDto> GetAsync(
+        Guid school,
+        Guid id,
+        SchedulingActor actor,
+        CancellationToken ct
+    )
     {
         accessService.RequireFresh(actor);
         var access = await owners.AccessAsync(school, actor, ct);
@@ -169,12 +174,12 @@ public sealed class SchedulingOperationService(
             schedulingOperationRepository.Add(op);
             await transaction.SaveChangesAsync(ct);
             var result = await work(transaction, now);
-            if (result is LessonResponse lessonResult)
+            if (result is LessonDto lessonResult)
             {
                 op.ResultLessonId = lessonResult.LessonId;
             }
 
-            if (result is AssessmentResponse appointmentResult)
+            if (result is AssessmentAppointmentDto appointmentResult)
             {
                 op.ResultAppointmentId = appointmentResult.AppointmentId;
             }

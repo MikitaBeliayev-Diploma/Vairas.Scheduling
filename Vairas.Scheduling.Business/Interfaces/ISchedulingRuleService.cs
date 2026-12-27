@@ -2,9 +2,9 @@ namespace Vairas.Scheduling.Business.Interfaces;
 
 public interface ISchedulingRuleService
 {
-    Task<RuleResponse> GetAsync(Guid school, Guid version, SchedulingActor actor, CancellationToken ct);
+    Task<SchedulingRuleDto> GetAsync(Guid school, Guid version, SchedulingActor actor, CancellationToken ct);
 
-    Task<RuleVersionDetail[]> ListVersionsAsync(
+    Task<SchedulingRuleVersionDto[]> ListVersionsAsync(
         Guid school,
         Guid? ruleId,
         bool effectiveOnly,
@@ -13,8 +13,8 @@ public interface ISchedulingRuleService
         CancellationToken ct
     );
 
-    Task<RuleResponse> PublishAsync(
-        SchoolRuleRequest request,
+    Task<SchedulingRuleDto> PublishAsync(
+        PublishSchedulingRuleCommand request,
         Guid operation,
         SchedulingActor actor,
         CancellationToken ct

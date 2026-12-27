@@ -14,14 +14,14 @@ public sealed class AssessmentAppointmentService(
     TimeProvider clock
 ) : IAssessmentAppointmentService
 {
-    public async Task<AssessmentResponse> CreateAsync(
-        AssessmentRequest request,
+    public async Task<AssessmentAppointmentDto> CreateAsync(
+        CreateAssessmentAppointmentCommand request,
         Guid operation,
         SchedulingActor actor,
         CancellationToken ct
     )
     {
-        var prior = await operationService.FindRecordedAsync<AssessmentResponse>(
+        var prior = await operationService.FindRecordedAsync<AssessmentAppointmentDto>(
             request.SchoolId,
             operation,
             "CreateAssessment",
@@ -70,7 +70,7 @@ public sealed class AssessmentAppointmentService(
             throw new ServiceUnavailableException(FailureReasons.RuleVerificationRequired);
         }
         // Both assessment kinds reserve a single learner. Theory appointments are not a group lesson.
-        var input = new CreateLessonRequest(
+        var input = new CreateLessonCommand(
             request.SchoolId,
             request.BranchId,
             request.TeacherId,
@@ -191,13 +191,13 @@ public sealed class AssessmentAppointmentService(
                     );
                 }
 
-                return AssessmentDto(row);
+                return AssessmentAppointmentMappings.ToDto(row);
             },
             ct
         );
     }
 
-    public async Task<AssessmentAppointmentDetail[]> ListAsync(
+    public async Task<AssessmentAppointmentDetailDto[]> ListAsync(
         Guid school,
         Guid enrollment,
         SchedulingActor actor,
@@ -209,7 +209,7 @@ public sealed class AssessmentAppointmentService(
         await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
         var rows = await assessmentAppointmentRepository.ListOfEnrollmentAsync(school, enrollment, ct);
         return rows.OrderByDescending(x => x.StartsAt)
-            .Select(x => new AssessmentAppointmentDetail(
+            .Select(x => new AssessmentAppointmentDetailDto(
                 x.Id,
                 x.SchoolId,
                 x.EnrollmentId,
@@ -224,26 +224,31 @@ public sealed class AssessmentAppointmentService(
             .ToArray();
     }
 
-    public async Task<AssessmentResponse> GetAsync(Guid school, Guid id, SchedulingActor actor, CancellationToken ct)
+    public async Task<AssessmentAppointmentDto> GetAsync(
+        Guid school,
+        Guid id,
+        SchedulingActor actor,
+        CancellationToken ct
+    )
     {
         await accessService.RequireAdministratorAsync(school, actor, ct);
         await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
-        return AssessmentDto(
+        return AssessmentAppointmentMappings.ToDto(
             await assessmentAppointmentRepository.FindAsync(school, id, ct)
                 ?? throw new NotFoundException(FailureReasons.NotFound)
         );
     }
 
-    public async Task<AssessmentResponse> CancelAsync(
+    public async Task<AssessmentAppointmentDto> CancelAsync(
         Guid school,
         Guid id,
-        CancelLessonRequest request,
+        CancelLessonCommand request,
         Guid operation,
         SchedulingActor actor,
         CancellationToken ct
     )
     {
-        var prior = await operationService.FindRecordedAsync<AssessmentResponse>(
+        var prior = await operationService.FindRecordedAsync<AssessmentAppointmentDto>(
             school,
             operation,
             "CancelAssessment",
@@ -284,12 +289,9 @@ public sealed class AssessmentAppointmentService(
                     claim.Status = ReservationStatus.Released;
                     claim.ReleasedAt = SchedulingRules.NotBefore(now, claim.CreatedAt);
                 }
-                return AssessmentDto(row);
+                return AssessmentAppointmentMappings.ToDto(row);
             },
             ct
         );
     }
-
-    private static AssessmentResponse AssessmentDto(AssessmentAppointment x) =>
-        new(x.Id, x.SchoolId, x.Status, x.Revision, x.StartsAt, x.EndsAt);
 }

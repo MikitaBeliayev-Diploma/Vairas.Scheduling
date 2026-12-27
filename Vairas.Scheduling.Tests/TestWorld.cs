@@ -46,7 +46,7 @@ internal sealed class TestWorld : IOwners, IReservationAuthority, ISchoolTransit
 
     public SchedulingServices Services => Store.Create(this, Clock, new SchedulingOptions());
 
-    public CreateLessonRequest Practical(DateTimeOffset? start = null) =>
+    public CreateLessonCommand Practical(DateTimeOffset? start = null) =>
         new(
             School,
             Branch,
@@ -59,7 +59,7 @@ internal sealed class TestWorld : IOwners, IReservationAuthority, ISchoolTransit
             Vehicle
         );
 
-    public CreateLessonRequest Theory(DateTimeOffset? start = null) =>
+    public CreateLessonCommand Theory(DateTimeOffset? start = null) =>
         Practical(start) with
         {
             EnrollmentId = null,
@@ -68,7 +68,7 @@ internal sealed class TestWorld : IOwners, IReservationAuthority, ISchoolTransit
             GroupId = Group,
         };
 
-    public DraftInputs Inputs =>
+    public SchedulingRequestInputs Inputs =>
         new(
             School,
             Programme,
@@ -81,11 +81,11 @@ internal sealed class TestWorld : IOwners, IReservationAuthority, ISchoolTransit
             null,
             [new(DateTimeOffset.Parse("2030-01-07T00:00:00Z"), DateTimeOffset.Parse("2030-01-10T00:00:00Z"))]
         );
-    public CreateLessonRequest? LastSchoolRequest;
+    public CreateLessonCommand? LastSchoolRequest;
     public bool? LastAllocating;
 
     public Task<SchoolSnapshot> SchoolAsync(
-        CreateLessonRequest r,
+        CreateLessonCommand r,
         SchedulingActor a,
         CancellationToken ct,
         bool allocating = true
@@ -143,7 +143,7 @@ internal sealed class TestWorld : IOwners, IReservationAuthority, ISchoolTransit
             )
         );
 
-    public Task<VehicleSnapshot> VehicleAsync(CreateLessonRequest r, CancellationToken ct) =>
+    public Task<VehicleSnapshot> VehicleAsync(CreateLessonCommand r, CancellationToken ct) =>
         Task.FromResult(
             new VehicleSnapshot(
                 r.VehicleId!.Value,
@@ -158,7 +158,7 @@ internal sealed class TestWorld : IOwners, IReservationAuthority, ISchoolTransit
             )
         );
 
-    public Task<LearningPlan> PlanAsync(DraftInputs inputs, SchedulingActor a, CancellationToken ct) =>
+    public Task<LearningPlan> PlanAsync(SchedulingRequestInputs inputs, SchedulingActor a, CancellationToken ct) =>
         PlanRefusal is not null
             ? Task.FromException<LearningPlan>(PlanRefusal)
             : Task.FromResult(
@@ -187,7 +187,11 @@ internal sealed class TestWorld : IOwners, IReservationAuthority, ISchoolTransit
                     )
             );
 
-    public Task<AssessmentEvidence> AssessmentAsync(AssessmentRequest r, SchedulingActor a, CancellationToken ct) =>
+    public Task<AssessmentEvidence> AssessmentAsync(
+        CreateAssessmentAppointmentCommand r,
+        SchedulingActor a,
+        CancellationToken ct
+    ) =>
         Task.FromResult(
             new AssessmentEvidence(
                 r.SchoolId,
@@ -226,13 +230,17 @@ internal sealed class TestWorld : IOwners, IReservationAuthority, ISchoolTransit
         return Task.FromResult(Clock.Now.AddMinutes(-1));
     }
 
-    public Task ConfirmRuleScopeAsync(SchoolRuleRequest r, SchedulingActor a, CancellationToken ct) =>
+    public Task ConfirmRuleScopeAsync(PublishSchedulingRuleCommand r, SchedulingActor a, CancellationToken ct) =>
         Task.CompletedTask;
 
     public HashSet<Guid> ForeignReferences { get; } = [];
     public HashSet<Guid> EndedTeachers { get; } = [];
 
-    public Task<string[]> ConfirmDraftReferencesAsync(DraftInputs d, SchedulingActor a, CancellationToken ct) =>
+    public Task<string[]> ConfirmDraftReferencesAsync(
+        SchedulingRequestInputs d,
+        SchedulingActor a,
+        CancellationToken ct
+    ) =>
         new[] { d.EnrollmentIds, d.GroupIds, d.TeacherIds, d.VehicleIds }.Any(ids =>
             ids?.Any(ForeignReferences.Contains) == true
         )

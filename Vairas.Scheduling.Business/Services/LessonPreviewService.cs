@@ -19,16 +19,16 @@ public sealed class LessonPreviewService(
     TimeProvider clock
 ) : ILessonPreviewService
 {
-    public Task<LessonPreviewResponse> BookingPreviewAsync(
-        CreateLessonRequest request,
+    public Task<LessonPreviewDto> BookingPreviewAsync(
+        CreateLessonCommand request,
         SchedulingActor actor,
         CancellationToken ct
     ) => BookingPreview(request, actor, false, ct);
 
-    public Task<LessonPreviewResponse> ReschedulingPreviewAsync(
+    public Task<LessonPreviewDto> ReschedulingPreviewAsync(
         Guid school,
         Guid lesson,
-        RescheduleLessonRequest request,
+        RescheduleLessonCommand request,
         SchedulingActor actor,
         CancellationToken ct
     ) => ReschedulingPreview(school, lesson, request, actor, false, ct);
@@ -60,8 +60,8 @@ public sealed class LessonPreviewService(
         }
     }
 
-    private Task<LessonPreviewResponse> BookingPreview(
-        CreateLessonRequest request,
+    private Task<LessonPreviewDto> BookingPreview(
+        CreateLessonCommand request,
         SchedulingActor actor,
         bool insideTransaction,
         CancellationToken ct
@@ -75,10 +75,10 @@ public sealed class LessonPreviewService(
             insideTransaction
         );
 
-    private async Task<LessonPreviewResponse> ReschedulingPreview(
+    private async Task<LessonPreviewDto> ReschedulingPreview(
         Guid school,
         Guid lesson,
-        RescheduleLessonRequest request,
+        RescheduleLessonCommand request,
         SchedulingActor actor,
         bool insideTransaction,
         CancellationToken ct
@@ -106,10 +106,10 @@ public sealed class LessonPreviewService(
         );
     }
 
-    private async Task<LessonPreviewResponse> PreviewAsync(
-        CreateLessonRequest input,
+    private async Task<LessonPreviewDto> PreviewAsync(
+        CreateLessonCommand input,
         Lesson? original,
-        RescheduleLessonRequest? move,
+        RescheduleLessonCommand? move,
         SchedulingActor actor,
         CancellationToken ct,
         bool insideTransaction = false

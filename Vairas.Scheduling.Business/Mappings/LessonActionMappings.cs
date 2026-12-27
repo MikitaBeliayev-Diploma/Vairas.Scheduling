@@ -6,13 +6,13 @@ namespace Vairas.Scheduling.Business.Mappings;
 /// <summary>The command a confirmed action of the assistant stands for.</summary>
 public static class LessonActionMappings
 {
-    public static CreateLessonRequest ToCreateLessonRequest(LessonAction action)
+    public static CreateLessonCommand ToCreateLessonRequest(LessonAction action)
     {
-        var request = Wire.Read<CreateLessonRequest>(action.Arguments.GetRawText());
+        var request = Wire.Read<CreateLessonCommand>(action.Arguments.GetRawText());
         return SchedulingRules.LessonReason(request, LessonMappings.KindOf(request));
     }
 
-    public static RescheduleLessonRequest ToRescheduleLessonRequest(LessonAction action)
+    public static RescheduleLessonCommand ToRescheduleLessonRequest(LessonAction action)
     {
         var a = action.Arguments;
         return new(

@@ -1,6 +1,13 @@
+global using Vairas.Scheduling.Business.Commands;
+global using Vairas.Scheduling.Business.Dtos;
+global using Vairas.Scheduling.Business.Events;
 global using Vairas.Scheduling.Business.Interfaces;
 global using Vairas.Scheduling.Business.Mappings;
+global using Vairas.Scheduling.Business.Models;
+global using Vairas.Scheduling.Business.Options;
+global using Vairas.Scheduling.Business.Rules;
 global using Vairas.Scheduling.Business.Services;
+global using Vairas.Scheduling.Business.Utils;
 global using Vairas.Scheduling.Domain.Constants;
 global using Vairas.Scheduling.Domain.Entities;
 global using Vairas.Scheduling.Domain.Exceptions;

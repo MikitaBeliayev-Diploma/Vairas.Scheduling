@@ -6,8 +6,8 @@ public sealed class LearningIntegrationService(
     IAssessmentAppointmentRepository assessmentAppointmentRepository
 ) : ILearningIntegrationService
 {
-    public async Task<LearningAllocationsResponse> AllocationsAsync(
-        LearningAllocationsRequest request,
+    public async Task<LearningAllocationsDto> AllocationsAsync(
+        ListLearningAllocationsCommand request,
         CancellationToken ct
     )
     {
@@ -38,7 +38,7 @@ public sealed class LearningIntegrationService(
             lessons.Count == 0 ? 0 : lessons.Max(x => (long)x.Revision),
             lessons
                 .OrderBy(x => x.Id)
-                .Select(x => new LearningAllocation(
+                .Select(x => new LearningAllocationDto(
                     x.Id,
                     x.Kind,
                     x.EnrollmentId,
@@ -50,7 +50,7 @@ public sealed class LearningIntegrationService(
         );
     }
 
-    public async Task<LearningAppointmentResponse> AppointmentAsync(Guid school, Guid appointment, CancellationToken ct)
+    public async Task<LearningAppointmentDto> AppointmentAsync(Guid school, Guid appointment, CancellationToken ct)
     {
         SchedulingRules.Id(school);
         SchedulingRules.Id(appointment);
