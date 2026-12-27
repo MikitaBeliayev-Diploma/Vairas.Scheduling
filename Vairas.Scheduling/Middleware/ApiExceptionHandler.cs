@@ -20,7 +20,7 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : I
         }
         var (status, code, title) = exception switch
         {
-            BusinessException e => (StatusOf(e), e.Code, e.Message),
+            VairasBaseException e => (StatusOf(e), e.Reason.Code, e.Message),
             _ => (500, "INTERNAL_ERROR", "An unexpected error occurred."),
         };
         // Never log exception messages: database/dependency errors can contain private parameters.
@@ -36,7 +36,7 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : I
         );
         var failed = http.Features.Get<IExceptionHandlerFeature>();
         if (
-            exception is BusinessException
+            exception is VairasBaseException
             && AvailabilityAudit.QueryLimitCodes.Contains(code)
             && AvailabilityAudit.IsAvailability(failed?.Endpoint)
         )
@@ -48,7 +48,7 @@ public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : I
         return true;
     }
 
-    private static int StatusOf(BusinessException exception) =>
+    private static int StatusOf(VairasBaseException exception) =>
         exception switch
         {
             BadRequestException => StatusCodes.Status400BadRequest,

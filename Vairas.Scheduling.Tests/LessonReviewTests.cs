@@ -60,7 +60,7 @@ public sealed class LessonReviewTests
         var reused = Business.ThrowsBusinessAsync(async () =>
             await w.Reviews.ConsumeUserDeactivatedAsync(message with { Fingerprint = Fingerprint('b') }, default)
         );
-        Assert.That(reused!.Code, Is.EqualTo("EVENT_ID_REUSED"));
+        Assert.That(reused!.Reason.Code, Is.EqualTo("EVENT_ID_REUSED"));
     }
 
     [Test]
@@ -101,7 +101,7 @@ public sealed class LessonReviewTests
         var stale = Business.ThrowsBusinessAsync(async () =>
             await w.Reviews.ConsumeUserDeactivatedAsync(Event(user, revision: 4), default)
         );
-        Assert.That((stale.HttpStatus(), stale.Code), Is.EqualTo((503, "OWNER_REVISION_NOT_VISIBLE")));
+        Assert.That((stale.HttpStatus(), stale.Reason.Code), Is.EqualTo((503, "OWNER_REVISION_NOT_VISIBLE")));
         w.Profiles = w.Profiles! with { UserId = Guid.NewGuid() };
         Assert.That(
             Business
@@ -155,7 +155,7 @@ public sealed class LessonReviewTests
                 .ThrowsBusinessAsync(async () =>
                     await w.Reviews.ResolveAsync(w.School, open[0].ReviewId, new("Other"), w.Actor, default)
                 )!
-                .Code,
+                .Reason.Code,
             Is.EqualTo("REVIEW_ALREADY_RESOLVED")
         );
         Assert.That(await w.Reviews.ListAsync(w.School, false, w.Actor, default), Is.Empty);
@@ -343,6 +343,6 @@ public sealed class LessonReviewTests
         var error = Business.ThrowsBusiness(() =>
             InboxWorker.Decode(id, variant == "subject" ? "UserCreated" : "UserDeactivated", body)
         );
-        Assert.That(error!.Code, Is.EqualTo("INVALID_EVENT"));
+        Assert.That(error!.Reason.Code, Is.EqualTo("INVALID_EVENT"));
     }
 }

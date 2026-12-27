@@ -30,7 +30,7 @@ public sealed partial class SchedulingService : ISchedulingPreviewService
         var original = await Read(school, lesson, ct, actor);
         if (original.Status != LessonStatus.Scheduled || original.Revision != request.ExpectedVersion)
         {
-            throw SchedulingErrors.Conflict();
+            throw new ConflictException(FailureReasons.RevisionConflict);
         }
 
         return await PreviewAsync(
@@ -58,7 +58,7 @@ public sealed partial class SchedulingService : ISchedulingPreviewService
         var snapshot = await Authorize(input, kind, actor, ct, false);
         if (!snapshot.Administrator)
         {
-            throw SchedulingErrors.Denied();
+            throw new ForbiddenException(FailureReasons.AccessDenied);
         }
         // Only a practical lesson reserves a vehicle; a theory lesson has no vehicle evidence to bind.
         VehicleSnapshot? vehicle = null;
@@ -76,12 +76,12 @@ public sealed partial class SchedulingService : ISchedulingPreviewService
                 || !vehicle.GateSupported
             )
             {
-                throw SchedulingErrors.Dependency("VEHICLE_GATE_REQUIRED");
+                throw new ServiceUnavailableException(FailureReasons.VehicleGateRequired);
             }
 
             if (!vehicle.Eligible)
             {
-                throw SchedulingErrors.Conflict("RESOURCE_UNAVAILABLE");
+                throw new ConflictException(FailureReasons.ResourceUnavailable);
             }
         }
         await using var session = await store.OpenAsync(input.SchoolId, false, ct);
@@ -89,10 +89,10 @@ public sealed partial class SchedulingService : ISchedulingPreviewService
         if (original is not null)
         {
             var current = await session.FindAsync<Lesson>(x => x.Id == original.Id && x.SchoolId == input.SchoolId, ct)
-                ?? throw SchedulingErrors.Missing();
+                ?? throw new NotFoundException(FailureReasons.NotFound);
             if (current.Revision != original.Revision || current.Status != LessonStatus.Scheduled)
             {
-                throw SchedulingErrors.Conflict();
+                throw new ConflictException(FailureReasons.RevisionConflict);
             }
         }
         var rules = (
@@ -123,17 +123,17 @@ public sealed partial class SchedulingService : ISchedulingPreviewService
             && evaluation.Problems.Any(p => p.Code.Contains("UNVERIFIED", StringComparison.Ordinal))
         )
         {
-            throw SchedulingErrors.Dependency("PREVIEW_NOT_AVAILABLE");
+            throw new ServiceUnavailableException(FailureReasons.PreviewNotAvailable);
         }
 
         if (!evaluation.CanCommit)
         {
-            throw SchedulingErrors.Conflict(
-                SchedulingRules.RejectionCode(
+            throw new ConflictException(
+                SchedulingRules.RejectionReason(
                     input.SchoolId,
                     relevant.Append(proposed).ToArray(),
                     rules,
-                    "PREVIEW_NOT_AVAILABLE"
+                    FailureReasons.PreviewNotAvailable
                 )
             );
         }
@@ -145,13 +145,13 @@ public sealed partial class SchedulingService : ISchedulingPreviewService
             ).Count > 0
         )
         {
-            throw SchedulingErrors.Conflict("RESOURCE_UNAVAILABLE");
+            throw new ConflictException(FailureReasons.ResourceUnavailable);
         }
 
         SchedulingRules.Fresh(actor, clock.GetUtcNow());
         if (snapshot.ValidUntil <= clock.GetUtcNow() || vehicle is not null && vehicle.ValidUntil <= clock.GetUtcNow())
         {
-            throw SchedulingErrors.Dependency("AUTHORIZATION_EXPIRED");
+            throw new ServiceUnavailableException(FailureReasons.AuthorizationExpired);
         }
         // The basis binds only this school's occupied sessions. Hashing foreign learner sessions let a caller detect
         // non-conflicting foreign calendar changes by re-previewing; any foreign change that matters is re-checked under

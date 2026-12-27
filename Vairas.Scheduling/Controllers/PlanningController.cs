@@ -130,7 +130,7 @@ public sealed class PlanningController(ISchedulingService service, ISchedulingAc
     {
         if (request.SchoolId != schoolId)
         {
-            throw SchedulingErrors.Invalid();
+            throw new BadRequestException(FailureReasons.ValidationFailed);
         }
 
         var value = await service.PublishRuleAsync(request, operation, await actors.CreateAsync(HttpContext, ct), ct);

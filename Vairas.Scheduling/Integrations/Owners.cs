@@ -40,7 +40,7 @@ public sealed class Owners(IDependencyTransport transport, IOptions<DependencyOp
             || proof.ValidUntil <= clock.GetUtcNow()
         )
         {
-            throw SchedulingErrors.Dependency("INVALID_VEHICLE_OWNERSHIP");
+            throw new ServiceUnavailableException(FailureReasons.InvalidVehicleOwnership);
         }
     }
 
@@ -83,7 +83,7 @@ public sealed class Owners(IDependencyTransport transport, IOptions<DependencyOp
     private static string Required(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == "https"
             ? url
-            : throw SchedulingErrors.Dependency("PROVIDER_NOT_CONFIGURED");
+            : throw new ServiceUnavailableException(FailureReasons.ProviderNotConfigured);
 
     public Task<VehicleSnapshot> VehicleAsync(CreateLessonRequest r, CancellationToken ct) =>
         transport.SendAsync<VehicleSnapshot>(
@@ -166,13 +166,13 @@ public sealed class Owners(IDependencyTransport transport, IOptions<DependencyOp
                 || action.Binding.OperationId != operation
             )
             {
-                throw new UnprocessableEntityException("CONFIRMATION_INVALID");
+                throw new UnprocessableEntityException(FailureReasons.ConfirmationInvalid);
             }
 
             return permission.ConfirmedAt.Value;
         }
         // Only a confirmed lesson action carries a confirmation the Chat service can vouch for.
-        throw new UnprocessableEntityException("CONFIRMATION_INVALID");
+        throw new UnprocessableEntityException(FailureReasons.ConfirmationInvalid);
     }
 
     public async Task<string[]> ConfirmDraftReferencesAsync(
@@ -200,14 +200,14 @@ public sealed class Owners(IDependencyTransport transport, IOptions<DependencyOp
             );
             if (!result.Allowed || result.SchoolId != draft.SchoolId || result.ActorUserId != actor.UserId)
             {
-                throw SchedulingErrors.Denied();
+                throw new ForbiddenException(FailureReasons.AccessDenied);
             }
 
             if (result.IneligibleTeacherIds is { Length: > 0 } ended)
             {
                 if (ended.Any(x => !(draft.TeacherIds ?? []).Contains(x)))
                 {
-                    throw SchedulingErrors.Dependency("INVALID_REFERENCE_BASIS");
+                    throw new ServiceUnavailableException(FailureReasons.InvalidReferenceBasis);
                 }
 
                 issues.Add("Planning:TEACHER_NOT_CURRENT");
@@ -249,7 +249,7 @@ public sealed class Owners(IDependencyTransport transport, IOptions<DependencyOp
             || result.ScopeResourceId != request.ScopeResourceId
         )
         {
-            throw SchedulingErrors.Denied();
+            throw new ForbiddenException(FailureReasons.AccessDenied);
         }
     }
 

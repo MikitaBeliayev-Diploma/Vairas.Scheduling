@@ -18,12 +18,12 @@ public sealed partial class SchedulingService
             || s.ValidUntil <= clock.GetUtcNow()
         )
         {
-            throw SchedulingErrors.Dependency("INVALID_OWNER_EVIDENCE");
+            throw new ServiceUnavailableException(FailureReasons.InvalidOwnerEvidence);
         }
 
         if (!s.Allowed || !s.Administrator)
         {
-            throw SchedulingErrors.Denied();
+            throw new ForbiddenException(FailureReasons.AccessDenied);
         }
 
         SchedulingRules.Fresh(actor, clock.GetUtcNow());
@@ -39,7 +39,7 @@ public sealed partial class SchedulingService
         (await s.ListAsync<SchedulingRequest>(x => x.Id == id && x.SchoolId == school, ct))
             .OrderByDescending(x => x.Revision)
             .FirstOrDefault()
-        ?? throw SchedulingErrors.Missing();
+        ?? throw new NotFoundException(FailureReasons.NotFound);
 
     private bool TooLong(DraftInputs x) =>
         x.PlanningStart is DateOnly first
@@ -140,7 +140,7 @@ public sealed partial class SchedulingService
             )
         )
         {
-            throw SchedulingErrors.Invalid();
+            throw new BadRequestException(FailureReasons.ValidationFailed);
         }
         // AC-084: a planning period longer than allowed is a problem of the draft, kept with it; the submission refuses it.
         var early = new List<string>();
@@ -164,7 +164,7 @@ public sealed partial class SchedulingService
                 .ToHashSet();
             if (named.Any(x => !known.Contains(x)))
             {
-                throw SchedulingErrors.Denied();
+                throw new ForbiddenException(FailureReasons.AccessDenied);
             }
         }
         var reversed = request.PlanningStart is DateOnly from && request.PlanningEnd is DateOnly to && to < from;
@@ -187,12 +187,12 @@ public sealed partial class SchedulingService
                 {
                     if (request.ExpectedRevision != previous.Revision)
                     {
-                        throw SchedulingErrors.Conflict();
+                        throw new ConflictException(FailureReasons.RevisionConflict);
                     }
 
                     if (previous.Status == RequestStatus.Confirmed)
                     {
-                        throw SchedulingErrors.Conflict("REQUEST_CONFIRMED");
+                        throw new ConflictException(FailureReasons.RequestConfirmed);
                     }
 
                     if (previous.Status == RequestStatus.Ready)
@@ -347,11 +347,11 @@ public sealed partial class SchedulingService
         }
         catch (UnprocessableEntityException e)
         {
-            return ["Planning:" + e.Code];
+            return ["Planning:" + e.Reason.Code];
         }
         catch (ConflictException e)
         {
-            return ["Planning:" + e.Code];
+            return ["Planning:" + e.Reason.Code];
         }
         catch (NotFoundException)
         {
@@ -387,7 +387,7 @@ public sealed partial class SchedulingService
     {
         if (offset < 0 || limit is < 1 or > 100)
         {
-            throw SchedulingErrors.Invalid();
+            throw new BadRequestException(FailureReasons.ValidationFailed);
         }
 
         var access = await AdminAccess(school, actor, ct);
@@ -431,10 +431,10 @@ public sealed partial class SchedulingService
         var row = await s.FindAsync<SchedulingRequest>(
             x => x.SchoolId == school && x.Id == id && x.Revision == revision,
             ct
-        ) ?? throw SchedulingErrors.Missing();
+        ) ?? throw new NotFoundException(FailureReasons.NotFound);
         if (row.GeneratedAt is null)
         {
-            throw SchedulingErrors.Missing();
+            throw new NotFoundException(FailureReasons.NotFound);
         }
 
         var candidates = await s.ListAsync<CandidateLesson>(
@@ -507,7 +507,7 @@ public sealed partial class SchedulingService
         var row = await Latest(s, school, id, ct);
         if (row.Revision != revision)
         {
-            throw SchedulingErrors.Conflict();
+            throw new ConflictException(FailureReasons.RevisionConflict);
         }
 
         return (row, Wire.Read<DraftInputs>(row.InputsJson));
@@ -519,12 +519,12 @@ public sealed partial class SchedulingService
         inputs = inputs with { Issues = null };
         if (Missing(inputs).Length > 0)
         {
-            throw SchedulingErrors.Invalid("DRAFT_INCOMPLETE");
+            throw new BadRequestException(FailureReasons.DraftIncomplete);
         }
 
         if (TooLong(inputs))
         {
-            throw SchedulingErrors.Invalid("PLANNING_HORIZON_EXCEEDED");
+            throw new BadRequestException(FailureReasons.PlanningHorizonExceeded);
         }
 
         var plan = await owners.PlanAsync(inputs, actor, ct);
@@ -538,12 +538,12 @@ public sealed partial class SchedulingService
             || plan.Demands.Select(x => x.DemandId).Distinct().Count() != plan.Demands.Length
         )
         {
-            throw SchedulingErrors.Dependency("PLANNING_INPUTS_UNAVAILABLE");
+            throw new ServiceUnavailableException(FailureReasons.PlanningInputsUnavailable);
         }
 
         if (plan.Demands.Length == 0)
         {
-            throw new UnprocessableEntityException("NO_REMAINING_TRAINING_DEMAND");
+            throw new UnprocessableEntityException(FailureReasons.NoRemainingTrainingDemand);
         }
 
         if (
@@ -552,7 +552,7 @@ public sealed partial class SchedulingService
             || plan.Demands.Sum(x => x.Options.Length) > 1000
         )
         {
-            throw SchedulingErrors.Invalid("PLANNING_LIMIT_EXCEEDED");
+            throw new BadRequestException(FailureReasons.PlanningLimitExceeded);
         }
 
         var snapshots = new List<SchoolSnapshot>();
@@ -570,14 +570,14 @@ public sealed partial class SchedulingService
                     || !(inputs.Windows ?? []).Any(w => w.StartsAt <= option.StartsAt && w.EndsAt >= option.EndsAt)
                 )
                 {
-                    throw SchedulingErrors.Dependency("INVALID_PLANNING_INPUTS");
+                    throw new ServiceUnavailableException(FailureReasons.InvalidPlanningInputs);
                 }
 
                 var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Vilnius");
                 var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(option.StartsAt, zone).DateTime);
                 if (day < inputs.PlanningStart || day > inputs.PlanningEnd)
                 {
-                    throw SchedulingErrors.Dependency("INVALID_PLANNING_INPUTS");
+                    throw new ServiceUnavailableException(FailureReasons.InvalidPlanningInputs);
                 }
 
                 snapshots.Add(await Authorize(option, demand.Kind, actor, ct));
@@ -618,7 +618,7 @@ public sealed partial class SchedulingService
                 var row = await Latest(s, school, id, ct);
                 if (row.Revision != request.ExpectedRevision || row.Status != RequestStatus.Draft)
                 {
-                    throw SchedulingErrors.Conflict();
+                    throw new ConflictException(FailureReasons.RevisionConflict);
                 }
 
                 foreach (var snapshot in basis.Snapshots)
@@ -656,7 +656,7 @@ public sealed partial class SchedulingService
                         )
                     )
                     {
-                        throw SchedulingErrors.Dependency("RULE_VERIFICATION_REQUIRED");
+                        throw new ServiceUnavailableException(FailureReasons.RuleVerificationRequired);
                     }
 
                     foreach (var rule in result.AppliedRules ?? [])
@@ -666,7 +666,7 @@ public sealed partial class SchedulingService
                 }
                 if (inputs.RuleVersionIds is not null && inputs.RuleVersionIds.Any(x => !ruleIds.Contains(x)))
                 {
-                    throw SchedulingErrors.Conflict("RULE_VERSION_STALE");
+                    throw new ConflictException(FailureReasons.RuleVersionStale);
                 }
 
                 foreach (var rule in appliedRuleIds)
@@ -737,29 +737,29 @@ public sealed partial class SchedulingService
         // AC-088: a saved draft has no frozen basis; a proposal is generated only from a submitted snapshot.
         if (source.Status == RequestStatus.Draft || string.IsNullOrEmpty(source.BasisJson))
         {
-            throw SchedulingErrors.Conflict("REQUEST_NOT_SUBMITTED");
+            throw new ConflictException(FailureReasons.RequestNotSubmitted);
         }
         // AC-088: an out-of-date request and a request that already has its proposal are told apart from an unsubmitted one.
         if (source.Status == RequestStatus.Confirmed)
         {
-            throw SchedulingErrors.Conflict("REQUEST_CONFIRMED");
+            throw new ConflictException(FailureReasons.RequestConfirmed);
         }
 
         if (source.Status is RequestStatus.Stale or RequestStatus.Superseded)
         {
-            throw SchedulingErrors.Conflict("REQUEST_STALE");
+            throw new ConflictException(FailureReasons.RequestStale);
         }
 
         if (source.Status is RequestStatus.Ready or RequestStatus.Infeasible)
         {
-            throw SchedulingErrors.Conflict("PROPOSAL_ALREADY_GENERATED");
+            throw new ConflictException(FailureReasons.ProposalAlreadyGenerated);
         }
 
         var frozen = Wire.Read<PlanningBasis>(source.BasisJson);
         var current = await ResolvePlan(inputs, actor, ct);
         if (frozen.Plan.Version != current.Plan.Version || source.SchoolRevision != access.SchoolRevision)
         {
-            throw SchedulingErrors.Conflict("SOURCE_STALE");
+            throw new ConflictException(FailureReasons.SourceStale);
         }
 
         IReadOnlyList<RuleVersion> rules;
@@ -772,7 +772,7 @@ public sealed partial class SchedulingService
         }
         if (!rules.Select(x => x.Id).Order().SequenceEqual(frozen.CatalogueRuleIds.Order()))
         {
-            throw SchedulingErrors.Conflict("RULE_VERSION_STALE");
+            throw new ConflictException(FailureReasons.RuleVersionStale);
         }
 
         var allOptions = current
@@ -844,7 +844,7 @@ public sealed partial class SchedulingService
                     || row.SchoolRevision != access.SchoolRevision
                 )
                 {
-                    throw SchedulingErrors.Conflict();
+                    throw new ConflictException(FailureReasons.RevisionConflict);
                 }
 
                 var localRules = await s.ListAsync<SchedulingRuleVersion>(
@@ -853,7 +853,7 @@ public sealed partial class SchedulingService
                 );
                 if (!localRules.Select(x => x.Id).Order().SequenceEqual(frozen.CatalogueRuleIds.Order()))
                 {
-                    throw SchedulingErrors.Conflict("RULE_VERSION_STALE");
+                    throw new ConflictException(FailureReasons.RuleVersionStale);
                 }
 
                 row.GeneratedAt = now;
@@ -864,7 +864,7 @@ public sealed partial class SchedulingService
                 foreach (var recurrence in inputs.Recurrences ?? [])
                 {
                     var demand = current.Plan.Demands.SingleOrDefault(x => x.DemandId == recurrence.DemandId)
-                        ?? throw SchedulingErrors.Invalid("UNKNOWN_RECURRENCE_DEMAND");
+                        ?? throw new BadRequestException(FailureReasons.UnknownRecurrenceDemand);
                     var idSeries = Guid.NewGuid();
                     series.Add(demand.DemandId, idSeries);
                     s.Add(
@@ -964,12 +964,12 @@ public sealed partial class SchedulingService
         var (source, inputs) = await PlanningRead(school, id, request.ExpectedRevision, ct);
         if (source.Status == RequestStatus.Draft || string.IsNullOrEmpty(source.BasisJson))
         {
-            throw SchedulingErrors.Conflict("REQUEST_NOT_SUBMITTED");
+            throw new ConflictException(FailureReasons.RequestNotSubmitted);
         }
 
         if (source.Status is RequestStatus.Stale or RequestStatus.Superseded)
         {
-            throw SchedulingErrors.Conflict("REQUEST_STALE");
+            throw new ConflictException(FailureReasons.RequestStale);
         }
 
         var frozen = Wire.Read<PlanningBasis>(source.BasisJson);
@@ -981,7 +981,7 @@ public sealed partial class SchedulingService
             || plan.ProgramVersionId != inputs.ProgramVersionId
         )
         {
-            throw SchedulingErrors.Conflict("SOURCE_STALE");
+            throw new ConflictException(FailureReasons.SourceStale);
         }
 
         CandidateLesson[] candidates;
@@ -1039,7 +1039,7 @@ public sealed partial class SchedulingService
                     || candidates.Length == 0
                 )
                 {
-                    throw SchedulingErrors.Conflict("PROPOSAL_STALE");
+                    throw new ConflictException(FailureReasons.ProposalStale);
                 }
 
                 var rules = await s.ListAsync<SchedulingRuleVersion>(
@@ -1048,7 +1048,7 @@ public sealed partial class SchedulingService
                 );
                 if (!rules.Select(x => x.Id).Order().SequenceEqual(frozen.CatalogueRuleIds.Order()))
                 {
-                    throw SchedulingErrors.Conflict("RULE_VERSION_STALE");
+                    throw new ConflictException(FailureReasons.RuleVersionStale);
                 }
 
                 var lessons = new List<Lesson>();
@@ -1059,7 +1059,7 @@ public sealed partial class SchedulingService
                     await Barrier(s, snapshot, ct);
                     if (snapshot.ValidUntil <= clock.GetUtcNow())
                     {
-                        throw SchedulingErrors.Dependency("AUTHORIZATION_EXPIRED");
+                        throw new ServiceUnavailableException(FailureReasons.AuthorizationExpired);
                     }
 
                     if (c.Kind == LessonKind.Theory)
@@ -1076,7 +1076,7 @@ public sealed partial class SchedulingService
                                 .SequenceEqual(snapshot.Participants.OrderBy(x => x.StudentId))
                         )
                         {
-                            throw SchedulingErrors.Conflict("ROSTER_CHANGED");
+                            throw new ConflictException(FailureReasons.RosterChanged);
                         }
                     }
                     var lesson = Build(

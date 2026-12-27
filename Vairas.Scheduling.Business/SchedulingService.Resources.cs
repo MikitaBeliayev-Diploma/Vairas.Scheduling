@@ -10,7 +10,7 @@ public sealed partial class SchedulingService
         await AdminAccess(school, actor, ct);
         await using var s = await store.OpenAsync(school, false, ct);
         var row = await s.FindAsync<SchedulingRuleVersion>(x => x.SchoolId == school && x.Id == version, ct)
-            ?? throw SchedulingErrors.Missing();
+            ?? throw new NotFoundException(FailureReasons.NotFound);
         return new(row.Id, row.RuleId, row.Revision, row.VerificationStatus);
     }
 
@@ -29,7 +29,7 @@ public sealed partial class SchedulingService
     {
         if (limit is < 1 or > 200)
         {
-            throw SchedulingErrors.Invalid();
+            throw new BadRequestException(FailureReasons.ValidationFailed);
         }
 
         await AdminAccess(school, actor, ct);
@@ -93,7 +93,7 @@ public sealed partial class SchedulingService
         var access = await AdminAccess(request.SchoolId, actor, ct);
         if (!access.RuleOwner)
         {
-            throw SchedulingErrors.Denied();
+            throw new ForbiddenException(FailureReasons.AccessDenied);
         }
 
         SchedulingRules.Reason(request.Reason);
@@ -118,7 +118,7 @@ public sealed partial class SchedulingService
             || (request.RuleId is null) != (request.ExpectedRevision == 0)
         )
         {
-            throw SchedulingErrors.Invalid("INVALID_SCHOOL_RULE");
+            throw new BadRequestException(FailureReasons.InvalidSchoolRule);
         }
         // Resource ownership is verified by the dedicated School authority adapter before publication.
         if (request.ScopeResourceId is not null)
@@ -142,12 +142,12 @@ public sealed partial class SchedulingService
                     .FirstOrDefault();
                 if (previous is not null && (previous.SchoolId != request.SchoolId || previous.SourceKind != "School"))
                 {
-                    throw SchedulingErrors.Missing();
+                    throw new NotFoundException(FailureReasons.NotFound);
                 }
 
                 if ((previous?.Revision ?? 0) != request.ExpectedRevision)
                 {
-                    throw SchedulingErrors.Conflict();
+                    throw new ConflictException(FailureReasons.RevisionConflict);
                 }
 
                 var version = new SchedulingRuleVersion
@@ -228,23 +228,23 @@ public sealed partial class SchedulingService
             || evidence.ValidUntil <= clock.GetUtcNow()
         )
         {
-            throw SchedulingErrors.Dependency("INVALID_ASSESSMENT_EVIDENCE");
+            throw new ServiceUnavailableException(FailureReasons.InvalidAssessmentEvidence);
         }
 
         SchedulingRules.Id(evidence.StudentId);
         if (!Enum.IsDefined(evidence.Kind))
         {
-            throw SchedulingErrors.Dependency("INVALID_ASSESSMENT_EVIDENCE");
+            throw new ServiceUnavailableException(FailureReasons.InvalidAssessmentEvidence);
         }
 
         if (!evidence.Allowed)
         {
-            throw new UnprocessableEntityException("ASSESSMENT_NOT_READY");
+            throw new UnprocessableEntityException(FailureReasons.AssessmentNotReady);
         }
 
         if (!evidence.LegalApplicabilityVerified)
         {
-            throw SchedulingErrors.Dependency("RULE_VERIFICATION_REQUIRED");
+            throw new ServiceUnavailableException(FailureReasons.RuleVerificationRequired);
         }
         // Both assessment kinds reserve a single learner. Theory appointments are not a group lesson.
         var input = new CreateLessonRequest(
@@ -262,7 +262,7 @@ public sealed partial class SchedulingService
         SchedulingRules.Snapshot(snapshot, input, actor, clock.GetUtcNow());
         if (!snapshot.TeacherAssessor)
         {
-            throw SchedulingErrors.Denied();
+            throw new ForbiddenException(FailureReasons.AccessDenied);
         }
 
         SchedulingRules.Interval(request.StartsAt, request.EndsAt);
@@ -282,12 +282,12 @@ public sealed partial class SchedulingService
                 || vehicle.ValidUntil <= clock.GetUtcNow()
             )
             {
-                throw SchedulingErrors.Dependency("VEHICLE_GATE_REQUIRED");
+                throw new ServiceUnavailableException(FailureReasons.VehicleGateRequired);
             }
         }
         else if (request.VehicleId is not null)
         {
-            throw SchedulingErrors.Invalid();
+            throw new BadRequestException(FailureReasons.ValidationFailed);
         }
 
         return await Execute(
@@ -303,7 +303,7 @@ public sealed partial class SchedulingService
                 await Barrier(s, snapshot, ct);
                 if (evidence.ValidUntil <= clock.GetUtcNow())
                 {
-                    throw SchedulingErrors.Dependency("ASSESSMENT_EVIDENCE_EXPIRED");
+                    throw new ServiceUnavailableException(FailureReasons.AssessmentEvidenceExpired);
                 }
 
                 var row = new AssessmentAppointment
@@ -418,7 +418,7 @@ public sealed partial class SchedulingService
         await using var s = await store.OpenAsync(school, false, ct);
         return AssessmentDto(
             await s.FindAsync<AssessmentAppointment>(x => x.Id == id && x.SchoolId == school, ct)
-                ?? throw SchedulingErrors.Missing()
+                ?? throw new NotFoundException(FailureReasons.NotFound)
         );
     }
 
@@ -451,10 +451,10 @@ public sealed partial class SchedulingService
             async (s, now) =>
             {
                 var row = await s.FindAsync<AssessmentAppointment>(x => x.Id == id && x.SchoolId == school, ct)
-                    ?? throw SchedulingErrors.Missing();
+                    ?? throw new NotFoundException(FailureReasons.NotFound);
                 if (row.Revision != request.ExpectedVersion || row.Status != LessonStatus.Scheduled)
                 {
-                    throw SchedulingErrors.Conflict();
+                    throw new ConflictException(FailureReasons.RevisionConflict);
                 }
 
                 row.Revision++;
@@ -486,7 +486,7 @@ public sealed partial class SchedulingService
         Admission(actor);
         if (to <= from || to - from > TimeSpan.FromDays(31))
         {
-            throw SchedulingErrors.Invalid("QUERY_WINDOW_EXCEEDED");
+            throw new BadRequestException(FailureReasons.QueryWindowExceeded);
         }
 
         var access = await owners.AccessAsync(school, actor, ct);
@@ -497,7 +497,7 @@ public sealed partial class SchedulingService
             || access.ValidUntil <= clock.GetUtcNow()
         )
         {
-            throw SchedulingErrors.Denied();
+            throw new ForbiddenException(FailureReasons.AccessDenied);
         }
 
         await using var s = await store.OpenAsync(school, false, ct);
@@ -520,7 +520,7 @@ public sealed partial class SchedulingService
         );
         if (rows.Count > 1000)
         {
-            throw new UnprocessableEntityException("RESULT_LIMIT_EXCEEDED");
+            throw new UnprocessableEntityException(FailureReasons.ResultLimitExceeded);
         }
 
         return rows.OrderBy(x => x.StartsAt).ThenBy(x => x.Id).Select(SchedulingRules.LessonDto).ToArray();
@@ -537,7 +537,7 @@ public sealed partial class SchedulingService
     {
         if (to <= from || to - from > TimeSpan.FromDays(31))
         {
-            throw SchedulingErrors.Invalid("QUERY_WINDOW_EXCEEDED");
+            throw new BadRequestException(FailureReasons.QueryWindowExceeded);
         }
 
         var access = await AdminAccess(school, actor, ct);
@@ -546,7 +546,7 @@ public sealed partial class SchedulingService
         var rows = await s.ListAsync<Lesson>(x => x.SchoolId == school && x.StartsAt < to && x.EndsAt > from, ct);
         if (rows.Count > 1000)
         {
-            throw new UnprocessableEntityException("RESULT_LIMIT_EXCEEDED");
+            throw new UnprocessableEntityException(FailureReasons.ResultLimitExceeded);
         }
 
         return rows.OrderBy(x => x.StartsAt).ThenBy(x => x.Id).Select(SchedulingRules.LessonDto).ToArray();
@@ -563,13 +563,13 @@ public sealed partial class SchedulingService
         Admission(actor);
         if (to <= from || to - from > TimeSpan.FromDays(31) || template.EndsAt <= template.StartsAt)
         {
-            throw SchedulingErrors.Invalid("QUERY_WINDOW_EXCEEDED");
+            throw new BadRequestException(FailureReasons.QueryWindowExceeded);
         }
 
         var duration = template.EndsAt - template.StartsAt;
         if (Math.Ceiling((to - from).TotalMinutes / duration.TotalMinutes) > 1000)
         {
-            throw new UnprocessableEntityException("QUERY_VOLUME_EXCEEDED");
+            throw new UnprocessableEntityException(FailureReasons.QueryVolumeExceeded);
         }
         // AC-090: staff permission comes first; a learner does not read the free and busy pattern of instructors and vehicles.
         var staff = await owners.AccessAsync(template.SchoolId, actor, ct);
@@ -580,7 +580,7 @@ public sealed partial class SchedulingService
             || !(staff.Administrator || staff.TeacherMember)
         )
         {
-            throw SchedulingErrors.Denied();
+            throw new ForbiddenException(FailureReasons.AccessDenied);
         }
 
         var slots = new List<TimeWindow>();
@@ -620,7 +620,7 @@ public sealed partial class SchedulingService
                 );
                 if (evaluation.Problems.Any(x => x.Code == "UNVERIFIED_MANDATORY_RULE"))
                 {
-                    throw SchedulingErrors.Dependency("RULE_VERIFICATION_REQUIRED");
+                    throw new ServiceUnavailableException(FailureReasons.RuleVerificationRequired);
                 }
 
                 if (!evaluation.CanCommit)
@@ -640,10 +640,11 @@ public sealed partial class SchedulingService
                 slots.Add(new(start, start + duration));
                 if (slots.Count > 1000)
                 {
-                    throw new UnprocessableEntityException("RESULT_LIMIT_EXCEEDED");
+                    throw new UnprocessableEntityException(FailureReasons.ResultLimitExceeded);
                 }
             }
-            catch (BusinessException e) when (e is ConflictException || e.Code == "CROSS_MIDNIGHT_SESSION") { }
+            catch (VairasBaseException e)
+                when (e is ConflictException || e.Reason == FailureReasons.CrossMidnightSession) { }
         }
         return new(template.SchoolId, slots);
     }

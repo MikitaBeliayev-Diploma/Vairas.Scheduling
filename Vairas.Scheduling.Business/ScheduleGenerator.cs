@@ -62,7 +62,7 @@ public static class ScheduleGenerator
                 {
                     SchedulingRules.Overlaps(schedule);
                 }
-                catch (BusinessException)
+                catch (VairasBaseException)
                 {
                     taken = true;
                     continue;
@@ -136,7 +136,7 @@ public static class ScheduleGenerator
 
                 if (occurrences.Count != demand.Count)
                 {
-                    throw SchedulingErrors.Invalid("RECURRENCE_DEMAND_MISMATCH");
+                    throw new BadRequestException(FailureReasons.RecurrenceDemandMismatch);
                 }
             }
             else
@@ -151,7 +151,7 @@ public static class ScheduleGenerator
         }
         if (choices.Count > limits.MaximumLessons)
         {
-            throw SchedulingErrors.Invalid("PLANNING_LIMIT_EXCEEDED");
+            throw new BadRequestException(FailureReasons.PlanningLimitExceeded);
         }
 
         choices = choices.OrderBy(x => x.Length).ToList();
@@ -162,7 +162,7 @@ public static class ScheduleGenerator
             ct.ThrowIfCancellationRequested();
             if (++nodes > limits.MaximumSearchNodes || watch.Elapsed.TotalSeconds > limits.GenerationSeconds)
             {
-                throw SchedulingErrors.Dependency("GENERATION_LIMIT_REACHED");
+                throw new ServiceUnavailableException(FailureReasons.GenerationLimitReached);
             }
 
             if (depth == choices.Count)
@@ -176,7 +176,7 @@ public static class ScheduleGenerator
                 ct.ThrowIfCancellationRequested();
                 if (++nodes > limits.MaximumSearchNodes || watch.Elapsed.TotalSeconds > limits.GenerationSeconds)
                 {
-                    throw SchedulingErrors.Dependency("GENERATION_LIMIT_REACHED");
+                    throw new ServiceUnavailableException(FailureReasons.GenerationLimitReached);
                 }
 
                 if (chosen.Contains(index))
@@ -189,7 +189,7 @@ public static class ScheduleGenerator
                 {
                     SchedulingRules.Overlaps(schedule);
                 }
-                catch (BusinessException)
+                catch (VairasBaseException)
                 {
                     continue;
                 }

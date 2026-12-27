@@ -218,7 +218,7 @@ public sealed class PostgresTests
                         default
                     )
                 )!
-                .Code,
+                .Reason.Code,
             Is.EqualTo("IDEMPOTENCY_KEY_REUSED")
         );
         Assert.That(
@@ -226,7 +226,7 @@ public sealed class PostgresTests
                 .ThrowsBusinessAsync(async () =>
                     await s.CreateAsync(w.Practical(start), LessonKind.Practical, op, w.Actor, default)
                 )!
-                .Code,
+                .Reason.Code,
             Is.EqualTo("IDEMPOTENCY_KEY_REUSED")
         );
         Assert.That((await s.GetAsync(w.School, created.LessonId, w.Actor, default)).Reason, Is.EqualTo(reason));

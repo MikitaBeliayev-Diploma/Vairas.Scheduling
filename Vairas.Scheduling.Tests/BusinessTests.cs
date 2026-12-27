@@ -33,7 +33,7 @@ public sealed class BusinessTests
                 default
             )
         );
-        Assert.That(error!.Code, Is.EqualTo("IDEMPOTENCY_KEY_REUSED"));
+        Assert.That(error!.Reason.Code, Is.EqualTo("IDEMPOTENCY_KEY_REUSED"));
         var get = await service.GetAsync(w.School, lesson.LessonId, w.Actor, default);
         Assert.That(get, Is.EqualTo(lesson));
         var moved = await service.RescheduleAsync(
@@ -130,7 +130,7 @@ public sealed class BusinessTests
                     default
                 )
             );
-            Assert.That((error.HttpStatus(), error.Code), Is.EqualTo((400, "VALIDATION_FAILED")), code);
+            Assert.That((error.HttpStatus(), error.Reason.Code), Is.EqualTo((400, "VALIDATION_FAILED")), code);
         }
         Assert.That(
             w.Store.Rows.OfType<SchedulingRuleVersion>()
@@ -234,7 +234,7 @@ public sealed class BusinessTests
                 default
             )
         );
-        Assert.That(error!.Code, Is.EqualTo("ROSTER_CHANGED"));
+        Assert.That(error!.Reason.Code, Is.EqualTo("ROSTER_CHANGED"));
     }
 
     [Test]
@@ -251,14 +251,14 @@ public sealed class BusinessTests
         var unsubmitted = Business.ThrowsBusinessAsync(async () =>
             await s.GenerateAsync(w.School, draft.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
         );
-        Assert.That(unsubmitted.Code, Is.EqualTo("REQUEST_NOT_SUBMITTED"));
+        Assert.That(unsubmitted.Reason.Code, Is.EqualTo("REQUEST_NOT_SUBMITTED"));
         Assert.That(unsubmitted.HttpStatus(), Is.EqualTo(409));
         Assert.That(
             Business
                 .ThrowsBusinessAsync(async () =>
                     await s.ConfirmAsync(w.School, draft.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
                 )
-                .Code,
+                .Reason.Code,
             Is.EqualTo("REQUEST_NOT_SUBMITTED")
         );
         Assert.That(w.Store.Rows.OfType<CandidateLesson>(), Is.Empty);
@@ -753,6 +753,6 @@ public sealed class BusinessTests
                 default
             )
         );
-        Assert.That(error!.Code, Is.EqualTo("GENERATION_LIMIT_REACHED"));
+        Assert.That(error!.Reason.Code, Is.EqualTo("GENERATION_LIMIT_REACHED"));
     }
 }

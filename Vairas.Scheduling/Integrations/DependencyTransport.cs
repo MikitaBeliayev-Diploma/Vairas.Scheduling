@@ -49,35 +49,35 @@ public sealed class DependencyTransport(
             using var response = await factory.CreateClient("dependencies").SendAsync(request, ct);
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
-                throw SchedulingErrors.Missing();
+                throw new NotFoundException(FailureReasons.NotFound);
             }
 
             if (response.StatusCode == HttpStatusCode.Forbidden)
             {
-                throw SchedulingErrors.Denied();
+                throw new ForbiddenException(FailureReasons.AccessDenied);
             }
 
             if (response.StatusCode == HttpStatusCode.Unauthorized)
             {
                 if (userToken is not null)
                 {
-                    throw new UnauthorizedException("SESSION_INVALID", "The user session is invalid.");
+                    throw new UnauthorizedException(FailureReasons.SessionInvalid);
                 }
 
-                throw SchedulingErrors.Dependency();
+                throw new ServiceUnavailableException(FailureReasons.DependencyUnavailable);
             }
             // A business refusal of the owning service (400, 409, 422) is a definite answer, not an outage: its stable code
             // is kept so the person is told why. Owner codes never identify another school's data.
             if ((int)response.StatusCode is 400 or 409 or 422 && await RefusalCode(response, ct) is { } code)
             {
                 throw response.StatusCode == HttpStatusCode.Conflict
-                    ? new ConflictException(code)
-                    : new UnprocessableEntityException(code);
+                    ? new ConflictException(FailureReasons.ReportedByOwner(code))
+                    : new UnprocessableEntityException(FailureReasons.ReportedByOwner(code));
             }
 
             if (!response.IsSuccessStatusCode)
             {
-                throw SchedulingErrors.Dependency();
+                throw new ServiceUnavailableException(FailureReasons.DependencyUnavailable);
             }
 
             return await response.Content.ReadFromJsonAsync<T>(
@@ -86,14 +86,14 @@ public sealed class DependencyTransport(
                     Converters = { new JsonStringEnumConverter() },
                 },
                 ct
-            ) ?? throw SchedulingErrors.Dependency();
+            ) ?? throw new ServiceUnavailableException(FailureReasons.DependencyUnavailable);
         }
         catch (Exception e)
             when (e is HttpRequestException or JsonException
                 || e is OperationCanceledException && !ct.IsCancellationRequested
             )
         {
-            throw SchedulingErrors.Dependency();
+            throw new ServiceUnavailableException(FailureReasons.DependencyUnavailable);
         }
     }
 

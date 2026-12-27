@@ -110,7 +110,7 @@ public sealed class LessonReasonTests
                     default
                 )
             );
-            Assert.That(error!.Code, Is.EqualTo("IDEMPOTENCY_KEY_REUSED"));
+            Assert.That(error!.Reason.Code, Is.EqualTo("IDEMPOTENCY_KEY_REUSED"));
         }
         var plain = Guid.NewGuid();
         var other = await s.CreateAsync(
@@ -133,7 +133,7 @@ public sealed class LessonReasonTests
                 default
             )
         );
-        Assert.That(reused!.Code, Is.EqualTo("IDEMPOTENCY_KEY_REUSED"));
+        Assert.That(reused!.Reason.Code, Is.EqualTo("IDEMPOTENCY_KEY_REUSED"));
         Assert.That(w.Store.Rows.OfType<Lesson>().Count(), Is.EqualTo(2));
     }
 
@@ -225,7 +225,7 @@ public sealed class LessonReasonTests
             var error = Business.ThrowsBusinessAsync(async () =>
                 await s.CreateAsync(request, kind, Guid.NewGuid(), w.Actor, default)
             );
-            Assert.That((error.HttpStatus(), error.Code), Is.EqualTo((400, "VALIDATION_FAILED")));
+            Assert.That((error.HttpStatus(), error.Reason.Code), Is.EqualTo((400, "VALIDATION_FAILED")));
         }
         Assert.That(w.Store.Rows.OfType<Lesson>(), Is.Empty);
         Assert.That(w.Store.Rows.OfType<SchedulingOperation>(), Is.Empty);
@@ -294,7 +294,7 @@ public sealed class LessonReasonTests
                         default
                     )
                 )
-                .Code,
+                .Reason.Code,
             Is.EqualTo("REQUIREMENT_NOT_APPLICABLE")
         );
     }
@@ -333,7 +333,7 @@ public sealed class LessonReasonTests
                 default
             )
         );
-        Assert.That(vehicle!.Code, Is.EqualTo("RESOURCE_UNAVAILABLE"));
+        Assert.That(vehicle!.Reason.Code, Is.EqualTo("RESOURCE_UNAVAILABLE"));
         Assert.That(w.Store.Rows.OfType<Lesson>(), Is.Empty);
         w.VehicleEligible = true;
         var existing = await s.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
@@ -387,7 +387,7 @@ public sealed class LessonReasonTests
                         default
                     )
                 )!
-                .Code,
+                .Reason.Code,
             Is.EqualTo("IDEMPOTENCY_KEY_REUSED")
         );
     }
@@ -429,7 +429,7 @@ public sealed class LessonReasonTests
                         default
                     )
                 )!
-                .Code,
+                .Reason.Code,
             Is.EqualTo("ACCESS_DENIED")
         );
         w.Admin = true;
@@ -460,7 +460,7 @@ public sealed class LessonReasonTests
                 default
             )
         );
-        Assert.That((rejected.HttpStatus(), rejected.Code), Is.EqualTo((422, "REQUIREMENT_NOT_APPLICABLE")));
+        Assert.That((rejected.HttpStatus(), rejected.Reason.Code), Is.EqualTo((422, "REQUIREMENT_NOT_APPLICABLE")));
         Assert.That(w.Store.Rows.OfType<Lesson>(), Is.Empty);
         Assert.That(w.Store.Rows.OfType<SchedulingOperation>(), Is.Empty);
         w.RequirementOutstanding = true;

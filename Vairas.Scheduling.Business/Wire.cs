@@ -16,5 +16,6 @@ public static class Wire
     public static string Save<T>(T value) => JsonSerializer.Serialize(value, Json);
 
     public static T Read<T>(string value) =>
-        JsonSerializer.Deserialize<T>(value, Json) ?? throw SchedulingErrors.Dependency("INVALID_STORED_OUTCOME");
+        JsonSerializer.Deserialize<T>(value, Json)
+        ?? throw new ServiceUnavailableException(FailureReasons.InvalidStoredOutcome);
 }

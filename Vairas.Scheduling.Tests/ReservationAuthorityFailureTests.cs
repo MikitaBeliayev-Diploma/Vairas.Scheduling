@@ -22,6 +22,6 @@ public sealed class ReservationAuthorityFailureTests
                 default
             )
         );
-        Assert.That(error!.Code, Is.EqualTo("RESERVATION_AUTHORITY_UNAVAILABLE"));
+        Assert.That(error!.Reason.Code, Is.EqualTo("RESERVATION_AUTHORITY_UNAVAILABLE"));
     }
 }

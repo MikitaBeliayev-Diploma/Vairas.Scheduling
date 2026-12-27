@@ -79,7 +79,7 @@ public sealed class GateTests
                 default
             )
         );
-        Assert.That(error.Code, Is.EqualTo("RESOURCE_UNAVAILABLE"));
+        Assert.That(error.Reason.Code, Is.EqualTo("RESOURCE_UNAVAILABLE"));
     }
 
     [Test]
@@ -143,7 +143,7 @@ public sealed class GateTests
         var error = Business.ThrowsBusinessAsync(async () =>
             await w.Gates.TransitionAsync(w.School, op, "commit", default)
         );
-        Assert.That(error.Code, Is.EqualTo("IDENTITY_CHANGED"));
+        Assert.That(error.Reason.Code, Is.EqualTo("IDENTITY_CHANGED"));
         Assert.That(error.HttpStatus(), Is.EqualTo(409));
         Assert.That(
             w.Store.Rows.OfType<LessonParticipant>().Single(x => x.EnrollmentId == w.Enrollment).StudentId,

@@ -18,7 +18,7 @@ public static class RecurrenceExpander
                 && (r.Weekdays.Length == 0 || r.Weekdays.Any(d => d is < 1 or > 7))
         )
         {
-            throw SchedulingErrors.Invalid("INVALID_RECURRENCE");
+            throw new BadRequestException(FailureReasons.InvalidRecurrence);
         }
 
         var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Vilnius");
@@ -44,13 +44,13 @@ public static class RecurrenceExpander
             var local = day.ToDateTime(r.LocalStartTime, DateTimeKind.Unspecified);
             if (zone.IsInvalidTime(local) || zone.IsAmbiguousTime(local))
             {
-                throw SchedulingErrors.Invalid("AMBIGUOUS_RECURRENCE_TIME");
+                throw new BadRequestException(FailureReasons.AmbiguousRecurrenceTime);
             }
 
             result.Add(new(TimeZoneInfo.ConvertTimeToUtc(local, zone)));
             if (result.Count > cap)
             {
-                throw SchedulingErrors.Invalid("PLANNING_LIMIT_EXCEEDED");
+                throw new BadRequestException(FailureReasons.PlanningLimitExceeded);
             }
 
             if (result.Count == r.OccurrenceCount)
@@ -64,7 +64,7 @@ public static class RecurrenceExpander
             || r.EndsOn is DateOnly until && until.DayNumber - r.StartsOn.DayNumber >= horizon
         )
         {
-            throw SchedulingErrors.Invalid("PLANNING_HORIZON_EXCEEDED");
+            throw new BadRequestException(FailureReasons.PlanningHorizonExceeded);
         }
 
         return result;

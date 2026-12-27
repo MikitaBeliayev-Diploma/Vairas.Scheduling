@@ -23,7 +23,7 @@ public sealed class ExceptionHandlingTests
     {
         var translated = DatabaseExceptionTranslator.Translate(new DbUpdateConcurrencyException());
         Assert.That(translated, Is.TypeOf<ConflictException>());
-        Assert.That(((BusinessException)translated!).Code, Is.EqualTo("REVISION_CONFLICT"));
+        Assert.That(((VairasBaseException)translated!).Reason.Code, Is.EqualTo("REVISION_CONFLICT"));
     }
 
     [TestCase(PostgresErrorCodes.UniqueViolation, "scheduling_operation_pkey")]
@@ -34,7 +34,7 @@ public sealed class ExceptionHandlingTests
         var translated = DatabaseExceptionTranslator.Translate(original);
         Assert.That(translated, Is.TypeOf<ConflictException>());
         Assert.That(
-            ((BusinessException)translated!).Code,
+            ((VairasBaseException)translated!).Reason.Code,
             Is.EqualTo(
                 state == PostgresErrorCodes.ExclusionViolation ? "RESOURCE_UNAVAILABLE" : "RELATIONSHIP_CONFLICT"
             )
@@ -49,7 +49,7 @@ public sealed class ExceptionHandlingTests
     {
         var translated = DatabaseExceptionTranslator.Translate(Postgres(state));
         Assert.That(translated, Is.TypeOf<ServiceUnavailableException>());
-        Assert.That(((BusinessException)translated!).Code, Is.EqualTo("RETRY_REQUIRED"));
+        Assert.That(((VairasBaseException)translated!).Reason.Code, Is.EqualTo("RETRY_REQUIRED"));
     }
 
     [TestCase(PostgresErrorCodes.UniqueViolation)]
@@ -62,13 +62,13 @@ public sealed class ExceptionHandlingTests
         Assert.That(translated, Is.TypeOf<PersistenceFailureException>());
         var failure = (PersistenceFailureException)translated!;
         Assert.That((failure.SqlState, failure.Constraint), Is.EqualTo((state, "operation_resolution_time")));
-        Assert.That(translated, Is.Not.InstanceOf<BusinessException>());
+        Assert.That(translated, Is.Not.InstanceOf<VairasBaseException>());
     }
 
     [Test]
     public void Business_exceptions_and_cancellation_pass_through_untranslated()
     {
-        Assert.That(DatabaseExceptionTranslator.Translate(new NotFoundException("NOT_FOUND")), Is.Null);
+        Assert.That(DatabaseExceptionTranslator.Translate(new NotFoundException(FailureReasons.NotFound)), Is.Null);
         Assert.That(DatabaseExceptionTranslator.Translate(new OperationCanceledException()), Is.Null);
         Assert.That(DatabaseExceptionTranslator.Translate(new InvalidOperationException()), Is.Null);
     }
@@ -91,24 +91,24 @@ public sealed class ExceptionHandlingTests
 
     [TestCaseSource(nameof(Categories))]
     public async Task Each_application_category_maps_to_its_http_status_with_the_existing_code(
-        (BusinessException Exception, int Status) item
+        (VairasBaseException Exception, int Status) item
     )
     {
         var (status, body) = await Handle(item.Exception);
         Assert.That(status, Is.EqualTo(item.Status));
-        Assert.That(body, Does.Contain("\"code\":\"" + item.Exception.Code + "\""));
+        Assert.That(body, Does.Contain("\"code\":\"" + item.Exception.Reason.Code + "\""));
     }
 
-    private static IEnumerable<(BusinessException, int)> Categories() =>
+    private static IEnumerable<(VairasBaseException, int)> Categories() =>
         [
-            (new BadRequestException("VALIDATION_FAILED"), 400),
-            (new UnauthorizedException("SESSION_INVALID"), 401),
-            (new ForbiddenException("ACCESS_DENIED"), 403),
-            (new NotFoundException("NOT_FOUND"), 404),
-            (new ConflictException("REVISION_CONFLICT"), 409),
-            (new UnprocessableEntityException("ASSESSMENT_NOT_READY"), 422),
-            (new ServiceUnavailableException("DEPENDENCY_UNAVAILABLE"), 503),
-            (new OperationPendingException("RECONCILIATION_PENDING"), 202),
+            (new BadRequestException(FailureReasons.ValidationFailed), 400),
+            (new UnauthorizedException(FailureReasons.SessionInvalid), 401),
+            (new ForbiddenException(FailureReasons.AccessDenied), 403),
+            (new NotFoundException(FailureReasons.NotFound), 404),
+            (new ConflictException(FailureReasons.RevisionConflict), 409),
+            (new UnprocessableEntityException(FailureReasons.AssessmentNotReady), 422),
+            (new ServiceUnavailableException(FailureReasons.DependencyUnavailable), 503),
+            (new OperationPendingException(FailureReasons.ReconciliationPending), 202),
         ];
 
     [Test]

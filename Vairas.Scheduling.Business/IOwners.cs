@@ -11,7 +11,7 @@ public interface IOwners
     Task<Vairas.ConfirmedActions.LessonAuthorization> AuthorizeActionAsync(
         Vairas.ConfirmedActions.LessonAuthorizationQuery query,
         CancellationToken ct
-    ) => throw SchedulingErrors.Dependency("CONFIRMED_ACTIONS_NOT_CONFIGURED");
+    ) => throw new ServiceUnavailableException(FailureReasons.ConfirmedActionsNotConfigured);
 
     /// <param name="allocating">False when an existing lesson is only read or completed: an identity hold blocks new allocations, not those.</param>
     Task<SchoolSnapshot> SchoolAsync(
@@ -32,7 +32,7 @@ public interface IOwners
         LessonKind kind,
         SchedulingActor actor,
         CancellationToken ct
-    ) => throw SchedulingErrors.Dependency("TRAINING_REQUIREMENT_UNAVAILABLE");
+    ) => throw new ServiceUnavailableException(FailureReasons.TrainingRequirementUnavailable);
     Task<DateTimeOffset> ConfirmAsync(SchedulingActor actor, Guid operation, string fingerprint, CancellationToken ct);
     Task ConfirmRuleScopeAsync(SchoolRuleRequest request, SchedulingActor actor, CancellationToken ct);
 
@@ -42,5 +42,5 @@ public interface IOwners
 
     /// <summary>Resolve a global user's role identifiers for deactivation reconciliation (User Management, profiles.binding.read).</summary>
     Task<UserRoleProfiles> UserProfilesAsync(Guid user, CancellationToken ct) =>
-        throw SchedulingErrors.Dependency("USER_PROFILES_UNAVAILABLE");
+        throw new ServiceUnavailableException(FailureReasons.UserProfilesUnavailable);
 }

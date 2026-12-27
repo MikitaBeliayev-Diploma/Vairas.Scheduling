@@ -170,7 +170,7 @@ public sealed class LessonsController(ISchedulingService service, ISchedulingAct
         {
             null or "mine" => Ok(await service.MyLessonsAsync(schoolId, from, to, actor, ct)),
             "school" => Ok(await service.SchoolLessonsAsync(schoolId, from, to, actor, ct)),
-            _ => throw SchedulingErrors.Invalid(),
+            _ => throw new BadRequestException(FailureReasons.ValidationFailed),
         };
     }
 
@@ -210,7 +210,7 @@ public sealed class LessonsController(ISchedulingService service, ISchedulingAct
     {
         if (durationMinutes is < 1 or > 1440)
         {
-            throw SchedulingErrors.Invalid();
+            throw new BadRequestException(FailureReasons.ValidationFailed);
         }
 
         return Ok(

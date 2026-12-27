@@ -46,7 +46,7 @@ public sealed partial class SchedulingService : IConfirmedLessonService
             || LessonActions.Hash(current.SourceRevisions) != LessonActions.Hash(action.SourceRevisions)
         )
         {
-            throw SchedulingErrors.Conflict("PREVIEW_STALE");
+            throw new ConflictException(FailureReasons.PreviewStale);
         }
     }
 
@@ -58,7 +58,7 @@ public sealed partial class SchedulingService : IConfirmedLessonService
     {
         if (!options.ConfirmedLessonActionsEnabled)
         {
-            throw SchedulingErrors.Dependency("LESSON_ACTIONS_DISABLED");
+            throw new ServiceUnavailableException(FailureReasons.LessonActionsDisabled);
         }
 
         LessonActions.Validate(action);
@@ -72,7 +72,7 @@ public sealed partial class SchedulingService : IConfirmedLessonService
             || action.Arguments.GetProperty("schoolId").GetGuid() != b.SchoolId
         )
         {
-            throw SchedulingErrors.Denied();
+            throw new ForbiddenException(FailureReasons.AccessDenied);
         }
 
         actor = actor with { ConfirmedAction = action };
@@ -98,12 +98,12 @@ public sealed partial class SchedulingService : IConfirmedLessonService
                 b.Kind == "Booking" ? 201 : 200
             );
         }
-        catch (BusinessException error)
+        catch (VairasBaseException error)
             when (error is not (ServiceUnavailableException or OperationPendingException)
-                && error.Code != "IDEMPOTENCY_KEY_REUSED"
+                && error.Reason != FailureReasons.IdempotencyKeyReused
             )
         {
-            return await ResolveConfirmedAsync(action, ct, error.Code);
+            return await ResolveConfirmedAsync(action, ct, error.Reason.Code);
         }
     }
 
@@ -118,7 +118,7 @@ public sealed partial class SchedulingService : IConfirmedLessonService
         var authorization = await owners.AuthorizeActionAsync(new(action, true), ct);
         if (!authorization.Allowed || authorization.ConfirmedAt is null)
         {
-            throw SchedulingErrors.Denied();
+            throw new ForbiddenException(FailureReasons.AccessDenied);
         }
 
         var actor = new SchedulingActor(
@@ -146,14 +146,14 @@ public sealed partial class SchedulingService : IConfirmedLessonService
         {
             if (saved.ActorUserId != b.UserId || saved.Fingerprint != fingerprint)
             {
-                throw SchedulingErrors.Conflict("IDEMPOTENCY_KEY_REUSED");
+                throw new ConflictException(FailureReasons.IdempotencyKeyReused);
             }
 
             if (saved.Status == OperationStatus.Committed)
             {
                 if (saved.UserConfirmedAt is null)
                 {
-                    throw SchedulingErrors.Dependency("CONFIRMATION_EVIDENCE_UNAVAILABLE");
+                    throw new ServiceUnavailableException(FailureReasons.ConfirmationEvidenceUnavailable);
                 }
 
                 var result = Wire.Read<LessonResponse>(saved.ResultJson);

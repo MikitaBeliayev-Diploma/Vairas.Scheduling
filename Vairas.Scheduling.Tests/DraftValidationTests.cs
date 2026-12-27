@@ -30,7 +30,7 @@ public sealed class DraftValidationTests
         var error = Business.ThrowsBusinessAsync(async () =>
             await w.Service.DraftAsync(null, inputs, Guid.NewGuid(), w.Actor, default)
         );
-        Assert.That(error!.Code, Is.EqualTo("ACCESS_DENIED"));
+        Assert.That(error!.Reason.Code, Is.EqualTo("ACCESS_DENIED"));
         Assert.That(w.Store.Rows.OfType<SchedulingRequest>(), Is.Empty);
     }
 
@@ -59,7 +59,7 @@ public sealed class DraftValidationTests
         var error = Business.ThrowsBusinessAsync(async () =>
             await w.Service.SubmitAsync(w.School, draft.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
         );
-        Assert.That(error!.Code, Is.EqualTo("DRAFT_INCOMPLETE"));
+        Assert.That(error!.Reason.Code, Is.EqualTo("DRAFT_INCOMPLETE"));
         var fixedDraft = await w.Service.DraftAsync(
             draft.RequestId,
             w.Inputs with
@@ -84,7 +84,7 @@ public sealed class DraftValidationTests
                 .ThrowsBusinessAsync(async () =>
                     await s.GenerateAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
                 )!
-                .Code,
+                .Reason.Code,
             Is.EqualTo("REQUEST_NOT_SUBMITTED")
         );
         await s.SubmitAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default);
@@ -94,7 +94,7 @@ public sealed class DraftValidationTests
                 .ThrowsBusinessAsync(async () =>
                     await s.GenerateAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
                 )!
-                .Code,
+                .Reason.Code,
             Is.EqualTo("REQUEST_STALE")
         );
         Assert.That(
@@ -102,7 +102,7 @@ public sealed class DraftValidationTests
                 .ThrowsBusinessAsync(async () =>
                     await s.ConfirmAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
                 )!
-                .Code,
+                .Reason.Code,
             Is.EqualTo("REQUEST_STALE")
         );
     }
@@ -147,7 +147,7 @@ public sealed class DraftValidationTests
                 default
             )
         );
-        Assert.That(error!.Code, Is.EqualTo("ACCESS_DENIED"));
+        Assert.That(error!.Reason.Code, Is.EqualTo("ACCESS_DENIED"));
         Assert.That(w.Store.Rows.OfType<SchedulingRequest>(), Is.Empty);
     }
 
@@ -156,7 +156,7 @@ public sealed class DraftValidationTests
     {
         // AC-007 / AC-009: a category that does not match the programme is named when the draft is saved, not at submission.
         var w = new TestWorld();
-        w.PlanRefusal = new UnprocessableEntityException("CATEGORY_MISMATCH");
+        w.PlanRefusal = new UnprocessableEntityException(FailureReasons.ReportedByOwner("CATEGORY_MISMATCH"));
         var saved = await w.Service.DraftAsync(null, w.Inputs, Guid.NewGuid(), w.Actor, default);
         Assert.That(saved.Status, Is.EqualTo(RequestStatus.Draft));
         Assert.That(saved.MissingItems, Is.EqualTo(new[] { "Planning:CATEGORY_MISMATCH" }));
@@ -178,7 +178,7 @@ public sealed class DraftValidationTests
         Assert.That(corrected.MissingItems, Is.Empty);
         // A problem named at save time is advice: once the owner accepts the plan, the same draft can be submitted, and the
         // submitted request no longer shows it.
-        w.PlanRefusal = new UnprocessableEntityException("CATEGORY_MISMATCH");
+        w.PlanRefusal = new UnprocessableEntityException(FailureReasons.ReportedByOwner("CATEGORY_MISMATCH"));
         var again = await w.Service.DraftAsync(
             saved.RequestId,
             w.Inputs with
@@ -259,8 +259,8 @@ public sealed class DraftValidationTests
                 default
             )
         );
-        Assert.That(refused.Code, Is.EqualTo("PLANNING_HORIZON_EXCEEDED"));
-        w.PlanRefusal = new ForbiddenException("ACCESS_DENIED");
+        Assert.That(refused.Reason.Code, Is.EqualTo("PLANNING_HORIZON_EXCEEDED"));
+        w.PlanRefusal = new ForbiddenException(FailureReasons.AccessDenied);
         var notEligible = await w.Service.DraftAsync(null, w.Inputs, Guid.NewGuid(), w.Actor, default);
         Assert.That(notEligible.MissingItems, Is.EqualTo(new[] { "Planning:ENROLLMENT_NOT_ELIGIBLE" }));
         Assert.That(w.Store.Rows.OfType<Lesson>(), Is.Empty);

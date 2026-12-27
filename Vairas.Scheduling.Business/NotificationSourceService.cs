@@ -10,7 +10,7 @@ public sealed class NotificationSourceService(ISchedulingStore store) : INotific
         SchedulingRules.Id(lesson);
         await using var session = await store.OpenAsync(school, false, ct);
         var row = await session.FindAsync<Lesson>(x => x.SchoolId == school && x.Id == lesson, ct)
-            ?? throw SchedulingErrors.Missing();
+            ?? throw new NotFoundException(FailureReasons.NotFound);
         var enrollments =
             row.Kind == LessonKind.Practical
                 ? new[] { row.EnrollmentId!.Value }

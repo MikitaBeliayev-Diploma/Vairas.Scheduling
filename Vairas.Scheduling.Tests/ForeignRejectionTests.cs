@@ -59,7 +59,7 @@ public sealed class ForeignRejectionTests
         var overlap = new TestWorld();
         await Foreign(overlap, Slot);
         async Task<string> Code(TestWorld w, Func<Task> act) =>
-            Business.ThrowsBusinessAsync(async () => await act())!.Code;
+            Business.ThrowsBusinessAsync(async () => await act())!.Reason.Code;
         Assert.That(
             await Code(foreign, () =>
                 foreign.Service.CreateAsync(

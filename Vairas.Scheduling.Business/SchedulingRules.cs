@@ -15,7 +15,7 @@ public static class SchedulingRules
     {
         if (id == Guid.Empty)
         {
-            throw SchedulingErrors.Invalid();
+            throw new BadRequestException(FailureReasons.ValidationFailed);
         }
     }
 
@@ -23,7 +23,7 @@ public static class SchedulingRules
     {
         if (revision < 1)
         {
-            throw SchedulingErrors.Invalid();
+            throw new BadRequestException(FailureReasons.ValidationFailed);
         }
     }
 
@@ -31,7 +31,7 @@ public static class SchedulingRules
     {
         if (string.IsNullOrWhiteSpace(value) || value.Length > 500)
         {
-            throw SchedulingErrors.Invalid();
+            throw new BadRequestException(FailureReasons.ValidationFailed);
         }
     }
 
@@ -44,7 +44,7 @@ public static class SchedulingRules
         _ = kind;
         if (reason is { Length: > MaximumReasonLength })
         {
-            throw SchedulingErrors.Invalid();
+            throw new BadRequestException(FailureReasons.ValidationFailed);
         }
 
         return value with
@@ -57,12 +57,12 @@ public static class SchedulingRules
     {
         if (from.Ticks % 10 != 0 || to.Ticks % 10 != 0)
         {
-            throw SchedulingErrors.Invalid("TIMESTAMP_PRECISION_UNSUPPORTED");
+            throw new BadRequestException(FailureReasons.TimestampPrecisionUnsupported);
         }
 
         if (from >= to || from.Offset != TimeSpan.Zero || to.Offset != TimeSpan.Zero)
         {
-            throw SchedulingErrors.Invalid();
+            throw new BadRequestException(FailureReasons.ValidationFailed);
         }
 
         var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Vilnius");
@@ -71,7 +71,7 @@ public static class SchedulingRules
             != DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(to, zone).DateTime)
         )
         {
-            throw SchedulingErrors.Invalid("CROSS_MIDNIGHT_SESSION");
+            throw new BadRequestException(FailureReasons.CrossMidnightSession);
         }
     }
 
@@ -83,7 +83,7 @@ public static class SchedulingRules
         Interval(value.StartsAt, value.EndsAt);
         if (string.IsNullOrWhiteSpace(value.Category) || value.Category.Length > 16)
         {
-            throw SchedulingErrors.Invalid();
+            throw new BadRequestException(FailureReasons.ValidationFailed);
         }
 
         if (kind == LessonKind.Practical)
@@ -95,7 +95,7 @@ public static class SchedulingRules
                 || value.GroupId is not null
             )
             {
-                throw SchedulingErrors.Invalid();
+                throw new BadRequestException(FailureReasons.ValidationFailed);
             }
 
             Id(enrollment);
@@ -110,7 +110,7 @@ public static class SchedulingRules
             || value.VehicleId is not null
         )
         {
-            throw SchedulingErrors.Invalid();
+            throw new BadRequestException(FailureReasons.ValidationFailed);
         }
     }
 
@@ -120,17 +120,17 @@ public static class SchedulingRules
         Id(actor.IdentityId);
         if (actor.ValidUntil <= now)
         {
-            throw SchedulingErrors.Dependency("AUTHORIZATION_EXPIRED");
+            throw new ServiceUnavailableException(FailureReasons.AuthorizationExpired);
         }
 
         if (actor.Channel is not ("Web" or "MCP"))
         {
-            throw SchedulingErrors.Denied();
+            throw new ForbiddenException(FailureReasons.AccessDenied);
         }
 
         if (actor.Channel == "MCP" && (string.IsNullOrWhiteSpace(actor.Workload) || actor.ConfirmationId is null))
         {
-            throw new UnprocessableEntityException("CONFIRMATION_REQUIRED");
+            throw new UnprocessableEntityException(FailureReasons.ConfirmationRequired);
         }
     }
 
@@ -156,12 +156,12 @@ public static class SchedulingRules
             || s.ValidUntil <= now
         )
         {
-            throw SchedulingErrors.Dependency("INVALID_OWNER_EVIDENCE");
+            throw new ServiceUnavailableException(FailureReasons.InvalidOwnerEvidence);
         }
 
         if (!s.Allowed)
         {
-            throw SchedulingErrors.Denied();
+            throw new ForbiddenException(FailureReasons.AccessDenied);
         }
 
         if (
@@ -176,7 +176,7 @@ public static class SchedulingRules
             )
         )
         {
-            throw SchedulingErrors.Dependency("INVALID_ROSTER");
+            throw new ServiceUnavailableException(FailureReasons.InvalidRoster);
         }
 
         foreach (var p in s.Participants)
@@ -332,7 +332,7 @@ public static class SchedulingRules
                 || a.StudentIds.Intersect(b.StudentIds).Any()
             )
             {
-                throw SchedulingErrors.Conflict("RESOURCE_UNAVAILABLE");
+                throw new ConflictException(FailureReasons.ResourceUnavailable);
             }
         }
     }
@@ -341,20 +341,20 @@ public static class SchedulingRules
     /// Foreign-school sessions are only minimal learner availability facts (AC-019/AC-083/AC-091). A hard rule rejection that
     /// disappears when they are removed is reported as the same generic <c>RESOURCE_UNAVAILABLE</c> as an overlap, so the
     /// response never reveals whether a foreign lesson overlaps, adjoins or merely adds daily minutes. Rejections the
-    /// school's own sessions explain keep <paramref name="ownCode"/>. The own-only evaluation always runs on rejection so
+    /// school's own sessions explain keep <paramref name="ownReason"/>. The own-only evaluation always runs on rejection so
     /// its cost does not depend on whether foreign sessions exist.
     /// </summary>
-    public static string RejectionCode(
+    public static FailureReason RejectionReason(
         Guid school,
         IReadOnlyList<Session> sessions,
         IReadOnlyList<RuleVersion> rules,
-        string ownCode
+        FailureReason ownReason
     )
     {
         var own = new SchedulingRuleEngine().Evaluate(
             new(school, sessions.Where(x => x.SchoolId == school).ToArray(), rules, true, true, true)
         );
-        return own.CanCommit ? "RESOURCE_UNAVAILABLE" : ownCode;
+        return own.CanCommit ? FailureReasons.ResourceUnavailable : ownReason;
     }
 
     public static (DateTimeOffset From, DateTimeOffset To) AccountingWindow(

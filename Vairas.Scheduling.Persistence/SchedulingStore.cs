@@ -84,7 +84,7 @@ public sealed class SchedulingStore(IDbContextFactory<SchedulingDbContext> facto
                 is null
             )
             {
-                throw SchedulingErrors.Conflict("RESOURCE_UNAVAILABLE");
+                throw new ConflictException(FailureReasons.ResourceUnavailable);
             }
         }
 

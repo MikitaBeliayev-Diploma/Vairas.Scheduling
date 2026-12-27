@@ -95,7 +95,7 @@ public sealed class SideChannelTimingTests
             {
                 await s.CreateAsync(w.Practical(slot), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
             }
-            catch (BusinessException e) when (e.Code == "RESOURCE_UNAVAILABLE")
+            catch (VairasBaseException e) when (e.Reason.Code == "RESOURCE_UNAVAILABLE")
             {
                 return;
             }

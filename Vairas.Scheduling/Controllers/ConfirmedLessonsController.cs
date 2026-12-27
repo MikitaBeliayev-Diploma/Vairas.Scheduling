@@ -40,7 +40,7 @@ public sealed class ConfirmedLessonsController(IConfirmedLessonService service, 
             || action.Binding.Kind != kind
         )
         {
-            throw SchedulingErrors.Denied();
+            throw new ForbiddenException(FailureReasons.AccessDenied);
         }
 
         var receipt = await service.ExecuteConfirmedAsync(action, await actors.CreateAsync(HttpContext, ct), ct);
@@ -53,7 +53,7 @@ public sealed class ConfirmedLessonsController(IConfirmedLessonService service, 
     {
         if (User.FindFirstValue("sub") != "mcp-server")
         {
-            throw SchedulingErrors.Denied();
+            throw new ForbiddenException(FailureReasons.AccessDenied);
         }
 
         return Ok(await service.ResolveConfirmedAsync(action, ct));

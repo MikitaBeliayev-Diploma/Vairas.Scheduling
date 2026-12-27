@@ -349,7 +349,7 @@ public sealed class StoredFormatTests
         Assert.Multiple(() =>
         {
             Assert.That(first, Is.TypeOf<ConflictException>());
-            Assert.That(first.Code, Is.EqualTo("REVISION_CONFLICT"));
+            Assert.That(first.Reason.Code, Is.EqualTo("REVISION_CONFLICT"));
             Assert.That(
                 (stored.Status, stored.HttpStatus, stored.OutcomeCode, stored.ResultJson, stored.Reason),
                 Is.EqualTo((OperationStatus.Rejected, 409, "REVISION_CONFLICT", "{}", "Stale"))
@@ -361,7 +361,7 @@ public sealed class StoredFormatTests
                 )
             );
             Assert.That(again, Is.TypeOf<ConflictException>());
-            Assert.That(again.Code, Is.EqualTo("REVISION_CONFLICT"));
+            Assert.That(again.Reason.Code, Is.EqualTo("REVISION_CONFLICT"));
         });
     }
 

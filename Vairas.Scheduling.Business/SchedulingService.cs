@@ -43,12 +43,12 @@ public sealed partial class SchedulingService(
                 || !vehicle.GateSupported
             )
             {
-                throw SchedulingErrors.Dependency("VEHICLE_GATE_REQUIRED");
+                throw new ServiceUnavailableException(FailureReasons.VehicleGateRequired);
             }
 
             if (!vehicle.Eligible)
             {
-                throw SchedulingErrors.Conflict("RESOURCE_UNAVAILABLE");
+                throw new ConflictException(FailureReasons.ResourceUnavailable);
             }
         }
         SchedulingRules.Fresh(actor, clock.GetUtcNow());
@@ -74,7 +74,7 @@ public sealed partial class SchedulingService(
         var row = await s.FindAsync<SchoolBarrier>(x => x.SchoolId == snapshot.SchoolId, ct);
         if (row is not null && (row.PendingOperationId is not null || row.RevisionFloor > snapshot.SchoolRevision))
         {
-            throw SchedulingErrors.Dependency("ELIGIBILITY_RECONCILIATION_PENDING");
+            throw new ServiceUnavailableException(FailureReasons.EligibilityReconciliationPending);
         }
     }
 
@@ -107,7 +107,7 @@ public sealed partial class SchedulingService(
             || access.ValidUntil <= clock.GetUtcNow()
         )
         {
-            throw SchedulingErrors.Missing();
+            throw new NotFoundException(FailureReasons.NotFound);
         }
 
         var allowed = action switch
@@ -119,18 +119,18 @@ public sealed partial class SchedulingService(
         };
         if (!allowed)
         {
-            throw SchedulingErrors.Denied();
+            throw new ForbiddenException(FailureReasons.AccessDenied);
         }
 
         var fingerprint = SchedulingRules.Fingerprint(action, school, target, payload, actor);
         if (saved.Fingerprint != fingerprint || saved.ActorUserId != actor.UserId)
         {
-            throw SchedulingErrors.Conflict("IDEMPOTENCY_KEY_REUSED");
+            throw new ConflictException(FailureReasons.IdempotencyKeyReused);
         }
 
         if (saved.Status == OperationStatus.Committed && actor.Channel == "MCP" && saved.UserConfirmedAt is null)
         {
-            throw SchedulingErrors.Dependency("CONFIRMATION_EVIDENCE_UNAVAILABLE");
+            throw new ServiceUnavailableException(FailureReasons.ConfirmationEvidenceUnavailable);
         }
 
         return (true, Replay<T>(saved, fingerprint, actor));
@@ -160,7 +160,7 @@ public sealed partial class SchedulingService(
             SchedulingRules.Fresh(actor, clock.GetUtcNow());
             if (snapshot.ValidUntil <= clock.GetUtcNow())
             {
-                throw SchedulingErrors.Dependency("AUTHORIZATION_EXPIRED");
+                throw new ServiceUnavailableException(FailureReasons.AuthorizationExpired);
             }
 
             await Barrier(s, snapshot, ct);
@@ -230,7 +230,7 @@ public sealed partial class SchedulingService(
             SchedulingRules.Fresh(actor, clock.GetUtcNow());
             if (snapshot.ValidUntil <= clock.GetUtcNow())
             {
-                throw SchedulingErrors.Dependency("AUTHORIZATION_EXPIRED");
+                throw new ServiceUnavailableException(FailureReasons.AuthorizationExpired);
             }
 
             if (actor.ConfirmedAction is not null)
@@ -241,9 +241,9 @@ public sealed partial class SchedulingService(
             await s.CommitAsync(ct);
             return result;
         }
-        catch (BusinessException error)
+        catch (VairasBaseException error)
             when (error is not (ServiceUnavailableException or OperationPendingException)
-                && error.Code != "IDEMPOTENCY_KEY_REUSED"
+                && error.Reason != FailureReasons.IdempotencyKeyReused
             )
         {
             // The failed transaction is disposed/rolled back before recording a stable rejection.
@@ -267,7 +267,7 @@ public sealed partial class SchedulingService(
                     StartedAt = clock.GetUtcNow(),
                     FinishedAt = clock.GetUtcNow(),
                     Status = OperationStatus.Rejected,
-                    OutcomeCode = error.Code,
+                    OutcomeCode = error.Reason.Code,
                     HttpStatus = SchedulingErrors.OutcomeStatus(error),
                     ResultJson = "{}",
                 }
@@ -311,7 +311,7 @@ public sealed partial class SchedulingService(
     {
         if (saved.Fingerprint != fingerprint || saved.ActorUserId != actor.UserId)
         {
-            throw SchedulingErrors.Conflict("IDEMPOTENCY_KEY_REUSED");
+            throw new ConflictException(FailureReasons.IdempotencyKeyReused);
         }
 
         if (saved.Status == OperationStatus.Rejected)
@@ -321,7 +321,7 @@ public sealed partial class SchedulingService(
 
         if (saved.Status != OperationStatus.Committed)
         {
-            throw new OperationPendingException("RECONCILIATION_PENDING");
+            throw new OperationPendingException(FailureReasons.ReconciliationPending);
         }
 
         return Wire.Read<T>(saved.ResultJson);
@@ -342,14 +342,14 @@ public sealed partial class SchedulingService(
                 || access.ValidUntil <= clock.GetUtcNow()
             )
             {
-                throw SchedulingErrors.Missing();
+                throw new NotFoundException(FailureReasons.NotFound);
             }
 
             SchedulingRules.Fresh(actor, clock.GetUtcNow());
         }
         await using var s = await store.OpenAsync(school, false, ct);
         return await s.FindAsync<Lesson>(x => x.Id == id && x.SchoolId == school, ct)
-            ?? throw SchedulingErrors.Missing();
+            ?? throw new NotFoundException(FailureReasons.NotFound);
     }
 
     /// <param name="reserving">False when a past physical interval is recorded: a vehicle blocked after the lesson took place does not undo the fact.</param>
@@ -382,13 +382,13 @@ public sealed partial class SchedulingService(
         var result = new SchedulingRuleEngine().Evaluate(new(school, resulting, rules, true, true, true));
         if (!result.CanCommit && result.Problems.Any(x => x.Code.Contains("UNVERIFIED", StringComparison.Ordinal)))
         {
-            throw SchedulingErrors.Dependency("RULE_VERIFICATION_REQUIRED");
+            throw new ServiceUnavailableException(FailureReasons.RuleVerificationRequired);
         }
 
         if (!result.CanCommit)
         {
-            throw SchedulingErrors.Conflict(
-                SchedulingRules.RejectionCode(school, resulting, rules, "BUSINESS_RULE_REJECTED")
+            throw new ConflictException(
+                SchedulingRules.RejectionReason(school, resulting, rules, FailureReasons.BusinessRuleRejected)
             );
         }
 
@@ -401,7 +401,7 @@ public sealed partial class SchedulingService(
             await s.GuardVehicleAsync(school, vehicle, ct);
             if ((await s.ListAsync<VehicleBlock>(x => x.VehicleId == vehicle && x.Status == "Active", ct)).Count > 0)
             {
-                throw SchedulingErrors.Conflict("RESOURCE_UNAVAILABLE");
+                throw new ConflictException(FailureReasons.ResourceUnavailable);
             }
         }
         foreach (var rule in ReservationClaimFactory.Evidence(operation, result.AppliedRules ?? []))
@@ -512,7 +512,7 @@ public sealed partial class SchedulingService(
         var snapshot = await Authorize(request, kind, actor, ct);
         if (!snapshot.Administrator)
         {
-            throw SchedulingErrors.Denied();
+            throw new ForbiddenException(FailureReasons.AccessDenied);
         }
 
         await RequireOutstandingRequirement(request, kind, actor, snapshot, ct);
@@ -583,7 +583,7 @@ public sealed partial class SchedulingService(
                 || evidence.ValidUntil <= clock.GetUtcNow()
             )
             {
-                throw SchedulingErrors.Dependency("INVALID_REQUIREMENT_EVIDENCE");
+                throw new ServiceUnavailableException(FailureReasons.InvalidRequirementEvidence);
             }
 
             if (evidence.Outstanding)
@@ -594,7 +594,7 @@ public sealed partial class SchedulingService(
         }
         if (!outstanding)
         {
-            throw new UnprocessableEntityException("REQUIREMENT_NOT_APPLICABLE");
+            throw new UnprocessableEntityException(FailureReasons.RequirementNotApplicable);
         }
     }
 
@@ -638,7 +638,7 @@ public sealed partial class SchedulingService(
         }
         catch (ForbiddenException)
         {
-            throw SchedulingErrors.Missing();
+            throw new NotFoundException(FailureReasons.NotFound);
         }
         await using var s = await store.OpenAsync(school, false, ct);
         await Barrier(s, snapshot, ct);
@@ -667,7 +667,7 @@ public sealed partial class SchedulingService(
         var snapshot = await Authorize(input, old.Kind, actor, ct);
         if (!snapshot.Administrator)
         {
-            throw SchedulingErrors.Denied();
+            throw new ForbiddenException(FailureReasons.AccessDenied);
         }
 
         return await Execute(
@@ -681,10 +681,10 @@ public sealed partial class SchedulingService(
             async (s, now) =>
             {
                 var lesson = await s.FindAsync<Lesson>(x => x.Id == id && x.SchoolId == school, ct)
-                    ?? throw SchedulingErrors.Missing();
+                    ?? throw new NotFoundException(FailureReasons.NotFound);
                 if (lesson.Revision != request.ExpectedVersion || lesson.Status != LessonStatus.Scheduled)
                 {
-                    throw SchedulingErrors.Conflict();
+                    throw new ConflictException(FailureReasons.RevisionConflict);
                 }
 
                 var changed = Build(input, lesson.Kind, snapshot, now);
@@ -723,7 +723,7 @@ public sealed partial class SchedulingService(
                     )
                 )
                 {
-                    throw SchedulingErrors.Conflict("ROSTER_CHANGED");
+                    throw new ConflictException(FailureReasons.RosterChanged);
                 }
 
                 foreach (var claim in ReservationClaimFactory.ForLesson(lesson, participants, operation, now))
@@ -758,7 +758,8 @@ public sealed partial class SchedulingService(
         // Releasing a booking needs only school administrator authority, never the participants' current eligibility:
         // otherwise a lesson of a deactivated student or teacher could never be cancelled.
         var old = await Read(school, id, ct, actor);
-        var snapshot = await AdministratorAccess(school, actor, ct) ?? throw SchedulingErrors.Denied();
+        var snapshot = await AdministratorAccess(school, actor, ct)
+            ?? throw new ForbiddenException(FailureReasons.AccessDenied);
         return await Execute(
             school,
             operation,
@@ -770,10 +771,10 @@ public sealed partial class SchedulingService(
             async (s, now) =>
             {
                 var row = await s.FindAsync<Lesson>(x => x.Id == id && x.SchoolId == school, ct)
-                    ?? throw SchedulingErrors.Missing();
+                    ?? throw new NotFoundException(FailureReasons.NotFound);
                 if (row.Revision != request.ExpectedVersion || row.Status != LessonStatus.Scheduled)
                 {
-                    throw SchedulingErrors.Conflict();
+                    throw new ConflictException(FailureReasons.RevisionConflict);
                 }
 
                 s.Add(LessonRevisionPolicy.BeginMaterialChange(row, request.ExpectedVersion, operation, now));
@@ -874,14 +875,14 @@ public sealed partial class SchedulingService(
         SchedulingRules.Interval(from, to);
         if (to > clock.GetUtcNow())
         {
-            throw SchedulingErrors.Invalid("FUTURE_ACTUAL_INTERVAL");
+            throw new BadRequestException(FailureReasons.FutureActualInterval);
         }
 
         var old = await Read(school, id, ct, actor);
         var snapshot = await Authorize(SchedulingRules.Input(old), old.Kind, actor, ct, false, false);
         if (reason is null ? actor.TeacherId != old.TeacherId : !snapshot.CanCorrect)
         {
-            throw SchedulingErrors.Denied();
+            throw new ForbiddenException(FailureReasons.AccessDenied);
         }
 
         var factualInput = SchedulingRules.Input(old) with { StartsAt = from, EndsAt = to };
@@ -892,7 +893,7 @@ public sealed partial class SchedulingService(
             || factualSnapshot.MembershipRevision != snapshot.MembershipRevision
         )
         {
-            throw SchedulingErrors.Conflict("SOURCE_STALE");
+            throw new ConflictException(FailureReasons.SourceStale);
         }
 
         return await Execute(
@@ -912,13 +913,13 @@ public sealed partial class SchedulingService(
             async (s, now) =>
             {
                 var row = await s.FindAsync<Lesson>(x => x.Id == id && x.SchoolId == school, ct)
-                    ?? throw SchedulingErrors.Missing();
+                    ?? throw new NotFoundException(FailureReasons.NotFound);
                 if (
                     row.Revision != version
                     || row.Status != (reason is null ? LessonStatus.Scheduled : LessonStatus.Completed)
                 )
                 {
-                    throw SchedulingErrors.Conflict();
+                    throw new ConflictException(FailureReasons.RevisionConflict);
                 }
 
                 if (row.ActualStart == from && row.ActualEnd == to)
@@ -990,14 +991,14 @@ public sealed partial class SchedulingService(
         var access = await owners.AccessAsync(school, actor, ct);
         if (!access.Allowed || access.ActingUserId != actor.UserId || access.ValidUntil <= clock.GetUtcNow())
         {
-            throw SchedulingErrors.Denied();
+            throw new ForbiddenException(FailureReasons.AccessDenied);
         }
 
         await using var s = await store.OpenAsync(school, false, ct);
         var x = await s.FindAsync<SchedulingOperation>(
             x => x.SchoolId == school && x.Id == id && (x.ActorUserId == actor.UserId || access.Administrator),
             ct
-        ) ?? throw SchedulingErrors.Missing();
+        ) ?? throw new NotFoundException(FailureReasons.NotFound);
         var lessons = (await s.ListAsync<ReservationClaim>(c => c.OperationId == id && c.LessonId != null, ct))
             .Select(c => c.LessonId!.Value)
             .Concat(x.ResultLessonId is Guid result ? [result] : [])

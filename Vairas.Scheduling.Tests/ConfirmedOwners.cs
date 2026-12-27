@@ -64,7 +64,7 @@ internal sealed class ConfirmedOwners(TestWorld fixture) : IOwners
     {
         if (!Permission)
         {
-            throw new UnprocessableEntityException("CONFIRMATION_INVALID");
+            throw new UnprocessableEntityException(FailureReasons.ConfirmationInvalid);
         }
 
         return actor.ConfirmedAction is null

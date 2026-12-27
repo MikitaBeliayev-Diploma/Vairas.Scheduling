@@ -19,7 +19,7 @@ public sealed class ReservationAuthority(string connection) : IReservationAuthor
     {
         if (string.IsNullOrWhiteSpace(connection))
         {
-            throw SchedulingErrors.Dependency("RESERVATION_AUTHORITY_UNAVAILABLE");
+            throw new ServiceUnavailableException(FailureReasons.ReservationAuthorityUnavailable);
         }
         // AC-096: any failure to read the cross-school authority (connection, credentials, permissions) fails closed as a
         // non-disclosing 503; the caller's transaction is rolled back and nothing is allocated.
@@ -32,7 +32,7 @@ public sealed class ReservationAuthority(string connection) : IReservationAuthor
                 && !ct.IsCancellationRequested
             )
         {
-            throw SchedulingErrors.Dependency("RESERVATION_AUTHORITY_UNAVAILABLE");
+            throw new ServiceUnavailableException(FailureReasons.ReservationAuthorityUnavailable);
         }
     }
 

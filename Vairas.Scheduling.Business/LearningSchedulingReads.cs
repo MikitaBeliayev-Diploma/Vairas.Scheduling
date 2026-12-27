@@ -16,7 +16,7 @@ public sealed class LearningSchedulingReads(ISchedulingStore store) : ILearningS
             || request.EnrollmentIds.Length + request.GroupIds.Length > 200
         )
         {
-            throw SchedulingErrors.Invalid();
+            throw new BadRequestException(FailureReasons.ValidationFailed);
         }
 
         await using var s = await store.OpenAsync(request.SchoolId, false, ct);
@@ -32,7 +32,7 @@ public sealed class LearningSchedulingReads(ISchedulingStore store) : ILearningS
         );
         if (lessons.Count > 5000)
         {
-            throw SchedulingErrors.Invalid("ALLOCATION_QUERY_LIMIT");
+            throw new BadRequestException(FailureReasons.AllocationQueryLimit);
         }
 
         return new(
@@ -58,7 +58,7 @@ public sealed class LearningSchedulingReads(ISchedulingStore store) : ILearningS
         SchedulingRules.Id(appointment);
         await using var s = await store.OpenAsync(school, false, ct);
         var row = await s.FindAsync<AssessmentAppointment>(x => x.SchoolId == school && x.Id == appointment, ct)
-            ?? throw SchedulingErrors.Missing();
+            ?? throw new NotFoundException(FailureReasons.NotFound);
         return new(
             school,
             row.EnrollmentId,

@@ -26,7 +26,7 @@ public sealed class SchedulingActorFactory(
             || sid == Guid.Empty
         )
         {
-            throw new UnauthorizedException("INVALID_IDENTITY");
+            throw new UnauthorizedException(FailureReasons.InvalidIdentity);
         }
 
         var start = clock.GetUtcNow();
@@ -39,18 +39,18 @@ public sealed class SchedulingActorFactory(
         );
         if (session.IdentityId != identity || session.SessionId != sid || session.ValidUntil <= clock.GetUtcNow())
         {
-            throw SchedulingErrors.Dependency("INVALID_SESSION_EVIDENCE");
+            throw new ServiceUnavailableException(FailureReasons.InvalidSessionEvidence);
         }
 
         if (!session.Active)
         {
-            throw new UnauthorizedException("SESSION_INVALID");
+            throw new UnauthorizedException(FailureReasons.SessionInvalid);
         }
 
         var header = http.Request.Headers.Authorization.ToString();
         if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
         {
-            throw new UnauthorizedException("AUTHENTICATION_REQUIRED");
+            throw new UnauthorizedException(FailureReasons.AuthenticationRequired);
         }
 
         var profile = Vairas.Delegation.ReadPreviewDelegation.Marked(auth.Principal)
@@ -70,7 +70,7 @@ public sealed class SchedulingActorFactory(
             );
         if (profile.UserId == Guid.Empty || profile.Status != "Active")
         {
-            throw SchedulingErrors.Denied();
+            throw new ForbiddenException(FailureReasons.AccessDenied);
         }
 
         var until = session.ValidUntil < start.AddSeconds(30) ? session.ValidUntil : start.AddSeconds(30);
@@ -78,7 +78,7 @@ public sealed class SchedulingActorFactory(
         var executionBinding = execution ? Vairas.ConfirmedActions.LessonActions.Parse(auth.Principal, 2) : null;
         if (executionBinding is not null && executionBinding.UserId != profile.UserId)
         {
-            throw SchedulingErrors.Denied();
+            throw new ForbiddenException(FailureReasons.AccessDenied);
         }
 
         if (executionBinding is not null && long.TryParse(auth.Principal.FindFirstValue("exp"), out var tokenExpiry))

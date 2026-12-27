@@ -22,7 +22,7 @@ public sealed class GateService(
         SchedulingRules.Id(r.VehicleId);
         if (r.Reason is not ("Maintenance" or "Deactivation") || r.ConflictPolicy != "RejectIfFutureBookings")
         {
-            throw SchedulingErrors.Invalid();
+            throw new BadRequestException(FailureReasons.ValidationFailed);
         }
 
         var fingerprint = Hash(new { workload, r });
@@ -102,7 +102,7 @@ public sealed class GateService(
     {
         if (prior.Fingerprint != fingerprint)
         {
-            throw SchedulingErrors.Conflict("COMMAND_PAYLOAD_MISMATCH");
+            throw new ConflictException(FailureReasons.CommandPayloadMismatch);
         }
 
         return Wire.Read<BlockOutcome>(prior.ResultJson) with
@@ -115,7 +115,7 @@ public sealed class GateService(
     {
         await using var s = await store.OpenAsync(school, false, ct);
         var row = await s.FindAsync<GateCommand>(x => x.SchoolId == school && x.Id == operation, ct)
-            ?? throw SchedulingErrors.Missing();
+            ?? throw new NotFoundException(FailureReasons.NotFound);
         return Wire.Read<BlockOutcome>(row.ResultJson);
     }
 
@@ -129,7 +129,7 @@ public sealed class GateService(
         SchedulingRules.Id(r.ReleaseOperationId);
         if (r.ReleaseOperationId == r.OperationId || r.Reason is not ("Reactivated" or "CompensateFailedTransition"))
         {
-            throw SchedulingErrors.Invalid();
+            throw new BadRequestException(FailureReasons.ValidationFailed);
         }
 
         var fingerprint = Hash(
@@ -150,7 +150,7 @@ public sealed class GateService(
         var row = await s.FindAsync<VehicleBlock>(
             x => x.Id == block && x.SchoolId == r.SchoolId && x.OperationId == r.OperationId,
             ct
-        ) ?? throw SchedulingErrors.Missing();
+        ) ?? throw new NotFoundException(FailureReasons.NotFound);
         await s.GuardVehicleAsync(r.SchoolId, row.VehicleId, ct);
         row.Status = "Released";
         var result = new BlockOutcome(r.OperationId, row.VehicleId, "Released", clock.GetUtcNow(), row.Id);
@@ -208,7 +208,7 @@ public sealed class GateService(
             || r.TargetKind is not ("School" or "Branch" or "Group" or "Enrollment" or "Membership" or "Teacher")
         )
         {
-            throw SchedulingErrors.Invalid();
+            throw new BadRequestException(FailureReasons.ValidationFailed);
         }
 
         var hash = Hash(r);
@@ -218,7 +218,7 @@ public sealed class GateService(
         {
             if (prior.Fingerprint != hash)
             {
-                throw SchedulingErrors.Conflict("COMMAND_PAYLOAD_MISMATCH");
+                throw new ConflictException(FailureReasons.CommandPayloadMismatch);
             }
 
             return Outcome(prior);
@@ -226,7 +226,7 @@ public sealed class GateService(
         var barrier = await s.FindAsync<SchoolBarrier>(x => x.SchoolId == r.SchoolId, ct);
         if (barrier is not null && (barrier.PendingOperationId is not null || barrier.RevisionFloor > r.BeforeRevision))
         {
-            throw SchedulingErrors.Conflict("ELIGIBILITY_TRANSITION_CONFLICT");
+            throw new ConflictException(FailureReasons.EligibilityTransitionConflict);
         }
 
         var lessons = await s.ListAsync<Lesson>(
@@ -247,7 +247,7 @@ public sealed class GateService(
                     && claims.Any(x => x.ResourceKey == resource && x.ResourceKind == r.ResourceKind)
             )
             {
-                throw SchedulingErrors.Conflict("FUTURE_LESSONS_EXIST");
+                throw new ConflictException(FailureReasons.FutureLessonsExist);
             }
         }
         if (r.Rosters.Length > 0)
@@ -259,7 +259,7 @@ public sealed class GateService(
                 || affected.Any(x => x.StartsAt < r.EffectiveFrom)
             )
             {
-                throw SchedulingErrors.Conflict("ROSTER_IMPACTS_CHANGED");
+                throw new ConflictException(FailureReasons.RosterImpactsChanged);
             }
 
             var incoming = new List<Vairas.Scheduling.Domain.Rules.Session>();
@@ -274,7 +274,7 @@ public sealed class GateService(
                     || delta.Participants.Select(x => x.EnrollmentId).Distinct().Count() != delta.Participants.Length
                 )
                 {
-                    throw SchedulingErrors.Conflict("ROSTER_CHANGED");
+                    throw new ConflictException(FailureReasons.RosterChanged);
                 }
 
                 incoming.Add(SchedulingRules.Session(lesson, delta.Participants.Select(x => x.StudentId).ToArray()));
@@ -300,7 +300,7 @@ public sealed class GateService(
                     .CanCommit
             )
             {
-                throw SchedulingErrors.Conflict("BUSINESS_RULE_REJECTED");
+                throw new ConflictException(FailureReasons.BusinessRuleRejected);
             }
         }
         s.Add(
@@ -388,7 +388,7 @@ public sealed class GateService(
     {
         if (decision is not ("commit" or "abort"))
         {
-            throw SchedulingErrors.Invalid();
+            throw new BadRequestException(FailureReasons.ValidationFailed);
         }
         // No remote call is performed while holding a Scheduling database lock.
         var proof = await schoolAuthority.DecisionAsync(school, operation, ct);
@@ -421,7 +421,7 @@ public sealed class GateService(
         }
         if (row is null)
         {
-            throw SchedulingErrors.Missing();
+            throw new NotFoundException(FailureReasons.NotFound);
         }
 
         if (row.Status != "Prepared")
@@ -437,7 +437,7 @@ public sealed class GateService(
             || proof.AfterRevision != row.AfterRevision
         )
         {
-            throw SchedulingErrors.Dependency("INVALID_SCHOOL_DECISION");
+            throw new ServiceUnavailableException(FailureReasons.InvalidSchoolDecision);
         }
 
         if (
@@ -446,7 +446,7 @@ public sealed class GateService(
                 : proof.LocalApplied || proof.State != "Aborted"
         )
         {
-            throw SchedulingErrors.Conflict("SCHOOL_DECISION_NOT_FINAL");
+            throw new ConflictException(FailureReasons.SchoolDecisionNotFinal);
         }
 
         var request = Wire.Read<SchoolTransitionRequest>(row.PayloadJson);
@@ -454,7 +454,7 @@ public sealed class GateService(
         foreach (var delta in request.Rosters)
         {
             var lesson = await s.FindAsync<Lesson>(x => x.Id == delta.LessonId && x.SchoolId == school, ct)
-                ?? throw SchedulingErrors.Missing();
+                ?? throw new NotFoundException(FailureReasons.NotFound);
             if (decision == "commit")
             {
                 s.Add(LessonRevisionPolicy.BeginMaterialChange(lesson, delta.ExpectedRevision, operation, now));
@@ -484,7 +484,7 @@ public sealed class GateService(
                     {
                         if (current.StudentId != p.StudentId)
                         {
-                            throw SchedulingErrors.Conflict("IDENTITY_CHANGED");
+                            throw new ConflictException(FailureReasons.IdentityChanged);
                         }
 
                         current.IsActive = true;
@@ -529,16 +529,16 @@ public sealed class GateService(
         }
         row.Status = decision == "commit" ? "Committed" : "Aborted";
         var barrier = await s.FindAsync<SchoolBarrier>(x => x.SchoolId == school, ct)
-            ?? throw SchedulingErrors.Dependency();
+            ?? throw new ServiceUnavailableException(FailureReasons.DependencyUnavailable);
         if (barrier.PendingOperationId != operation)
         {
-            throw SchedulingErrors.Conflict();
+            throw new ConflictException(FailureReasons.RevisionConflict);
         }
 
         barrier.PendingOperationId = null;
         barrier.RevisionFloor = decision == "commit" ? row.AfterRevision : row.BeforeRevision;
         var op = await s.FindAsync<SchedulingOperation>(x => x.Id == operation, ct)
-            ?? throw SchedulingErrors.Dependency();
+            ?? throw new ServiceUnavailableException(FailureReasons.DependencyUnavailable);
         op.Status = decision == "commit" ? OperationStatus.Committed : OperationStatus.Rejected;
         op.FinishedAt = now;
         op.OutcomeCode = row.Status;
@@ -553,7 +553,7 @@ public sealed class GateService(
         await using var s = await store.OpenAsync(school, false, ct);
         return Outcome(
             await s.FindAsync<SchoolTransition>(x => x.SchoolId == school && x.Id == operation, ct)
-                ?? throw SchedulingErrors.Missing()
+                ?? throw new NotFoundException(FailureReasons.NotFound)
         );
     }
 }

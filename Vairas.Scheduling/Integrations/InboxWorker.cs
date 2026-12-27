@@ -27,7 +27,7 @@ public sealed class InboxWorker(
     {
         if (body.ToMemory().Length > 16384)
         {
-            throw SchedulingErrors.Invalid("INVALID_EVENT");
+            throw new BadRequestException(FailureReasons.InvalidEvent);
         }
 
         try
@@ -48,7 +48,7 @@ public sealed class InboxWorker(
                 || revision < 1
             )
             {
-                throw SchedulingErrors.Invalid("INVALID_EVENT");
+                throw new BadRequestException(FailureReasons.InvalidEvent);
             }
 
             var occurred = DateTimeOffset.Parse(
@@ -73,7 +73,7 @@ public sealed class InboxWorker(
                         or ArgumentNullException
             )
         {
-            throw SchedulingErrors.Invalid("INVALID_EVENT");
+            throw new BadRequestException(FailureReasons.InvalidEvent);
         }
     }
 
@@ -143,7 +143,7 @@ public sealed class InboxWorker(
             }
             catch (Exception e) when (!args.CancellationToken.IsCancellationRequested)
             {
-                var code = e is BusinessException s ? s.Code : e.GetType().Name;
+                var code = e is VairasBaseException s ? s.Reason.Code : e.GetType().Name;
                 logger.LogWarning(
                     "Scheduling inbox event deferred: {Code}; delivery {DeliveryCount}",
                     code,

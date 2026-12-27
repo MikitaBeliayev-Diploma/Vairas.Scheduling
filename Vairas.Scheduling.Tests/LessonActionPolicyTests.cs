@@ -228,7 +228,7 @@ public sealed class LessonActionPolicyTests
         var error = Business.ThrowsBusinessAsync(async () =>
             await off.ExecuteConfirmedAsync(new(Binding(), Arguments, Sources), w.Actor, default)
         );
-        Assert.That(error!.Code, Is.EqualTo("LESSON_ACTIONS_DISABLED"));
+        Assert.That(error!.Reason.Code, Is.EqualTo("LESSON_ACTIONS_DISABLED"));
     }
 
     [TestCase("web-channel")]

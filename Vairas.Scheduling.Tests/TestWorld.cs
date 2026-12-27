@@ -37,7 +37,7 @@ internal sealed class TestWorld : IOwners, IReservationAuthority, ISchoolTransit
     public SchoolDecision? Decision;
     public Participant[] Participants;
     public LearningPlan? PlanOverride;
-    public BusinessException? PlanRefusal { get; set; }
+    public VairasBaseException? PlanRefusal { get; set; }
 
     public TestWorld()
     {
@@ -239,7 +239,7 @@ internal sealed class TestWorld : IOwners, IReservationAuthority, ISchoolTransit
         new[] { d.EnrollmentIds, d.GroupIds, d.TeacherIds, d.VehicleIds }.Any(ids =>
             ids?.Any(ForeignReferences.Contains) == true
         )
-            ? throw SchedulingErrors.Denied()
+            ? throw new ForbiddenException(FailureReasons.AccessDenied)
             : Task.FromResult(
                 (d.TeacherIds ?? []).Any(EndedTeachers.Contains)
                     ? new[] { "Planning:TEACHER_NOT_CURRENT" }
@@ -249,14 +249,14 @@ internal sealed class TestWorld : IOwners, IReservationAuthority, ISchoolTransit
     public UserRoleProfiles? Profiles = null;
 
     public Task<UserRoleProfiles> UserProfilesAsync(Guid user, CancellationToken ct) =>
-        Task.FromResult(Profiles ?? throw SchedulingErrors.Missing());
+        Task.FromResult(Profiles ?? throw new NotFoundException(FailureReasons.NotFound));
 
     public LessonReviewService Reviews => new(Store, this, this, Clock);
 
     public Task RequireOwnershipAsync(Guid school, Guid vehicle, CancellationToken ct) => Task.CompletedTask;
 
     public Task<SchoolDecision> DecisionAsync(Guid school, Guid operation, CancellationToken ct) =>
-        Task.FromResult(Decision ?? throw SchedulingErrors.Dependency());
+        Task.FromResult(Decision ?? throw new ServiceUnavailableException(FailureReasons.DependencyUnavailable));
 
     public Task<IReadOnlyList<Session>> ReadAsync(
         Guid school,

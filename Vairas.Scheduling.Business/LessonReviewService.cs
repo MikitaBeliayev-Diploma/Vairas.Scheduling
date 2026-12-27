@@ -29,7 +29,7 @@ public sealed class LessonReviewService(
             || message.Fingerprint is not { Length: 64 }
         )
         {
-            throw SchedulingErrors.Invalid("INVALID_EVENT");
+            throw new BadRequestException(FailureReasons.InvalidEvent);
         }
 
         await using (var read = await store.OpenAsync(Guid.Empty, false, ct))
@@ -39,18 +39,18 @@ public sealed class LessonReviewService(
             {
                 return prior.Fingerprint == message.Fingerprint
                     ? new(prior.Outcome, prior.ReviewsRaised)
-                    : throw SchedulingErrors.Conflict("EVENT_ID_REUSED");
+                    : throw new ConflictException(FailureReasons.EventIdReused);
             }
         }
         var user = await owners.UserProfilesAsync(message.UserId, ct);
         if (user.UserId != message.UserId)
         {
-            throw SchedulingErrors.Dependency("INVALID_USER_EVIDENCE");
+            throw new ServiceUnavailableException(FailureReasons.InvalidUserEvidence);
         }
 
         if (user.Revision < message.UserRevision)
         {
-            throw SchedulingErrors.Dependency("OWNER_REVISION_NOT_VISIBLE");
+            throw new ServiceUnavailableException(FailureReasons.OwnerRevisionNotVisible);
         }
 
         var raised = 0;
@@ -177,18 +177,18 @@ public sealed class LessonReviewService(
         var note = request.Note?.Trim() ?? "";
         if (note.Length is < 1 or > 500)
         {
-            throw SchedulingErrors.Invalid();
+            throw new BadRequestException(FailureReasons.ValidationFailed);
         }
 
         await Administrator(school, actor, ct);
         await using var s = await store.OpenAsync(school, true, ct);
         var row = await s.FindAsync<LessonReview>(x => x.Id == review && x.SchoolId == school, ct)
-            ?? throw SchedulingErrors.Missing();
+            ?? throw new NotFoundException(FailureReasons.NotFound);
         if (row.ResolvedAt is not null)
         {
             return row.ResolvedByUserId == actor.UserId && row.ResolutionNote == note
                 ? Dto(row)
-                : throw SchedulingErrors.Conflict("REVIEW_ALREADY_RESOLVED");
+                : throw new ConflictException(FailureReasons.ReviewAlreadyResolved);
         }
 
         row.ResolvedAt = SchedulingRules.NotBefore(clock.GetUtcNow(), row.RaisedAt);
@@ -211,7 +211,7 @@ public sealed class LessonReviewService(
             || access.ValidUntil <= now
         )
         {
-            throw SchedulingErrors.Denied();
+            throw new ForbiddenException(FailureReasons.AccessDenied);
         }
     }
 

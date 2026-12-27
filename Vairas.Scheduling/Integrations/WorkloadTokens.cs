@@ -49,7 +49,7 @@ public sealed class WorkloadTokens(IHttpClientFactory factory, IOptions<Dependen
             using var response = await factory.CreateClient("dependencies").SendAsync(request, ct);
             if (!response.IsSuccessStatusCode)
             {
-                throw SchedulingErrors.Dependency();
+                throw new ServiceUnavailableException(FailureReasons.DependencyUnavailable);
             }
 
             var value = await response.Content.ReadFromJsonAsync<Token>(ct);
@@ -60,7 +60,7 @@ public sealed class WorkloadTokens(IHttpClientFactory factory, IOptions<Dependen
                 || value.ExpiresIn <= 30
             )
             {
-                throw SchedulingErrors.Dependency();
+                throw new ServiceUnavailableException(FailureReasons.DependencyUnavailable);
             }
 
             token = value.AccessToken;
@@ -72,7 +72,7 @@ public sealed class WorkloadTokens(IHttpClientFactory factory, IOptions<Dependen
                 || e is OperationCanceledException && !ct.IsCancellationRequested
             )
         {
-            throw SchedulingErrors.Dependency();
+            throw new ServiceUnavailableException(FailureReasons.DependencyUnavailable);
         }
         finally
         {
