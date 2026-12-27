@@ -157,7 +157,7 @@ public sealed class PostgresTests
     {
         await using var db = pg.OwnerDb();
         await db.Database.MigrateAsync();
-        Assert.That((await db.Database.GetAppliedMigrationsAsync()).Count(), Is.EqualTo(8));
+        Assert.That((await db.Database.GetAppliedMigrationsAsync()).Count(), Is.EqualTo(9));
         Assert.That(
             await PostgresFixture.Scalar(pg.Owner, "SELECT relrowsecurity FROM pg_class WHERE relname='lesson_review'"),
             Is.True

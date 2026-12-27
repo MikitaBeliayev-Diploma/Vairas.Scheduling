@@ -111,11 +111,11 @@ internal sealed class PostgresFixture : IAsyncDisposable
         };
 
     public SchedulingDbContext OwnerDb() =>
-        new(new DbContextOptionsBuilder<SchedulingDbContext>().UseScheduling(Owner).Options);
+        new(new DbContextOptionsBuilder<SchedulingDbContext>().UseNpgsql(Owner).Options);
 
     /// <summary>A context of the runtime role, as a request of the service has it.</summary>
     public SchedulingDbContext RuntimeDb() =>
-        new(new DbContextOptionsBuilder<SchedulingDbContext>().UseScheduling(Runtime).Options);
+        new(new DbContextOptionsBuilder<SchedulingDbContext>().UseNpgsql(Runtime).Options);
 
     public ReservationAuthority Reader => new(Authority);
 

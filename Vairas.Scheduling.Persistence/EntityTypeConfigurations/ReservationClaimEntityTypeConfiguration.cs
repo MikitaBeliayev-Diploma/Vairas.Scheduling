@@ -25,11 +25,7 @@ public sealed class ReservationClaimEntityTypeConfiguration : IEntityTypeConfigu
         builder.Property(x => x.ResourceKey).IsRequired();
         builder.Property(x => x.StartsAt).HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(x => x.EndsAt).HasColumnType("timestamp with time zone").IsRequired();
-        builder
-            .Property(x => x.Status)
-            .HasColumnType("reservation_status")
-            .IsRequired()
-            .HasDefaultValue(ReservationStatus.Active);
+        builder.Property(x => x.Status).HasConversion<string>().IsRequired().HasDefaultValue(ReservationStatus.Active);
         builder.Property(x => x.CreatedAt).HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(x => x.ReleasedAt).HasColumnType("timestamp with time zone");
         builder.HasIndex(x => new

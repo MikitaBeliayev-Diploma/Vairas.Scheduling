@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using Vairas.Scheduling.Persistence;
+using Vairas.Scheduling.Persistence.DataAccess;
 
 #nullable disable
 
@@ -20,12 +20,6 @@ namespace Vairas.Scheduling.Persistence.Migrations
                 .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "lesson_kind", new[] { "Practical", "Theory" });
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "lesson_status", new[] { "Cancelled", "Completed", "NoShow", "Scheduled" });
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "operation_status", new[] { "Committed", "Pending", "ReconciliationPending", "Rejected" });
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "recurrence_frequency", new[] { "Daily", "Weekly" });
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "request_status", new[] { "Confirmed", "Draft", "Infeasible", "Ready", "Rejected", "Stale", "Submitted", "Superseded" });
-            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "reservation_status", new[] { "Active", "Released" });
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "btree_gist");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
@@ -62,8 +56,9 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("enrollment_id");
 
-                    b.Property<LessonKind>("Kind")
-                        .HasColumnType("lesson_kind")
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
                         .HasColumnName("kind");
 
                     b.Property<Guid?>("OutstandingRequirementId")
@@ -93,10 +88,11 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("starts_at");
 
-                    b.Property<LessonStatus>("Status")
+                    b.Property<string>("Status")
+                        .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("lesson_status")
-                        .HasDefaultValue(LessonStatus.Scheduled)
+                        .HasColumnType("text")
+                        .HasDefaultValue("Scheduled")
                         .HasColumnName("status");
 
                     b.Property<Guid>("StudentId")
@@ -150,8 +146,9 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("group_id");
 
-                    b.Property<LessonKind>("Kind")
-                        .HasColumnType("lesson_kind")
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
                         .HasColumnName("kind");
 
                     b.Property<Guid>("RequestId")
@@ -351,8 +348,9 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("group_membership_revision");
 
-                    b.Property<LessonKind>("Kind")
-                        .HasColumnType("lesson_kind")
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
                         .HasColumnName("kind");
 
                     b.Property<string>("Reason")
@@ -383,10 +381,11 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("starts_at");
 
-                    b.Property<LessonStatus>("Status")
+                    b.Property<string>("Status")
+                        .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("lesson_status")
-                        .HasDefaultValue(LessonStatus.Scheduled)
+                        .HasColumnType("text")
+                        .HasDefaultValue("Scheduled")
                         .HasColumnName("status");
 
                     b.Property<Guid?>("StudentId")
@@ -473,8 +472,9 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("previous_start");
 
-                    b.Property<LessonStatus>("PreviousStatus")
-                        .HasColumnType("lesson_status")
+                    b.Property<string>("PreviousStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
                         .HasColumnName("previous_status");
 
                     b.Property<Guid>("PreviousTeacherId")
@@ -698,12 +698,14 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("ends_on");
 
-                    b.Property<RecurrenceFrequency>("Frequency")
-                        .HasColumnType("recurrence_frequency")
+                    b.Property<string>("Frequency")
+                        .IsRequired()
+                        .HasColumnType("text")
                         .HasColumnName("frequency");
 
-                    b.Property<LessonKind>("Kind")
-                        .HasColumnType("lesson_kind")
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
                         .HasColumnName("kind");
 
                     b.Property<TimeOnly>("LocalStartTime")
@@ -803,10 +805,11 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("starts_at");
 
-                    b.Property<ReservationStatus>("Status")
+                    b.Property<string>("Status")
+                        .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("reservation_status")
-                        .HasDefaultValue(ReservationStatus.Active)
+                        .HasColumnType("text")
+                        .HasDefaultValue("Active")
                         .HasColumnName("status");
 
                     b.HasKey("Id");
@@ -913,10 +916,11 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("started_at");
 
-                    b.Property<OperationStatus>("Status")
+                    b.Property<string>("Status")
+                        .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("operation_status")
-                        .HasDefaultValue(OperationStatus.Pending)
+                        .HasColumnType("text")
+                        .HasDefaultValue("Pending")
                         .HasColumnName("status");
 
                     b.Property<Guid?>("TargetAppointmentId")
@@ -1032,11 +1036,12 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("school_revision");
 
-                    b.Property<RequestStatus>("Status")
+                    b.Property<string>("Status")
                         .IsConcurrencyToken()
+                        .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("request_status")
-                        .HasDefaultValue(RequestStatus.Draft)
+                        .HasColumnType("text")
+                        .HasDefaultValue("Draft")
                         .HasColumnName("status");
 
                     b.Property<DateTimeOffset?>("SubmittedAt")

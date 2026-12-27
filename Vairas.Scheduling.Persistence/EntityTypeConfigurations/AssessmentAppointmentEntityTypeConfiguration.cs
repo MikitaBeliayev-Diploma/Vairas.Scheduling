@@ -15,7 +15,7 @@ public sealed class AssessmentAppointmentEntityTypeConfiguration : IEntityTypeCo
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).IsRequired();
         builder.Property(x => x.SchoolId).IsRequired();
-        builder.Property(x => x.Kind).HasColumnType("lesson_kind").IsRequired();
+        builder.Property(x => x.Kind).HasConversion<string>().IsRequired();
         builder.Property(x => x.EnrollmentId).IsRequired();
         builder.Property(x => x.StudentId).IsRequired();
         builder.Property(x => x.AssessmentDefinitionId).IsRequired();
@@ -25,11 +25,7 @@ public sealed class AssessmentAppointmentEntityTypeConfiguration : IEntityTypeCo
         builder.Property(x => x.CategoryCode).HasMaxLength(16).IsRequired();
         builder.Property(x => x.StartsAt).HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(x => x.EndsAt).HasColumnType("timestamp with time zone").IsRequired();
-        builder
-            .Property(x => x.Status)
-            .HasColumnType("lesson_status")
-            .IsRequired()
-            .HasDefaultValue(LessonStatus.Scheduled);
+        builder.Property(x => x.Status).HasConversion<string>().IsRequired().HasDefaultValue(LessonStatus.Scheduled);
         builder.Property(x => x.CreatedAt).HasColumnType("timestamp with time zone").IsRequired();
         builder.HasAlternateKey(x => new { x.Id, x.SchoolId });
         builder.Property(x => x.Revision).IsConcurrencyToken();

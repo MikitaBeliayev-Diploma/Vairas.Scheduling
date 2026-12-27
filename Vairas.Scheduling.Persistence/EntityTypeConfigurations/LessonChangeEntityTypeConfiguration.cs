@@ -15,7 +15,7 @@ public sealed class LessonChangeEntityTypeConfiguration : IEntityTypeConfigurati
         builder.Property(x => x.LessonId).IsRequired();
         builder.Property(x => x.OperationId).IsRequired();
         builder.Property(x => x.Revision).IsRequired();
-        builder.Property(x => x.PreviousStatus).HasColumnType("lesson_status").IsRequired();
+        builder.Property(x => x.PreviousStatus).HasConversion<string>().IsRequired();
         builder.Property(x => x.PreviousStart).HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(x => x.PreviousEnd).HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(x => x.PreviousTeacherId).IsRequired();

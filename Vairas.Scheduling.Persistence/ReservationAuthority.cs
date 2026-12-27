@@ -46,12 +46,12 @@ public sealed class ReservationAuthority(string connection) : IReservationAuthor
         await db.OpenAsync(ct);
         await using var command = new NpgsqlCommand(
             """
-            SELECT l.id,l.school_id,l.kind::text,l.teacher_id,l.branch_id,l.vehicle_id,l.student_id,l.group_id,l.category_code,l.starts_at,l.ends_at,
+            SELECT l.id,l.school_id,l.kind,l.teacher_id,l.branch_id,l.vehicle_id,l.student_id,l.group_id,l.category_code,l.starts_at,l.ends_at,
                    CASE WHEN l.kind='Practical' THEN ARRAY[l.student_id] ELSE ARRAY(SELECT p.student_id FROM lesson_participant p WHERE p.lesson_id=l.id AND p.is_active ORDER BY p.student_id) END, false
             FROM lesson l WHERE l.status IN ('Scheduled','Completed','NoShow') AND l.starts_at < @until AND l.ends_at > @since
               AND (l.school_id=@school OR l.teacher_id=ANY(@teachers) OR l.vehicle_id=ANY(@vehicles) OR l.student_id=ANY(@students) OR EXISTS(SELECT 1 FROM lesson_participant p WHERE p.lesson_id=l.id AND p.is_active AND p.student_id=ANY(@students)))
             UNION ALL
-            SELECT a.id,a.school_id,a.kind::text,a.teacher_id,a.branch_id,a.vehicle_id,
+            SELECT a.id,a.school_id,a.kind,a.teacher_id,a.branch_id,a.vehicle_id,
                    CASE WHEN a.kind='Practical' THEN a.student_id END,
                    -- Same shape as at booking: an individual theory assessment is a synthetic one-person group.
                    CASE WHEN a.kind='Theory' THEN a.id END,

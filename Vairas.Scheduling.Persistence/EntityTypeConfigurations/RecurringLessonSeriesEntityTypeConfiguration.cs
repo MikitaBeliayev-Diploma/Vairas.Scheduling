@@ -21,8 +21,8 @@ public sealed class RecurringLessonSeriesEntityTypeConfiguration : IEntityTypeCo
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).IsRequired();
         builder.Property(x => x.SchoolId).IsRequired();
-        builder.Property(x => x.Kind).HasColumnType("lesson_kind").IsRequired();
-        builder.Property(x => x.Frequency).HasColumnType("recurrence_frequency").IsRequired();
+        builder.Property(x => x.Kind).HasConversion<string>().IsRequired();
+        builder.Property(x => x.Frequency).HasConversion<string>().IsRequired();
         builder.Property(x => x.RecurrenceInterval).IsRequired().HasDefaultValue(1);
         builder.Property(x => x.Weekdays).HasColumnType("smallint[]");
         builder.Property(x => x.LocalStartTime).HasColumnType("time").IsRequired();

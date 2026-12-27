@@ -29,11 +29,7 @@ public sealed class SchedulingOperationEntityTypeConfiguration : IEntityTypeConf
         builder.Property(x => x.ActorUserId).IsRequired();
         builder.Property(x => x.Channel).HasMaxLength(16).IsRequired();
         builder.Property(x => x.Reason).HasMaxLength(500);
-        builder
-            .Property(x => x.Status)
-            .HasColumnType("operation_status")
-            .IsRequired()
-            .HasDefaultValue(OperationStatus.Pending);
+        builder.Property(x => x.Status).HasConversion<string>().IsRequired().HasDefaultValue(OperationStatus.Pending);
         builder.Property(x => x.StartedAt).HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(x => x.FinishedAt).HasColumnType("timestamp with time zone");
         builder.Property(x => x.OutcomeCode).HasMaxLength(64);

@@ -5,7 +5,7 @@ public sealed class DesignTimeFactory : IDesignTimeDbContextFactory<SchedulingDb
     public SchedulingDbContext CreateDbContext(string[] args) =>
         new(
             new DbContextOptionsBuilder<SchedulingDbContext>()
-                .UseScheduling(
+                .UseNpgsql(
                     Environment.GetEnvironmentVariable("VAIRAS_MIGRATION_CONNECTION")
                         ?? "Host=localhost;Database=vairas_scheduling;Username=v_scheduling_migration"
                 )

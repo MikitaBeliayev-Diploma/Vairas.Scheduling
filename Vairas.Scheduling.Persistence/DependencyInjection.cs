@@ -22,7 +22,7 @@ public static class DependencyInjection
             outboxConnectionString(provider)
         ));
         services.AddDbContext<SchedulingDbContext>(
-            (provider, options) => SchedulingDatabase.Configure(options, connectionString(provider))
+            (provider, options) => options.UseNpgsql(connectionString(provider))
         );
         services.AddScoped<ILessonRepository, LessonRepository>();
         services.AddScoped<IAssessmentAppointmentRepository, AssessmentAppointmentRepository>();

@@ -64,7 +64,7 @@ public sealed class OutboxQueueRepository(string connectionString) : IOutboxQueu
     private SchedulingDbContext CreateContext()
     {
         return new SchedulingDbContext(
-            new DbContextOptionsBuilder<SchedulingDbContext>().UseScheduling(connectionString).Options
+            new DbContextOptionsBuilder<SchedulingDbContext>().UseNpgsql(connectionString).Options
         );
     }
 }

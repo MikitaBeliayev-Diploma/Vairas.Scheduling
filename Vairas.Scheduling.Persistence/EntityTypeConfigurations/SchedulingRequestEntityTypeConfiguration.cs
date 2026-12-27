@@ -29,11 +29,7 @@ public sealed class SchedulingRequestEntityTypeConfiguration : IEntityTypeConfig
         builder.Property(x => x.Id).IsRequired();
         builder.Property(x => x.Revision).IsRequired();
         builder.Property(x => x.SchoolId).IsRequired();
-        builder
-            .Property(x => x.Status)
-            .HasColumnType("request_status")
-            .IsRequired()
-            .HasDefaultValue(RequestStatus.Draft);
+        builder.Property(x => x.Status).HasConversion<string>().IsRequired().HasDefaultValue(RequestStatus.Draft);
         builder.Property(x => x.PlanningStart).HasColumnType("date");
         builder.Property(x => x.PlanningEnd).HasColumnType("date");
         builder.Property(x => x.SubmittedAt).HasColumnType("timestamp with time zone");

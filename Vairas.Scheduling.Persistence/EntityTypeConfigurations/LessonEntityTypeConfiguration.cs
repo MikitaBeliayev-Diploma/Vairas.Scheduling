@@ -21,16 +21,12 @@ public sealed class LessonEntityTypeConfiguration : IEntityTypeConfiguration<Les
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).IsRequired();
         builder.Property(x => x.SchoolId).IsRequired();
-        builder.Property(x => x.Kind).HasColumnType("lesson_kind").IsRequired();
+        builder.Property(x => x.Kind).HasConversion<string>().IsRequired();
         builder.Property(x => x.BranchId).IsRequired();
         builder.Property(x => x.TeacherId).IsRequired();
         builder.Property(x => x.StartsAt).HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(x => x.EndsAt).HasColumnType("timestamp with time zone").IsRequired();
-        builder
-            .Property(x => x.Status)
-            .HasColumnType("lesson_status")
-            .IsRequired()
-            .HasDefaultValue(LessonStatus.Scheduled);
+        builder.Property(x => x.Status).HasConversion<string>().IsRequired().HasDefaultValue(LessonStatus.Scheduled);
         builder.Property(x => x.Revision).IsRequired().HasDefaultValue(1).IsConcurrencyToken();
         builder.Property(x => x.CreatedAt).HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(x => x.CategoryCode).HasMaxLength(16).IsRequired();

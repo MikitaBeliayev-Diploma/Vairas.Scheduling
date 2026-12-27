@@ -16,7 +16,7 @@ public sealed class CandidateLessonEntityTypeConfiguration : IEntityTypeConfigur
         builder.Property(x => x.Id).IsRequired();
         builder.Property(x => x.RequestId).IsRequired();
         builder.Property(x => x.RequestRevision).IsRequired();
-        builder.Property(x => x.Kind).HasColumnType("lesson_kind").IsRequired();
+        builder.Property(x => x.Kind).HasConversion<string>().IsRequired();
         builder.Property(x => x.TeacherId).IsRequired();
         builder.Property(x => x.BranchId).IsRequired();
         builder.Property(x => x.StartsAt).HasColumnType("timestamp with time zone").IsRequired();
