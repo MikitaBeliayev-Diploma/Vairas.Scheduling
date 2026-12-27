@@ -4,8 +4,7 @@ public sealed class AssessmentAppointmentRepository(SchedulingDbContext db) : IA
 {
     public Task<AssessmentAppointment?> FindAsync(Guid schoolId, Guid appointmentId, CancellationToken ct)
     {
-        return db.Set<AssessmentAppointment>()
-            .SingleOrDefaultAsync(x => x.Id == appointmentId && x.SchoolId == schoolId, ct);
+        return db.AssessmentAppointments.SingleOrDefaultAsync(x => x.Id == appointmentId && x.SchoolId == schoolId, ct);
     }
 
     public Task<AssessmentAppointment?> FindScheduledEndingAfterAsync(
@@ -15,15 +14,14 @@ public sealed class AssessmentAppointmentRepository(SchedulingDbContext db) : IA
         CancellationToken ct
     )
     {
-        return db.Set<AssessmentAppointment>()
-            .SingleOrDefaultAsync(
-                x =>
-                    x.Id == appointmentId
-                    && x.SchoolId == schoolId
-                    && x.Status == LessonStatus.Scheduled
-                    && x.EndsAt > moment,
-                ct
-            );
+        return db.AssessmentAppointments.SingleOrDefaultAsync(
+            x =>
+                x.Id == appointmentId
+                && x.SchoolId == schoolId
+                && x.Status == LessonStatus.Scheduled
+                && x.EndsAt > moment,
+            ct
+        );
     }
 
     public async Task<IReadOnlyList<AssessmentAppointment>> ListOfEnrollmentAsync(
@@ -32,8 +30,8 @@ public sealed class AssessmentAppointmentRepository(SchedulingDbContext db) : IA
         CancellationToken ct
     )
     {
-        return await db.Set<AssessmentAppointment>()
-            .Where(x => x.SchoolId == schoolId && x.EnrollmentId == enrollmentId)
+        return await db
+            .AssessmentAppointments.Where(x => x.SchoolId == schoolId && x.EnrollmentId == enrollmentId)
             .ToArrayAsync(ct);
     }
 

@@ -4,17 +4,17 @@ public sealed class SchoolTransitionRepository(SchedulingDbContext db) : ISchool
 {
     public Task<SchoolTransition?> FindAsync(Guid operationId, CancellationToken ct)
     {
-        return db.Set<SchoolTransition>().SingleOrDefaultAsync(x => x.Id == operationId, ct);
+        return db.SchoolTransitions.SingleOrDefaultAsync(x => x.Id == operationId, ct);
     }
 
     public Task<SchoolTransition?> FindAsync(Guid schoolId, Guid operationId, CancellationToken ct)
     {
-        return db.Set<SchoolTransition>().SingleOrDefaultAsync(x => x.SchoolId == schoolId && x.Id == operationId, ct);
+        return db.SchoolTransitions.SingleOrDefaultAsync(x => x.SchoolId == schoolId && x.Id == operationId, ct);
     }
 
     public Task<SchoolBarrier?> FindBarrierAsync(Guid schoolId, CancellationToken ct)
     {
-        return db.Set<SchoolBarrier>().SingleOrDefaultAsync(x => x.SchoolId == schoolId, ct);
+        return db.SchoolBarriers.SingleOrDefaultAsync(x => x.SchoolId == schoolId, ct);
     }
 
     public void Add(SchoolTransition transition)

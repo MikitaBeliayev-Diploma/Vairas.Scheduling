@@ -4,7 +4,7 @@ public sealed class LessonRepository(SchedulingDbContext db) : ILessonRepository
 {
     public Task<Lesson?> FindAsync(Guid schoolId, Guid lessonId, CancellationToken ct)
     {
-        return db.Set<Lesson>().SingleOrDefaultAsync(x => x.Id == lessonId && x.SchoolId == schoolId, ct);
+        return db.Lessons.SingleOrDefaultAsync(x => x.Id == lessonId && x.SchoolId == schoolId, ct);
     }
 
     public Task<Lesson?> FindScheduledEndingAfterAsync(
@@ -14,15 +14,10 @@ public sealed class LessonRepository(SchedulingDbContext db) : ILessonRepository
         CancellationToken ct
     )
     {
-        return db.Set<Lesson>()
-            .SingleOrDefaultAsync(
-                x =>
-                    x.Id == lessonId
-                    && x.SchoolId == schoolId
-                    && x.Status == LessonStatus.Scheduled
-                    && x.EndsAt > moment,
-                ct
-            );
+        return db.Lessons.SingleOrDefaultAsync(
+            x => x.Id == lessonId && x.SchoolId == schoolId && x.Status == LessonStatus.Scheduled && x.EndsAt > moment,
+            ct
+        );
     }
 
     public async Task<IReadOnlyList<Lesson>> ListScheduledEndingAfterAsync(
@@ -31,8 +26,8 @@ public sealed class LessonRepository(SchedulingDbContext db) : ILessonRepository
         CancellationToken ct
     )
     {
-        return await db.Set<Lesson>()
-            .Where(x => x.SchoolId == schoolId && x.Status == LessonStatus.Scheduled && x.EndsAt > moment)
+        return await db
+            .Lessons.Where(x => x.SchoolId == schoolId && x.Status == LessonStatus.Scheduled && x.EndsAt > moment)
             .ToArrayAsync(ct);
     }
 
@@ -43,8 +38,8 @@ public sealed class LessonRepository(SchedulingDbContext db) : ILessonRepository
         CancellationToken ct
     )
     {
-        return await db.Set<Lesson>()
-            .Where(x =>
+        return await db
+            .Lessons.Where(x =>
                 x.SchoolId == schoolId
                 && x.Status != LessonStatus.Cancelled
                 && (
@@ -62,8 +57,8 @@ public sealed class LessonRepository(SchedulingDbContext db) : ILessonRepository
         CancellationToken ct
     )
     {
-        return await db.Set<Lesson>()
-            .Where(x => x.SchoolId == schoolId && x.StartsAt < to && x.EndsAt > from)
+        return await db
+            .Lessons.Where(x => x.SchoolId == schoolId && x.StartsAt < to && x.EndsAt > from)
             .ToArrayAsync(ct);
     }
 
@@ -77,8 +72,8 @@ public sealed class LessonRepository(SchedulingDbContext db) : ILessonRepository
         CancellationToken ct
     )
     {
-        return await db.Set<Lesson>()
-            .Where(x =>
+        return await db
+            .Lessons.Where(x =>
                 x.SchoolId == schoolId
                 && x.StartsAt < to
                 && x.EndsAt > from
@@ -92,12 +87,12 @@ public sealed class LessonRepository(SchedulingDbContext db) : ILessonRepository
 
     public async Task<IReadOnlyList<LessonParticipant>> ListParticipantsAsync(Guid lessonId, CancellationToken ct)
     {
-        return await db.Set<LessonParticipant>().Where(x => x.LessonId == lessonId).ToArrayAsync(ct);
+        return await db.LessonParticipants.Where(x => x.LessonId == lessonId).ToArrayAsync(ct);
     }
 
     public async Task<IReadOnlyList<LessonParticipant>> ListActiveParticipantsAsync(Guid lessonId, CancellationToken ct)
     {
-        return await db.Set<LessonParticipant>().Where(x => x.LessonId == lessonId && x.IsActive).ToArrayAsync(ct);
+        return await db.LessonParticipants.Where(x => x.LessonId == lessonId && x.IsActive).ToArrayAsync(ct);
     }
 
     public async Task<IReadOnlyList<LessonParticipant>> ListActiveParticipationsAsync(
@@ -105,14 +100,12 @@ public sealed class LessonRepository(SchedulingDbContext db) : ILessonRepository
         CancellationToken ct
     )
     {
-        return await db.Set<LessonParticipant>().Where(x => x.StudentId == studentId && x.IsActive).ToArrayAsync(ct);
+        return await db.LessonParticipants.Where(x => x.StudentId == studentId && x.IsActive).ToArrayAsync(ct);
     }
 
     public async Task<IReadOnlyList<LessonChange>> ListChangesAsync(Guid schoolId, Guid lessonId, CancellationToken ct)
     {
-        return await db.Set<LessonChange>()
-            .Where(x => x.SchoolId == schoolId && x.LessonId == lessonId)
-            .ToArrayAsync(ct);
+        return await db.LessonChanges.Where(x => x.SchoolId == schoolId && x.LessonId == lessonId).ToArrayAsync(ct);
     }
 
     public void Add(Lesson lesson)

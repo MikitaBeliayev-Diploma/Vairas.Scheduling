@@ -4,8 +4,10 @@ public sealed class SchedulingRequestRepository(SchedulingDbContext db) : ISched
 {
     public Task<SchedulingRequest?> FindAsync(Guid schoolId, Guid requestId, int revision, CancellationToken ct)
     {
-        return db.Set<SchedulingRequest>()
-            .SingleOrDefaultAsync(x => x.SchoolId == schoolId && x.Id == requestId && x.Revision == revision, ct);
+        return db.SchedulingRequests.SingleOrDefaultAsync(
+            x => x.SchoolId == schoolId && x.Id == requestId && x.Revision == revision,
+            ct
+        );
     }
 
     public async Task<IReadOnlyList<SchedulingRequest>> ListRevisionsAsync(
@@ -14,20 +16,18 @@ public sealed class SchedulingRequestRepository(SchedulingDbContext db) : ISched
         CancellationToken ct
     )
     {
-        return await db.Set<SchedulingRequest>()
-            .Where(x => x.Id == requestId && x.SchoolId == schoolId)
-            .ToArrayAsync(ct);
+        return await db.SchedulingRequests.Where(x => x.Id == requestId && x.SchoolId == schoolId).ToArrayAsync(ct);
     }
 
     public async Task<IReadOnlyList<SchedulingRequest>> ListAsync(Guid schoolId, CancellationToken ct)
     {
-        return await db.Set<SchedulingRequest>().Where(x => x.SchoolId == schoolId).ToArrayAsync(ct);
+        return await db.SchedulingRequests.Where(x => x.SchoolId == schoolId).ToArrayAsync(ct);
     }
 
     public async Task<IReadOnlyList<SchedulingRequest>> ListReadyAsync(Guid schoolId, CancellationToken ct)
     {
-        return await db.Set<SchedulingRequest>()
-            .Where(x => x.SchoolId == schoolId && x.Status == RequestStatus.Ready)
+        return await db
+            .SchedulingRequests.Where(x => x.SchoolId == schoolId && x.Status == RequestStatus.Ready)
             .ToArrayAsync(ct);
     }
 
@@ -37,8 +37,8 @@ public sealed class SchedulingRequestRepository(SchedulingDbContext db) : ISched
         CancellationToken ct
     )
     {
-        return await db.Set<SchedulingRequestEnrollment>()
-            .Where(x => x.RequestId == requestId && x.RequestRevision == revision)
+        return await db
+            .SchedulingRequestEnrollments.Where(x => x.RequestId == requestId && x.RequestRevision == revision)
             .ToArrayAsync(ct);
     }
 
@@ -48,8 +48,8 @@ public sealed class SchedulingRequestRepository(SchedulingDbContext db) : ISched
         CancellationToken ct
     )
     {
-        return await db.Set<SchedulingRequestGroup>()
-            .Where(x => x.RequestId == requestId && x.RequestRevision == revision)
+        return await db
+            .SchedulingRequestGroups.Where(x => x.RequestId == requestId && x.RequestRevision == revision)
             .ToArrayAsync(ct);
     }
 

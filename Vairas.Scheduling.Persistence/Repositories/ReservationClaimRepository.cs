@@ -8,8 +8,8 @@ public sealed class ReservationClaimRepository(SchedulingDbContext db) : IReserv
         CancellationToken ct
     )
     {
-        return await db.Set<ReservationClaim>()
-            .Where(x =>
+        return await db
+            .ReservationClaims.Where(x =>
                 x.ResourceKind == "Vehicle"
                 && x.ResourceKey == vehicleId
                 && x.Status == ReservationStatus.Active
@@ -24,15 +24,17 @@ public sealed class ReservationClaimRepository(SchedulingDbContext db) : IReserv
         CancellationToken ct
     )
     {
-        return await db.Set<ReservationClaim>()
-            .Where(x => x.SchoolId == schoolId && x.Status == ReservationStatus.Active && x.EndsAt > moment)
+        return await db
+            .ReservationClaims.Where(x =>
+                x.SchoolId == schoolId && x.Status == ReservationStatus.Active && x.EndsAt > moment
+            )
             .ToArrayAsync(ct);
     }
 
     public async Task<IReadOnlyList<ReservationClaim>> ListActiveOfLessonAsync(Guid lessonId, CancellationToken ct)
     {
-        return await db.Set<ReservationClaim>()
-            .Where(x => x.LessonId == lessonId && x.Status == ReservationStatus.Active)
+        return await db
+            .ReservationClaims.Where(x => x.LessonId == lessonId && x.Status == ReservationStatus.Active)
             .ToArrayAsync(ct);
     }
 
@@ -41,8 +43,10 @@ public sealed class ReservationClaimRepository(SchedulingDbContext db) : IReserv
         CancellationToken ct
     )
     {
-        return await db.Set<ReservationClaim>()
-            .Where(x => x.LessonId == lessonId && x.ResourceKind == "Student" && x.Status == ReservationStatus.Active)
+        return await db
+            .ReservationClaims.Where(x =>
+                x.LessonId == lessonId && x.ResourceKind == "Student" && x.Status == ReservationStatus.Active
+            )
             .ToArrayAsync(ct);
     }
 
@@ -52,8 +56,10 @@ public sealed class ReservationClaimRepository(SchedulingDbContext db) : IReserv
         CancellationToken ct
     )
     {
-        return await db.Set<ReservationClaim>()
-            .Where(x => x.LessonId == lessonId && x.OperationId == operationId && x.Status == ReservationStatus.Active)
+        return await db
+            .ReservationClaims.Where(x =>
+                x.LessonId == lessonId && x.OperationId == operationId && x.Status == ReservationStatus.Active
+            )
             .ToArrayAsync(ct);
     }
 
@@ -62,8 +68,10 @@ public sealed class ReservationClaimRepository(SchedulingDbContext db) : IReserv
         CancellationToken ct
     )
     {
-        return await db.Set<ReservationClaim>()
-            .Where(x => x.AssessmentAppointmentId == appointmentId && x.Status == ReservationStatus.Active)
+        return await db
+            .ReservationClaims.Where(x =>
+                x.AssessmentAppointmentId == appointmentId && x.Status == ReservationStatus.Active
+            )
             .ToArrayAsync(ct);
     }
 
@@ -72,8 +80,8 @@ public sealed class ReservationClaimRepository(SchedulingDbContext db) : IReserv
         CancellationToken ct
     )
     {
-        return await db.Set<ReservationClaim>()
-            .Where(x => x.OperationId == operationId && x.LessonId != null)
+        return await db
+            .ReservationClaims.Where(x => x.OperationId == operationId && x.LessonId != null)
             .ToArrayAsync(ct);
     }
 

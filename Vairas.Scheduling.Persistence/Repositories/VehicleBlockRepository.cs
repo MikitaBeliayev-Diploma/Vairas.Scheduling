@@ -4,13 +4,15 @@ public sealed class VehicleBlockRepository(SchedulingDbContext db) : IVehicleBlo
 {
     public Task<VehicleBlock?> FindAsync(Guid schoolId, Guid blockId, Guid operationId, CancellationToken ct)
     {
-        return db.Set<VehicleBlock>()
-            .SingleOrDefaultAsync(x => x.Id == blockId && x.SchoolId == schoolId && x.OperationId == operationId, ct);
+        return db.VehicleBlocks.SingleOrDefaultAsync(
+            x => x.Id == blockId && x.SchoolId == schoolId && x.OperationId == operationId,
+            ct
+        );
     }
 
     public Task<bool> HasActiveAsync(Guid vehicleId, CancellationToken ct)
     {
-        return db.Set<VehicleBlock>().AnyAsync(x => x.VehicleId == vehicleId && x.Status == "Active", ct);
+        return db.VehicleBlocks.AnyAsync(x => x.VehicleId == vehicleId && x.Status == "Active", ct);
     }
 
     /// <summary>
@@ -23,8 +25,8 @@ public sealed class VehicleBlockRepository(SchedulingDbContext db) : IVehicleBlo
             $"INSERT INTO vehicle_guard(vehicle_id,school_id) VALUES({vehicleId},{schoolId}) ON CONFLICT DO NOTHING",
             ct
         );
-        var guard = await db.Set<VehicleGuard>()
-            .FromSqlInterpolated(
+        var guard = await db
+            .VehicleGuards.FromSqlInterpolated(
                 $"SELECT * FROM vehicle_guard WHERE vehicle_id={vehicleId} AND school_id={schoolId} FOR UPDATE"
             )
             .SingleOrDefaultAsync(ct);

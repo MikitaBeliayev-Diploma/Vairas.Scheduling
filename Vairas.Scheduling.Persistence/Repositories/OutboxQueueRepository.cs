@@ -27,8 +27,8 @@ public sealed class OutboxQueueRepository(string connectionString) : IOutboxQueu
     {
         await using var db = CreateContext();
         var lease = Guid.NewGuid();
-        var rows = await db.Set<OutboxMessage>()
-            .FromSqlInterpolated(
+        var rows = await db
+            .OutboxMessages.FromSqlInterpolated(
                 $"""
                 UPDATE outbox_message SET lease_id={lease}, lease_until=clock_timestamp()+interval '1 minute',attempts=attempts+1
                 WHERE id=(SELECT id FROM outbox_message WHERE published_at IS NULL AND available_at<=clock_timestamp()

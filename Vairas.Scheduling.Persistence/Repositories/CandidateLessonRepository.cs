@@ -4,8 +4,8 @@ public sealed class CandidateLessonRepository(SchedulingDbContext db) : ICandida
 {
     public async Task<IReadOnlyList<CandidateLesson>> ListAsync(Guid requestId, int revision, CancellationToken ct)
     {
-        return await db.Set<CandidateLesson>()
-            .Where(x => x.RequestId == requestId && x.RequestRevision == revision)
+        return await db
+            .CandidateLessons.Where(x => x.RequestId == requestId && x.RequestRevision == revision)
             .ToArrayAsync(ct);
     }
 
@@ -14,8 +14,8 @@ public sealed class CandidateLessonRepository(SchedulingDbContext db) : ICandida
         CancellationToken ct
     )
     {
-        return await db.Set<CandidateLessonParticipant>()
-            .Where(x => x.CandidateLessonId == candidateLessonId)
+        return await db
+            .CandidateLessonParticipants.Where(x => x.CandidateLessonId == candidateLessonId)
             .ToArrayAsync(ct);
     }
 

@@ -4,7 +4,7 @@ public sealed class IntegrationInboxRepository(SchedulingDbContext db) : IIntegr
 {
     public Task<IntegrationInbox?> FindAsync(Guid eventId, CancellationToken ct)
     {
-        return db.Set<IntegrationInbox>().SingleOrDefaultAsync(x => x.EventId == eventId, ct);
+        return db.IntegrationInbox.SingleOrDefaultAsync(x => x.EventId == eventId, ct);
     }
 
     public void Add(IntegrationInbox message)

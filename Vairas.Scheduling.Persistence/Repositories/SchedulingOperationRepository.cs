@@ -4,13 +4,12 @@ public sealed class SchedulingOperationRepository(SchedulingDbContext db) : ISch
 {
     public Task<SchedulingOperation?> FindAsync(Guid operationId, CancellationToken ct)
     {
-        return db.Set<SchedulingOperation>().SingleOrDefaultAsync(x => x.Id == operationId, ct);
+        return db.SchedulingOperations.SingleOrDefaultAsync(x => x.Id == operationId, ct);
     }
 
     public Task<SchedulingOperation?> FindAsync(Guid schoolId, Guid operationId, CancellationToken ct)
     {
-        return db.Set<SchedulingOperation>()
-            .SingleOrDefaultAsync(x => x.Id == operationId && x.SchoolId == schoolId, ct);
+        return db.SchedulingOperations.SingleOrDefaultAsync(x => x.Id == operationId && x.SchoolId == schoolId, ct);
     }
 
     public async Task<IReadOnlyList<SchedulingOperation>> ListCommittedOfRequestAsync(
@@ -20,8 +19,8 @@ public sealed class SchedulingOperationRepository(SchedulingDbContext db) : ISch
         CancellationToken ct
     )
     {
-        return await db.Set<SchedulingOperation>()
-            .Where(x =>
+        return await db
+            .SchedulingOperations.Where(x =>
                 x.SchoolId == schoolId
                 && x.RequestId == requestId
                 && x.ActionType == actionType

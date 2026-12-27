@@ -4,14 +4,13 @@ public sealed class SchedulingRuleVersionRepository(SchedulingDbContext db) : IS
 {
     public Task<SchedulingRuleVersion?> FindAsync(Guid schoolId, Guid ruleVersionId, CancellationToken ct)
     {
-        return db.Set<SchedulingRuleVersion>()
-            .SingleOrDefaultAsync(x => x.SchoolId == schoolId && x.Id == ruleVersionId, ct);
+        return db.SchedulingRuleVersions.SingleOrDefaultAsync(x => x.SchoolId == schoolId && x.Id == ruleVersionId, ct);
     }
 
     public async Task<IReadOnlyList<SchedulingRuleVersion>> ListApplicableAsync(Guid schoolId, CancellationToken ct)
     {
-        return await db.Set<SchedulingRuleVersion>()
-            .Where(x => x.SchoolId == schoolId || x.SchoolId == null)
+        return await db
+            .SchedulingRuleVersions.Where(x => x.SchoolId == schoolId || x.SchoolId == null)
             .ToArrayAsync(ct);
     }
 
@@ -21,14 +20,14 @@ public sealed class SchedulingRuleVersionRepository(SchedulingDbContext db) : IS
         CancellationToken ct
     )
     {
-        return await db.Set<SchedulingRuleVersion>()
-            .Where(x => (x.SchoolId == schoolId || x.SchoolId == null) && x.RuleId == ruleId)
+        return await db
+            .SchedulingRuleVersions.Where(x => (x.SchoolId == schoolId || x.SchoolId == null) && x.RuleId == ruleId)
             .ToArrayAsync(ct);
     }
 
     public async Task<IReadOnlyList<SchedulingRuleVersion>> ListRevisionsAsync(Guid ruleId, CancellationToken ct)
     {
-        return await db.Set<SchedulingRuleVersion>().Where(x => x.RuleId == ruleId).ToArrayAsync(ct);
+        return await db.SchedulingRuleVersions.Where(x => x.RuleId == ruleId).ToArrayAsync(ct);
     }
 
     public void Add(SchedulingRuleVersion version)

@@ -1,6 +1,3 @@
-using Npgsql;
-using Vairas.Scheduling.Business;
-
 namespace Vairas.Scheduling.Persistence;
 
 /// <summary>Minimal same-database read role, separate from tenant runtime. It cannot read profile/contact data.</summary>
