@@ -13,7 +13,7 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.OpenApi;
 using NUnit.Framework;
 using Vairas.Scheduling.Business;
-using SchoolEnvironment=SchoolTests::Vairas.SchoolManagement.Tests.IntegrationEnvironment;
+using SchoolEnvironment=SchoolTests::Vairas.SchoolManagement.Tests.Infrastructure.IntegrationEnvironment;
 using SchedulingProgram=SchedulingApi::Program;
 namespace Vairas.Scheduling.Tests;
 
