@@ -1,9 +1,4 @@
-using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
-using NUnit.Framework;
-using Vairas.Scheduling.Business;
-
-namespace Vairas.Scheduling.Tests;
+namespace Vairas.Scheduling.Tests.Database;
 
 [TestFixture, Category("Integration"), NonParallelizable]
 public sealed class ConfirmedLessonTests
@@ -114,12 +109,12 @@ public sealed class ConfirmedLessonTests
             Is.EqualTo(2)
         );
         // Mixing the two shapes is refused: a group lesson cannot also name a vehicle.
-        Business.ThrowsBusinessAsync(async () =>
+        BusinessAssert.ThrowsBusinessAsync(async () =>
             await service.Previews.BookingPreviewAsync(input with { VehicleId = w.Vehicle }, w.Actor, default)
         );
         // A non-administrator cannot preview a theory lesson either.
         w.Admin = false;
-        Business.ThrowsBusinessAsync(async () =>
+        BusinessAssert.ThrowsBusinessAsync(async () =>
             await service.Previews.BookingPreviewAsync(
                 w.Theory(DateTimeOffset.Parse("2030-02-05T09:00:00Z")),
                 w.Actor,
@@ -249,7 +244,7 @@ public sealed class ConfirmedLessonTests
         }
         if (variant == "confirmation")
         {
-            Business.ThrowsBusinessAsync(async () =>
+            BusinessAssert.ThrowsBusinessAsync(async () =>
                 await service.Confirmed.ExecuteConfirmedAsync(action, Actor(w, action), default)
             );
         }

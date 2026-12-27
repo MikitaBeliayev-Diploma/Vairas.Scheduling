@@ -1,9 +1,4 @@
-using System.Security.Claims;
-using System.Text.Json;
-using NUnit.Framework;
-using Vairas.Scheduling.Business;
-
-namespace Vairas.Scheduling.Tests;
+namespace Vairas.Scheduling.Business.Tests.Services;
 
 /// <summary>
 /// Unit coverage for the shared ConfirmedLessonActionsV1 contract compiled into Scheduling.Business (a byte-identical copy
@@ -221,7 +216,7 @@ public sealed class LessonActionPolicyTests
     {
         var w = new TestWorld();
         var off = w.Store.Create(w, w.Clock, new SchedulingOptions { ConfirmedLessonActionsEnabled = false });
-        var error = Business.ThrowsBusinessAsync(async () =>
+        var error = BusinessAssert.ThrowsBusinessAsync(async () =>
             await off.Confirmed.ExecuteConfirmedAsync(new(Binding(), Arguments, Sources), w.Actor, default)
         );
         Assert.That(error!.Reason.Code, Is.EqualTo("LESSON_ACTIONS_DISABLED"));
@@ -259,7 +254,7 @@ public sealed class LessonActionPolicyTests
             "other-identity" => actor with { IdentityId = Guid.NewGuid() },
             _ => actor,
         };
-        var error = Business.ThrowsBusinessAsync(async () =>
+        var error = BusinessAssert.ThrowsBusinessAsync(async () =>
             await service.Confirmed.ExecuteConfirmedAsync(new(b, arguments, Sources), actor, default)
         );
         Assert.That(error.HttpStatus(), Is.EqualTo(403));

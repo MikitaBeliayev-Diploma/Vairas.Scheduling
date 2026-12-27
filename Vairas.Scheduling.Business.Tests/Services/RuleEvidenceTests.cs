@@ -1,7 +1,4 @@
-using NUnit.Framework;
-using Vairas.Scheduling.Business;
-
-namespace Vairas.Scheduling.Tests;
+namespace Vairas.Scheduling.Business.Tests.Services;
 
 [TestFixture, Category("Unit")]
 public sealed class RuleEvidenceTests

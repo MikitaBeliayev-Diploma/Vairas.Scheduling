@@ -1,14 +1,37 @@
-using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
-using NUnit.Framework;
-using Vairas.Scheduling.Business;
+namespace Vairas.Scheduling.Business.Tests.Infrastructure;
 
-namespace Vairas.Scheduling.Tests;
-
-/// <summary>The Chat service of a test: it vouches for a confirmed lesson action unless the test withdraws the permission.</summary>
-internal sealed class ConfirmedOwners(TestWorld fixture) : IChatBackendClient
+/// <summary>
+/// The Chat service of a test, behind a mock of <see cref="IChatBackendClient"/>: it vouches for a confirmed lesson
+/// action unless the test withdraws the permission.
+/// </summary>
+public sealed class ConfirmedOwners : ITestDoubles
 {
+    private readonly Mock<IChatBackendClient> chatBackendClient = new(MockBehavior.Strict);
+    private readonly TestWorld fixture;
     public bool Permission = true;
+
+    public ConfirmedOwners(TestWorld fixture)
+    {
+        this.fixture = fixture;
+        chatBackendClient
+            .Setup(x => x.AuthorizeActionAsync(It.IsAny<LessonAuthorizationQuery>(), It.IsAny<CancellationToken>()))
+            .Returns((LessonAuthorizationQuery query, CancellationToken ct) => AuthorizeActionAsync(query, ct));
+        chatBackendClient
+            .Setup(x =>
+                x.ConfirmAsync(
+                    It.IsAny<SchedulingActor>(),
+                    It.IsAny<Guid>(),
+                    It.IsAny<string>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                (SchedulingActor actor, Guid operation, string fingerprint, CancellationToken ct) =>
+                    ConfirmAsync(actor, operation, fingerprint, ct)
+            );
+    }
+
+    public IEnumerable<object> Doubles => [chatBackendClient.Object];
 
     public Task<LessonAuthorization> AuthorizeActionAsync(LessonAuthorizationQuery query, CancellationToken ct) =>
         Task.FromResult(

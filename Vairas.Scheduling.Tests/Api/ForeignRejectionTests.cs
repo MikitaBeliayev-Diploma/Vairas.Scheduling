@@ -1,28 +1,4 @@
-extern alias SchedulingApi;
-using System.Collections.Concurrent;
-using System.Net;
-using System.Net.Http.Json;
-using System.Security.Cryptography;
-using System.Text;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
-using Microsoft.IdentityModel.JsonWebTokens;
-using Microsoft.IdentityModel.Protocols;
-using Microsoft.IdentityModel.Protocols.OpenIdConnect;
-using Microsoft.IdentityModel.Tokens;
-using NUnit.Framework;
-using Vairas.Scheduling.Business;
-using AvailabilityAudit = SchedulingApi::Vairas.Scheduling.Middleware.AvailabilityAudit;
-using ISchedulingActorFactory = SchedulingApi::Vairas.Scheduling.Security.Actors.ISchedulingActorFactory;
-using SchedulingProgram = SchedulingApi::Program;
-
-namespace Vairas.Scheduling.Tests;
+namespace Vairas.Scheduling.Tests.Api;
 
 [TestFixture, Category("Unit"), Category("SideChannel")]
 public sealed class ForeignRejectionTests
@@ -58,7 +34,7 @@ public sealed class ForeignRejectionTests
         var overlap = new TestWorld();
         await Foreign(overlap, Slot);
         async Task<string> Code(TestWorld w, Func<Task> act) =>
-            Business.ThrowsBusinessAsync(async () => await act())!.Reason.Code;
+            BusinessAssert.ThrowsBusinessAsync(async () => await act())!.Reason.Code;
         Assert.That(
             await Code(foreign, () =>
                 foreign.Services.Lessons.CreateAsync(

@@ -1,7 +1,4 @@
-using NUnit.Framework;
-using Vairas.Scheduling.Business;
-
-namespace Vairas.Scheduling.Tests;
+namespace Vairas.Scheduling.Business.Tests.Services;
 
 /// <summary>
 /// AC-009, AC-010, AC-084: a draft never keeps a resource of another school, and a draft with a wrong time window is
@@ -26,7 +23,7 @@ public sealed class DraftValidationTests
             "teacher" => w.Inputs with { TeacherIds = [foreign] },
             _ => w.Inputs with { VehicleIds = [foreign] },
         };
-        var error = Business.ThrowsBusinessAsync(async () =>
+        var error = BusinessAssert.ThrowsBusinessAsync(async () =>
             await w.Services.Requests.DraftAsync(null, inputs, Guid.NewGuid(), w.Actor, default)
         );
         Assert.That(error!.Reason.Code, Is.EqualTo("ACCESS_DENIED"));
@@ -55,7 +52,7 @@ public sealed class DraftValidationTests
             Is.Empty,
             "an invalid interval is kept only in the draft inputs"
         );
-        var error = Business.ThrowsBusinessAsync(async () =>
+        var error = BusinessAssert.ThrowsBusinessAsync(async () =>
             await w.Services.Requests.SubmitAsync(w.School, draft.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
         );
         Assert.That(error!.Reason.Code, Is.EqualTo("DRAFT_INCOMPLETE"));
@@ -79,7 +76,7 @@ public sealed class DraftValidationTests
         var s = w.Services;
         var d = await s.Requests.DraftAsync(null, w.Inputs, Guid.NewGuid(), w.Actor, default);
         Assert.That(
-            Business
+            BusinessAssert
                 .ThrowsBusinessAsync(async () =>
                     await s.Requests.GenerateAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
                 )!
@@ -89,7 +86,7 @@ public sealed class DraftValidationTests
         await s.Requests.SubmitAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default);
         w.Store.Rows.OfType<SchedulingRequest>().Single().Status = RequestStatus.Stale;
         Assert.That(
-            Business
+            BusinessAssert
                 .ThrowsBusinessAsync(async () =>
                     await s.Requests.GenerateAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
                 )!
@@ -97,7 +94,7 @@ public sealed class DraftValidationTests
             Is.EqualTo("REQUEST_STALE")
         );
         Assert.That(
-            Business
+            BusinessAssert
                 .ThrowsBusinessAsync(async () =>
                     await s.Requests.ConfirmAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
                 )!
@@ -134,7 +131,7 @@ public sealed class DraftValidationTests
     public void A_draft_that_names_an_unknown_rule_version_is_denied()
     {
         var w = new TestWorld();
-        var error = Business.ThrowsBusinessAsync(async () =>
+        var error = BusinessAssert.ThrowsBusinessAsync(async () =>
             await w.Services.Requests.DraftAsync(
                 null,
                 w.Inputs with
@@ -248,7 +245,7 @@ public sealed class DraftValidationTests
             default
         );
         Assert.That(longPeriod.MissingItems, Is.EqualTo(new[] { "Planning:PLANNING_HORIZON_EXCEEDED" }));
-        var refused = Business.ThrowsBusinessAsync(async () =>
+        var refused = BusinessAssert.ThrowsBusinessAsync(async () =>
             await w.Services.Requests.SubmitAsync(
                 w.School,
                 longPeriod.RequestId,
@@ -378,7 +375,7 @@ public sealed class AvailabilityPermissionTests
         );
         w.Allowed = false;
         w.LastSchoolRequest = null;
-        var denied = Business.ThrowsBusinessAsync(async () =>
+        var denied = BusinessAssert.ThrowsBusinessAsync(async () =>
             await w.Services.Availability.GetAsync(w.Practical(slot), slot, slot.AddMinutes(45), w.Actor, default)
         );
         Assert.That(denied.HttpStatus(), Is.EqualTo(403));

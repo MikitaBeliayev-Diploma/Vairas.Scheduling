@@ -1,31 +1,7 @@
-extern alias SchedulingApi;
-using System.Collections.Concurrent;
-using System.Net;
-using System.Net.Http.Json;
-using System.Security.Cryptography;
-using System.Text;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
-using Microsoft.IdentityModel.JsonWebTokens;
-using Microsoft.IdentityModel.Protocols;
-using Microsoft.IdentityModel.Protocols.OpenIdConnect;
-using Microsoft.IdentityModel.Tokens;
-using NUnit.Framework;
-using Vairas.Scheduling.Business;
-using AvailabilityAudit = SchedulingApi::Vairas.Scheduling.Middleware.AvailabilityAudit;
-using ISchedulingActorFactory = SchedulingApi::Vairas.Scheduling.Security.Actors.ISchedulingActorFactory;
-using SchedulingProgram = SchedulingApi::Program;
-
-namespace Vairas.Scheduling.Tests;
+namespace Vairas.Scheduling.Tests.Infrastructure;
 
 /// <summary>The real Scheduling HTTP pipeline (routing, JWT validation, authorization, limiter, ProblemDetails) over in-memory owners.</summary>
-internal sealed class SideChannelHost : WebApplicationFactory<SchedulingProgram>
+public sealed class SideChannelHost : WebApplicationFactory<SchedulingProgram>
 {
     public const string Issuer = "https://localhost:7100";
     private readonly RsaSecurityKey key = new(RSA.Create(2048)) { KeyId = "side-channel-test" };

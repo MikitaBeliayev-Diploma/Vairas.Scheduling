@@ -1,9 +1,4 @@
-using System.Text.Json;
-using Microsoft.Extensions.DependencyInjection;
-using Moq;
-using Vairas.Scheduling.Business;
-
-namespace Vairas.Scheduling.Tests;
+namespace Vairas.Scheduling.Business.Tests.Infrastructure;
 
 /// <summary>
 /// The database of the unit tests: rows in memory behind Moq doubles of the repositories and of the unit of work.
@@ -11,7 +6,7 @@ namespace Vairas.Scheduling.Tests;
 /// school; a commit of a writing transaction makes the copy the stored state, anything else is dropped. Only one
 /// transaction is open at a time, as on the real database context.
 /// </summary>
-internal sealed class TestDatabase
+public sealed class TestDatabase
 {
     private readonly Mock<IUnitOfWork> unitOfWork = new(MockBehavior.Strict);
     private readonly Mock<ILessonRepository> lessonRepository = new(MockBehavior.Strict);
@@ -33,7 +28,7 @@ internal sealed class TestDatabase
     private Guid school;
 
     /// <summary>The committed rows of every school.</summary>
-    internal List<object> Rows = [];
+    public List<object> Rows = [];
 
     public TestDatabase()
     {
@@ -77,12 +72,14 @@ internal sealed class TestDatabase
     }
 
     /// <summary>
-    /// Offers each object under its own type, the types it derives from and the interfaces it implements. When two
-    /// objects implement the same interface, the later one is used.
+    /// Offers each object under its own type, the types it derives from and the interfaces it implements. An
+    /// object that stands for other services offers its mocks instead of itself. When two objects implement the
+    /// same interface, the later one is used.
     /// </summary>
     public static void AddDependencies(IServiceCollection services, object[] dependencies)
     {
-        foreach (var dependency in dependencies)
+        var offered = dependencies.SelectMany(x => x is ITestDoubles source ? source.Doubles : [x]);
+        foreach (var dependency in offered)
         {
             for (var type = dependency.GetType(); type is not null && type != typeof(object); type = type.BaseType)
             {

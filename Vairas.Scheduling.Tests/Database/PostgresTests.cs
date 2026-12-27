@@ -1,13 +1,4 @@
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Npgsql;
-using NUnit.Framework;
-using Testcontainers.PostgreSql;
-using Vairas.Scheduling.Business;
-using Vairas.Scheduling.Persistence;
-using Vairas.Scheduling.Persistence.Repositories;
-
-namespace Vairas.Scheduling.Tests;
+namespace Vairas.Scheduling.Tests.Database;
 
 [TestFixture, Category("Integration"), NonParallelizable]
 public sealed class PostgresTests
@@ -206,7 +197,7 @@ public sealed class PostgresTests
             Is.EqualTo(created)
         );
         Assert.That(
-            Business
+            BusinessAssert
                 .ThrowsBusinessAsync(async () =>
                     await s.Lessons.CreateAsync(
                         w.Practical(start) with
@@ -223,7 +214,7 @@ public sealed class PostgresTests
             Is.EqualTo("IDEMPOTENCY_KEY_REUSED")
         );
         Assert.That(
-            Business
+            BusinessAssert
                 .ThrowsBusinessAsync(async () =>
                     await s.Lessons.CreateAsync(w.Practical(start), LessonKind.Practical, op, w.Actor, default)
                 )!
@@ -248,7 +239,7 @@ public sealed class PostgresTests
         // A conflicting additional lesson is rejected and leaves no partial reason-bearing row.
         var conflict = Guid.NewGuid();
         Assert.That(
-            Business
+            BusinessAssert
                 .ThrowsBusinessAsync(async () =>
                     await s.Lessons.CreateAsync(
                         w.Practical(start) with
@@ -421,7 +412,7 @@ public sealed class PostgresTests
                 competitor.Actor,
                 default
             );
-        Business.ThrowsBusinessAsync(async () =>
+        BusinessAssert.ThrowsBusinessAsync(async () =>
             await s.Requests.ConfirmAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
         );
         await using var db = pg.OwnerDb();

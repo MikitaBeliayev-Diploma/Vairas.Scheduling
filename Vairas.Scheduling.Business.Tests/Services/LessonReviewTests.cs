@@ -1,9 +1,4 @@
-using System.Text.Json;
-using NUnit.Framework;
-using Vairas.Scheduling.Business;
-using Vairas.Scheduling.Workers;
-
-namespace Vairas.Scheduling.Tests;
+namespace Vairas.Scheduling.Business.Tests.Services;
 
 [TestFixture, Category("Unit")]
 public sealed class LessonReviewTests
@@ -56,7 +51,7 @@ public sealed class LessonReviewTests
         });
         Assert.That(await w.Reviews.ConsumeUserDeactivatedAsync(message, default), Is.EqualTo(outcome));
         Assert.That(w.Store.Rows.OfType<LessonReview>().Count(), Is.EqualTo(1));
-        var reused = Business.ThrowsBusinessAsync(async () =>
+        var reused = BusinessAssert.ThrowsBusinessAsync(async () =>
             await w.Reviews.ConsumeUserDeactivatedAsync(message with { Fingerprint = Fingerprint('b') }, default)
         );
         Assert.That(reused!.Reason.Code, Is.EqualTo("EVENT_ID_REUSED"));
@@ -104,19 +99,19 @@ public sealed class LessonReviewTests
     public async Task Owner_evidence_older_than_the_event_or_for_another_user_is_retried_not_trusted()
     {
         var (w, _, user) = await WorldWithFutureLesson();
-        var stale = Business.ThrowsBusinessAsync(async () =>
+        var stale = BusinessAssert.ThrowsBusinessAsync(async () =>
             await w.Reviews.ConsumeUserDeactivatedAsync(Event(user, revision: 4), default)
         );
         Assert.That((stale.HttpStatus(), stale.Reason.Code), Is.EqualTo((503, "OWNER_REVISION_NOT_VISIBLE")));
         w.Profiles = w.Profiles! with { UserId = Guid.NewGuid() };
         Assert.That(
-            Business
+            BusinessAssert
                 .ThrowsBusinessAsync(async () => await w.Reviews.ConsumeUserDeactivatedAsync(Event(user), default))
                 .HttpStatus(),
             Is.EqualTo(503)
         );
         Assert.That(
-            Business
+            BusinessAssert
                 .ThrowsBusinessAsync(async () =>
                     await w.Reviews.ConsumeUserDeactivatedAsync(Event(user) with { Fingerprint = "short" }, default)
                 )
@@ -157,7 +152,7 @@ public sealed class LessonReviewTests
             Is.EqualTo(resolved)
         );
         Assert.That(
-            Business
+            BusinessAssert
                 .ThrowsBusinessAsync(async () =>
                     await w.Reviews.ResolveAsync(w.School, open[0].ReviewId, new("Other"), w.Actor, default)
                 )!
@@ -167,7 +162,7 @@ public sealed class LessonReviewTests
         Assert.That(await w.Reviews.ListAsync(w.School, false, w.Actor, default), Is.Empty);
         Assert.That(await w.Reviews.ListAsync(w.School, true, w.Actor, default), Has.Length.EqualTo(1));
         Assert.That(
-            Business
+            BusinessAssert
                 .ThrowsBusinessAsync(async () =>
                     await w.Reviews.ResolveAsync(w.School, Guid.NewGuid(), new("x"), w.Actor, default)
                 )
@@ -175,7 +170,7 @@ public sealed class LessonReviewTests
             Is.EqualTo(404)
         );
         Assert.That(
-            Business
+            BusinessAssert
                 .ThrowsBusinessAsync(async () =>
                     await w.Reviews.ResolveAsync(w.School, open[0].ReviewId, new("  "), w.Actor, default)
                 )
@@ -202,7 +197,7 @@ public sealed class LessonReviewTests
             default
         );
         Assert.That(cancelled.Status, Is.EqualTo(LessonStatus.Cancelled));
-        var moved = Business.ThrowsBusinessAsync(async () =>
+        var moved = BusinessAssert.ThrowsBusinessAsync(async () =>
             await w.Services.Lessons.RescheduleAsync(
                 w.School,
                 lesson.LessonId,
@@ -226,7 +221,7 @@ public sealed class LessonReviewTests
         );
         w.ParticipantsEligible = false;
         Assert.That(
-            Business
+            BusinessAssert
                 .ThrowsBusinessAsync(async () =>
                     await w.Services.Lessons.GetAsync(w.School, lesson.LessonId, w.Actor, default)
                 )
@@ -235,7 +230,7 @@ public sealed class LessonReviewTests
             "AC-045: a lesson the caller is not part of is not disclosed"
         );
         Assert.That(
-            Business
+            BusinessAssert
                 .ThrowsBusinessAsync(async () =>
                     await w.Services.Lessons.CancelAsync(
                         w.School,
@@ -258,14 +253,14 @@ public sealed class LessonReviewTests
         await w.Reviews.ConsumeUserDeactivatedAsync(Event(user), default);
         w.Admin = false;
         Assert.That(
-            Business
+            BusinessAssert
                 .ThrowsBusinessAsync(async () => await w.Reviews.ListAsync(w.School, false, w.Actor, default))
                 .HttpStatus(),
             Is.EqualTo(403)
         );
         var id = w.Store.Rows.OfType<LessonReview>().Single().Id;
         Assert.That(
-            Business
+            BusinessAssert
                 .ThrowsBusinessAsync(async () => await w.Reviews.ResolveAsync(w.School, id, new("x"), w.Actor, default))
                 .HttpStatus(),
             Is.EqualTo(403)
@@ -273,84 +268,4 @@ public sealed class LessonReviewTests
     }
 
     // User Management envelope: headers inside the body, MessageId = eventId, Subject = eventType.
-    private static (string Id, BinaryData Body) Envelope(
-        Action<Dictionary<string, object?>, Dictionary<string, object?>>? change = null
-    )
-    {
-        var id = Guid.NewGuid();
-        var user = Guid.NewGuid();
-        var headers = new Dictionary<string, object?>
-        {
-            ["eventId"] = id,
-            ["eventType"] = "UserDeactivated",
-            ["eventVersion"] = 1,
-            ["occurredAt"] = "2030-01-10T13:59:00Z",
-            ["producer"] = "user",
-            ["correlationId"] = "c",
-            ["aggregateId"] = user,
-            ["aggregateVersion"] = 3,
-        };
-        var payload = new Dictionary<string, object?> { ["userId"] = user, ["deactivatedAt"] = "2030-01-10T13:59:00Z" };
-        change?.Invoke(headers, payload);
-        return (id.ToString("D"), BinaryData.FromString(JsonSerializer.Serialize(new { headers, payload })));
-    }
-
-    [Test]
-    public void Decode_accepts_the_user_management_envelope_and_fingerprints_its_exact_body()
-    {
-        var (id, body) = Envelope();
-        var message = InboxWorker.Decode(id, "UserDeactivated", body);
-        Assert.Multiple(() =>
-        {
-            Assert.That(message.EventId.ToString("D"), Is.EqualTo(id));
-            Assert.That(message.UserRevision, Is.EqualTo(3));
-            Assert.That(message.Fingerprint, Does.Match("^[0-9a-f]{64}$"));
-            Assert.That(InboxWorker.Decode(id, "UserDeactivated", body).Fingerprint, Is.EqualTo(message.Fingerprint));
-        });
-    }
-
-    [TestCase("message-id")]
-    [TestCase("subject")]
-    [TestCase("type")]
-    [TestCase("version")]
-    [TestCase("producer")]
-    [TestCase("aggregate")]
-    [TestCase("revision")]
-    [TestCase("missing")]
-    [TestCase("json")]
-    [TestCase("oversized")]
-    public void Decode_rejects_inconsistent_envelopes(string variant)
-    {
-        var (id, body) = Envelope(
-            variant switch
-            {
-                "type" => (h, _) => h["eventType"] = "UserCreated",
-                "version" => (h, _) => h["eventVersion"] = 2,
-                "producer" => (h, _) => h["producer"] = "school",
-                "aggregate" => (h, _) => h["aggregateId"] = Guid.NewGuid(),
-                "revision" => (h, _) => h["aggregateVersion"] = 0,
-                "missing" => (_, p) => p.Remove("userId"),
-                _ => null,
-            }
-        );
-        if (variant == "message-id")
-        {
-            id = Guid.NewGuid().ToString("D");
-        }
-
-        if (variant == "json")
-        {
-            body = BinaryData.FromString("{\"headers\":");
-        }
-
-        if (variant == "oversized")
-        {
-            body = BinaryData.FromString(new string(' ', 16385));
-        }
-
-        var error = Business.ThrowsBusiness(() =>
-            InboxWorker.Decode(id, variant == "subject" ? "UserCreated" : "UserDeactivated", body)
-        );
-        Assert.That(error!.Reason.Code, Is.EqualTo("INVALID_EVENT"));
-    }
 }

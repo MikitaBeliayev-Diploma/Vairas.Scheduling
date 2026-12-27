@@ -1,14 +1,6 @@
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
-using NUnit.Framework;
-using Testcontainers.PostgreSql;
-using Vairas.Scheduling.Business;
-using Vairas.Scheduling.Persistence;
+namespace Vairas.Scheduling.Tests.Infrastructure;
 
-namespace Vairas.Scheduling.Tests;
-
-internal sealed class PostgresFixture : IAsyncDisposable
+public sealed class PostgresFixture : IAsyncDisposable
 {
     private PostgreSqlContainer? container;
     private string admin = "";

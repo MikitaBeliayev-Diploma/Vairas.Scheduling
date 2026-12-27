@@ -1,8 +1,4 @@
-using NUnit.Framework;
-using Vairas.Scheduling.Business;
-using Vairas.Scheduling.Persistence;
-
-namespace Vairas.Scheduling.Tests;
+namespace Vairas.Scheduling.Tests.Database;
 
 /// <summary>AC-096: an unavailable cross-school reservation authority fails closed with a non-disclosing 503, never 500.</summary>
 [TestFixture, Category("Unit")]

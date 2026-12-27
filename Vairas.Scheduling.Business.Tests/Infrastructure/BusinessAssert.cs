@@ -1,9 +1,7 @@
-using Vairas.Scheduling.Business;
-
-namespace Vairas.Scheduling.Tests;
+namespace Vairas.Scheduling.Business.Tests.Infrastructure;
 
 /// <summary>Assertions on application errors by category; the HTTP status is derived exactly as the API layer maps it.</summary>
-internal static class Business
+public static class BusinessAssert
 {
     public static VairasBaseException ThrowsBusinessAsync(Func<Task> action) =>
         NUnit.Framework.Assert.CatchAsync<VairasBaseException>(async () => await action())!;

@@ -1,8 +1,4 @@
-using System.Text.Json.Nodes;
-using Npgsql;
-using NUnit.Framework;
-
-namespace Vairas.Scheduling.Tests;
+namespace Vairas.Scheduling.Tests.Database;
 
 /// <summary>AC-011 / AC-074: mandatory rules arrive as a versioned, sourced and verified catalogue imported by the schema owner.</summary>
 [TestFixture, Category("Integration"), NonParallelizable]

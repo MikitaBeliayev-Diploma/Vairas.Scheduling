@@ -1,6 +1,4 @@
-using NUnit.Framework;
-
-namespace Vairas.Scheduling.Tests;
+namespace Vairas.Scheduling.Domain.Tests.Rules;
 
 [TestFixture, Category("Unit")]
 public sealed class RuleEngineRegressionTests

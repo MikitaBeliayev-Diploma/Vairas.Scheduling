@@ -1,7 +1,4 @@
-using NUnit.Framework;
-using Vairas.Scheduling.Business;
-
-namespace Vairas.Scheduling.Tests;
+namespace Vairas.Scheduling.Business.Tests.Services;
 
 /// <summary>US-010 / AC-024..026: an additional practical lesson is linked to its enrollment and reason.</summary>
 [TestFixture, Category("Unit")]
@@ -100,7 +97,7 @@ public sealed class LessonReasonTests
         );
         foreach (var changed in new string?[] { "Repeated assessment preparation", null, "   " })
         {
-            var error = Business.ThrowsBusinessAsync(async () =>
+            var error = BusinessAssert.ThrowsBusinessAsync(async () =>
                 await s.Lessons.CreateAsync(
                     w.Practical() with
                     {
@@ -123,7 +120,7 @@ public sealed class LessonReasonTests
             default
         );
         Assert.That(other.Reason, Is.Null);
-        var reused = Business.ThrowsBusinessAsync(async () =>
+        var reused = BusinessAssert.ThrowsBusinessAsync(async () =>
             await s.Lessons.CreateAsync(
                 w.Practical(created.StartsAt.AddHours(3)) with
                 {
@@ -224,7 +221,7 @@ public sealed class LessonReasonTests
             }
         )
         {
-            var error = Business.ThrowsBusinessAsync(async () =>
+            var error = BusinessAssert.ThrowsBusinessAsync(async () =>
                 await s.Lessons.CreateAsync(request, kind, Guid.NewGuid(), w.Actor, default)
             );
             Assert.That((error.HttpStatus(), error.Reason.Code), Is.EqualTo((400, "VALIDATION_FAILED")));
@@ -283,7 +280,7 @@ public sealed class LessonReasonTests
         Assert.That(w.RequirementChecks, Is.GreaterThan(checks));
         w.RequirementOutstanding = false;
         Assert.That(
-            Business
+            BusinessAssert
                 .ThrowsBusinessAsync(async () =>
                     await s.Lessons.CreateAsync(
                         w.Theory(DateTimeOffset.Parse("2030-01-10T08:00:00Z")) with
@@ -307,7 +304,7 @@ public sealed class LessonReasonTests
         var w = new TestWorld();
         var s = w.Services;
         w.ParticipantsEligible = false;
-        var inactive = Business.ThrowsBusinessAsync(async () =>
+        var inactive = BusinessAssert.ThrowsBusinessAsync(async () =>
             await s.Lessons.CreateAsync(
                 w.Practical() with
                 {
@@ -323,7 +320,7 @@ public sealed class LessonReasonTests
         Assert.That(w.Store.Rows.OfType<Lesson>(), Is.Empty);
         w.ParticipantsEligible = true;
         w.VehicleEligible = false;
-        var vehicle = Business.ThrowsBusinessAsync(async () =>
+        var vehicle = BusinessAssert.ThrowsBusinessAsync(async () =>
             await s.Lessons.CreateAsync(
                 w.Practical() with
                 {
@@ -346,7 +343,7 @@ public sealed class LessonReasonTests
             default
         );
         var operation = Guid.NewGuid();
-        var conflict = Business.ThrowsBusinessAsync(async () =>
+        var conflict = BusinessAssert.ThrowsBusinessAsync(async () =>
             await s.Lessons.CreateAsync(
                 w.Practical() with
                 {
@@ -365,7 +362,7 @@ public sealed class LessonReasonTests
         Assert.That((rejected.Status, rejected.Reason), Is.EqualTo((OperationStatus.Rejected, Reason)));
         // The stable rejection replays only for the identical reason.
         Assert.That(
-            Business
+            BusinessAssert
                 .ThrowsBusinessAsync(async () =>
                     await s.Lessons.CreateAsync(
                         w.Practical() with
@@ -382,7 +379,7 @@ public sealed class LessonReasonTests
             Is.EqualTo(409)
         );
         Assert.That(
-            Business
+            BusinessAssert
                 .ThrowsBusinessAsync(async () =>
                     await s.Lessons.CreateAsync(
                         w.Practical() with
@@ -417,7 +414,7 @@ public sealed class LessonReasonTests
         );
         var foreign = new TestWorld();
         Assert.That(
-            Business
+            BusinessAssert
                 .ThrowsBusinessAsync(async () =>
                     await s.Lessons.GetAsync(foreign.School, created.LessonId, w.Actor, default)
                 )
@@ -426,7 +423,7 @@ public sealed class LessonReasonTests
         );
         w.Admin = false;
         Assert.That(
-            Business
+            BusinessAssert
                 .ThrowsBusinessAsync(async () =>
                     await s.Lessons.CreateAsync(
                         w.Practical(created.StartsAt.AddHours(3)) with
@@ -444,7 +441,7 @@ public sealed class LessonReasonTests
         );
         w.Admin = true;
         w.Allowed = false;
-        var denied = Business.ThrowsBusinessAsync(async () =>
+        var denied = BusinessAssert.ThrowsBusinessAsync(async () =>
             await s.Lessons.GetAsync(w.School, created.LessonId, w.Actor, default)
         );
         Assert.That(denied.HttpStatus(), Is.EqualTo(404));
@@ -458,7 +455,7 @@ public sealed class LessonReasonTests
         var w = new TestWorld();
         var s = w.Services;
         w.RequirementOutstanding = false;
-        var rejected = Business.ThrowsBusinessAsync(async () =>
+        var rejected = BusinessAssert.ThrowsBusinessAsync(async () =>
             await s.Lessons.CreateAsync(
                 w.Practical() with
                 {
@@ -546,7 +543,7 @@ public sealed class LessonReasonTests
         );
         Assert.That(withReason.Arguments.GetProperty("reason").GetString(), Is.EqualTo(Reason));
         Assert.That(withReason.Display.GetRawText(), Is.EqualTo(plain.Display.GetRawText()));
-        Business.ThrowsBusinessAsync(() =>
+        BusinessAssert.ThrowsBusinessAsync(() =>
             w.Services.Previews.BookingPreviewAsync(
                 w.Practical() with
                 {

@@ -1,13 +1,4 @@
-using Microsoft.AspNetCore.Http;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
-using Npgsql;
-using NUnit.Framework;
-using Vairas.Scheduling.Business;
-using Vairas.Scheduling.Middleware;
-using Vairas.Scheduling.Persistence;
-
-namespace Vairas.Scheduling.Tests;
+namespace Vairas.Scheduling.Tests.Middleware;
 
 [TestFixture, Category("Unit")]
 public sealed class ExceptionHandlingTests

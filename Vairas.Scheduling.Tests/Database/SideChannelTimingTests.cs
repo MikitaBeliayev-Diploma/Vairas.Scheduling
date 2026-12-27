@@ -1,9 +1,4 @@
-using System.Diagnostics;
-using System.Text.Json;
-using NUnit.Framework;
-using Vairas.Scheduling.Business;
-
-namespace Vairas.Scheduling.Tests;
+namespace Vairas.Scheduling.Tests.Database;
 
 /// <summary>
 /// Local timing measurement for docs/side-channel-test-plan.md §7 on real PostgreSQL (Testcontainers). It compares the

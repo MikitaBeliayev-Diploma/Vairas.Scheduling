@@ -1,22 +1,4 @@
-extern alias SchedulingApi;
-extern alias SchoolTests;
-using System.Net;
-using System.Net.Http.Json;
-using System.Text.Json;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.IdentityModel.Protocols;
-using Microsoft.IdentityModel.Protocols.OpenIdConnect;
-using Microsoft.OpenApi;
-using NUnit.Framework;
-using Vairas.Scheduling.Business;
-using SchedulingProgram = SchedulingApi::Program;
-using SchoolEnvironment = SchoolTests::Vairas.SchoolManagement.Tests.Infrastructure.IntegrationEnvironment;
-
-namespace Vairas.Scheduling.Tests;
+namespace Vairas.Scheduling.Tests.Api;
 
 [TestFixture, Category("Integration"), NonParallelizable]
 public sealed class FourServiceTests

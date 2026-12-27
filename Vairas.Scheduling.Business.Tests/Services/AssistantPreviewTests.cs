@@ -1,7 +1,4 @@
-using NUnit.Framework;
-using Vairas.Scheduling.Business;
-
-namespace Vairas.Scheduling.Tests;
+namespace Vairas.Scheduling.Business.Tests.Services;
 
 [TestFixture, Category("Unit")]
 public sealed class AssistantPreviewTests
@@ -39,7 +36,7 @@ public sealed class AssistantPreviewTests
         );
         Assert.That(preview.Kind, Is.EqualTo("Rescheduling"));
         Assert.That(Wire.Save(w.Store.Rows), Is.EqualTo(before));
-        Business.ThrowsBusinessAsync(() =>
+        BusinessAssert.ThrowsBusinessAsync(() =>
             w.Services.Previews.ReschedulingPreviewAsync(
                 w.School,
                 lesson.LessonId,
@@ -58,12 +55,18 @@ public sealed class AssistantPreviewTests
         var again = await w.Services.Previews.BookingPreviewAsync(w.Practical(), w.Actor, default);
         Assert.That(first.SourceRevisions.GetRawText(), Is.EqualTo(again.SourceRevisions.GetRawText()));
         w.Admin = false;
-        Business.ThrowsBusinessAsync(() => w.Services.Previews.BookingPreviewAsync(w.Practical(), w.Actor, default));
+        BusinessAssert.ThrowsBusinessAsync(() =>
+            w.Services.Previews.BookingPreviewAsync(w.Practical(), w.Actor, default)
+        );
         w.Admin = true;
         w.VehicleEligible = false;
-        Business.ThrowsBusinessAsync(() => w.Services.Previews.BookingPreviewAsync(w.Practical(), w.Actor, default));
+        BusinessAssert.ThrowsBusinessAsync(() =>
+            w.Services.Previews.BookingPreviewAsync(w.Practical(), w.Actor, default)
+        );
         w.VehicleEligible = true;
         await w.Services.Lessons.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
-        Business.ThrowsBusinessAsync(() => w.Services.Previews.BookingPreviewAsync(w.Practical(), w.Actor, default));
+        BusinessAssert.ThrowsBusinessAsync(() =>
+            w.Services.Previews.BookingPreviewAsync(w.Practical(), w.Actor, default)
+        );
     }
 }

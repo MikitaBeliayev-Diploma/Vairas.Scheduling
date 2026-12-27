@@ -1,16 +1,194 @@
-using System.Linq.Expressions;
-using Vairas.Scheduling.Business;
+namespace Vairas.Scheduling.Business.Tests.Infrastructure;
 
-namespace Vairas.Scheduling.Tests;
-
-internal sealed class TestWorld
-    : ISchoolManagementClient,
-        IVehicleManagementClient,
-        ILearningTrackingClient,
-        IChatBackendClient,
-        IUserManagementClient,
-        IReservationAuthority
+/// <summary>
+/// One school with a teacher, a learner, a vehicle and a group, and the answers the other Vairas services give about
+/// them. A test changes the fields; the services under test ask through mocks of the client interfaces, which answer
+/// from this state.
+/// </summary>
+public sealed class TestWorld : ITestDoubles
 {
+    private readonly Mock<ISchoolManagementClient> schoolManagementClient = new(MockBehavior.Strict);
+    private readonly Mock<IVehicleManagementClient> vehicleManagementClient = new(MockBehavior.Strict);
+    private readonly Mock<ILearningTrackingClient> learningTrackingClient = new(MockBehavior.Strict);
+    private readonly Mock<IChatBackendClient> chatBackendClient = new(MockBehavior.Strict);
+    private readonly Mock<IUserManagementClient> userManagementClient = new(MockBehavior.Strict);
+    private readonly Mock<IReservationAuthority> reservationAuthority = new(MockBehavior.Strict);
+
+    private void SetUpDoubles()
+    {
+        SetUpSchoolManagement();
+        SetUpVehicleManagement();
+        SetUpLearningTracking();
+        SetUpChatAndUsers();
+        reservationAuthority
+            .Setup(x =>
+                x.ReadAsync(
+                    It.IsAny<Guid>(),
+                    It.IsAny<IReadOnlyCollection<Guid>>(),
+                    It.IsAny<DateTimeOffset>(),
+                    It.IsAny<DateTimeOffset>(),
+                    It.IsAny<CancellationToken>(),
+                    It.IsAny<IReadOnlyCollection<Guid>?>(),
+                    It.IsAny<IReadOnlyCollection<Guid>?>()
+                )
+            )
+            .Returns(
+                (
+                    Guid school,
+                    IReadOnlyCollection<Guid> students,
+                    DateTimeOffset from,
+                    DateTimeOffset to,
+                    CancellationToken ct,
+                    IReadOnlyCollection<Guid>? instructors,
+                    IReadOnlyCollection<Guid>? vehicles
+                ) => ReadAsync(school, students, from, to, ct, instructors, vehicles)
+            );
+    }
+
+    public IEnumerable<object> Doubles =>
+        [
+            schoolManagementClient.Object,
+            vehicleManagementClient.Object,
+            learningTrackingClient.Object,
+            chatBackendClient.Object,
+            userManagementClient.Object,
+            reservationAuthority.Object,
+        ];
+
+    private void SetUpSchoolManagement()
+    {
+        schoolManagementClient
+            .Setup(x =>
+                x.SchoolAsync(
+                    It.IsAny<CreateLessonCommand>(),
+                    It.IsAny<SchedulingActor>(),
+                    It.IsAny<CancellationToken>(),
+                    It.IsAny<bool>()
+                )
+            )
+            .Returns(
+                (CreateLessonCommand request, SchedulingActor actor, CancellationToken ct, bool allocating) =>
+                    SchoolAsync(request, actor, ct, allocating)
+            );
+        schoolManagementClient
+            .Setup(x => x.AccessAsync(It.IsAny<Guid>(), It.IsAny<SchedulingActor>(), It.IsAny<CancellationToken>()))
+            .Returns((Guid school, SchedulingActor actor, CancellationToken ct) => AccessAsync(school, actor, ct));
+        schoolManagementClient
+            .Setup(x =>
+                x.ConfirmDraftReferencesAsync(
+                    It.IsAny<SchedulingRequestInputs>(),
+                    It.IsAny<SchedulingActor>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                (SchedulingRequestInputs draft, SchedulingActor actor, CancellationToken ct) =>
+                    ConfirmDraftReferencesAsync(draft, actor, ct)
+            );
+        schoolManagementClient
+            .Setup(x =>
+                x.ConfirmRuleScopeAsync(
+                    It.IsAny<PublishSchedulingRuleCommand>(),
+                    It.IsAny<SchedulingActor>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                (PublishSchedulingRuleCommand request, SchedulingActor actor, CancellationToken ct) =>
+                    ConfirmRuleScopeAsync(request, actor, ct)
+            );
+        schoolManagementClient
+            .Setup(x => x.DecisionAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Returns((Guid school, Guid operation, CancellationToken ct) => DecisionAsync(school, operation, ct));
+    }
+
+    private void SetUpVehicleManagement()
+    {
+        vehicleManagementClient
+            .Setup(x => x.VehicleAsync(It.IsAny<CreateLessonCommand>(), It.IsAny<CancellationToken>()))
+            .Returns((CreateLessonCommand request, CancellationToken ct) => VehicleAsync(request, ct));
+        vehicleManagementClient
+            .Setup(x => x.RequireOwnershipAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Returns((Guid school, Guid vehicle, CancellationToken ct) => RequireOwnershipAsync(school, vehicle, ct));
+        vehicleManagementClient
+            .Setup(x =>
+                x.ConfirmRuleScopeAsync(
+                    It.IsAny<PublishSchedulingRuleCommand>(),
+                    It.IsAny<SchedulingActor>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                (PublishSchedulingRuleCommand request, SchedulingActor actor, CancellationToken ct) =>
+                    ConfirmRuleScopeAsync(request, actor, ct)
+            );
+    }
+
+    private void SetUpLearningTracking()
+    {
+        learningTrackingClient
+            .Setup(x =>
+                x.PlanAsync(
+                    It.IsAny<SchedulingRequestInputs>(),
+                    It.IsAny<SchedulingActor>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                (SchedulingRequestInputs inputs, SchedulingActor actor, CancellationToken ct) =>
+                    PlanAsync(inputs, actor, ct)
+            );
+        learningTrackingClient
+            .Setup(x =>
+                x.AssessmentAsync(
+                    It.IsAny<CreateAssessmentAppointmentCommand>(),
+                    It.IsAny<SchedulingActor>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                (CreateAssessmentAppointmentCommand request, SchedulingActor actor, CancellationToken ct) =>
+                    AssessmentAsync(request, actor, ct)
+            );
+        learningTrackingClient
+            .Setup(x =>
+                x.RequirementAsync(
+                    It.IsAny<Guid>(),
+                    It.IsAny<Guid>(),
+                    It.IsAny<LessonKind>(),
+                    It.IsAny<SchedulingActor>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                (Guid school, Guid enrollment, LessonKind kind, SchedulingActor actor, CancellationToken ct) =>
+                    RequirementAsync(school, enrollment, kind, actor, ct)
+            );
+    }
+
+    private void SetUpChatAndUsers()
+    {
+        chatBackendClient
+            .Setup(x => x.AuthorizeActionAsync(It.IsAny<LessonAuthorizationQuery>(), It.IsAny<CancellationToken>()))
+            .Returns((LessonAuthorizationQuery query, CancellationToken ct) => AuthorizeActionAsync(query, ct));
+        chatBackendClient
+            .Setup(x =>
+                x.ConfirmAsync(
+                    It.IsAny<SchedulingActor>(),
+                    It.IsAny<Guid>(),
+                    It.IsAny<string>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                (SchedulingActor actor, Guid operation, string fingerprint, CancellationToken ct) =>
+                    ConfirmAsync(actor, operation, fingerprint, ct)
+            );
+        userManagementClient
+            .Setup(x => x.UserProfilesAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Returns((Guid user, CancellationToken ct) => UserProfilesAsync(user, ct));
+    }
+
     public readonly Guid School = Guid.NewGuid(),
         Student = Guid.NewGuid(),
         Enrollment = Guid.NewGuid(),
@@ -48,6 +226,7 @@ internal sealed class TestWorld
         Actor = Actor with { TeacherId = Teacher, StudentId = Student };
         Participants = [new(Enrollment, Student)];
         SeedRules();
+        SetUpDoubles();
     }
 
     public SchedulingServices Services => Store.Create(this, Clock, new SchedulingOptions());

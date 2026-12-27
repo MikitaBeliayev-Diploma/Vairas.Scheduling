@@ -1,7 +1,4 @@
-using NUnit.Framework;
-using Vairas.Scheduling.Business;
-
-namespace Vairas.Scheduling.Tests;
+namespace Vairas.Scheduling.Business.Tests.Services;
 
 /// <summary>
 /// The system clock can step back (time synchronisation). The database requires released_at >= created_at,

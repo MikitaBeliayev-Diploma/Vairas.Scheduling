@@ -1,7 +1,4 @@
-using NUnit.Framework;
-using Vairas.Scheduling.Business;
-
-namespace Vairas.Scheduling.Tests;
+namespace Vairas.Scheduling.Business.Tests.Services;
 
 [TestFixture, Category("Unit")]
 public sealed class BusinessTests
@@ -25,7 +22,7 @@ public sealed class BusinessTests
         );
         Assert.That(w.Store.Rows.OfType<Lesson>().Count(), Is.EqualTo(1));
         Assert.That(w.Store.Rows.OfType<ReservationClaim>().Count(), Is.EqualTo(3));
-        var error = Business.ThrowsBusinessAsync(async () =>
+        var error = BusinessAssert.ThrowsBusinessAsync(async () =>
             await service.Lessons.CreateAsync(
                 w.Practical() with
                 {
@@ -85,10 +82,10 @@ public sealed class BusinessTests
         );
         var op = Guid.NewGuid();
         var change = new RescheduleLessonCommand(1, first.StartsAt, first.EndsAt, "conflict");
-        Business.ThrowsBusinessAsync(async () =>
+        BusinessAssert.ThrowsBusinessAsync(async () =>
             await s.Lessons.RescheduleAsync(w.School, second.LessonId, change, op, w.Actor, default)
         );
-        Business.ThrowsBusinessAsync(async () =>
+        BusinessAssert.ThrowsBusinessAsync(async () =>
             await s.Lessons.RescheduleAsync(w.School, second.LessonId, change, op, w.Actor, default)
         );
         Assert.That(
@@ -117,7 +114,7 @@ public sealed class BusinessTests
         Assert.That(legal.All(x => x.OverridePolicy == "Locked"), Is.True);
         foreach (var code in legal.Select(x => x.RuleCode).Distinct())
         {
-            var error = Business.ThrowsBusinessAsync(async () =>
+            var error = BusinessAssert.ThrowsBusinessAsync(async () =>
                 await s.Rules.PublishAsync(
                     new(
                         w.School,
@@ -162,7 +159,7 @@ public sealed class BusinessTests
         );
         foreach (var version in new[] { 1, cancelled.Version })
         {
-            var error = Business.ThrowsBusinessAsync(async () =>
+            var error = BusinessAssert.ThrowsBusinessAsync(async () =>
                 await s.Lessons.CompleteAsync(
                     w.School,
                     x.LessonId,
@@ -228,7 +225,7 @@ public sealed class BusinessTests
         var x = await s.Lessons.CreateAsync(w.Theory(), LessonKind.Theory, Guid.NewGuid(), w.Actor, default);
         Assert.That(w.Store.Rows.OfType<LessonParticipant>().Count(), Is.EqualTo(1));
         w.MembershipRevision++;
-        var error = Business.ThrowsBusinessAsync(async () =>
+        var error = BusinessAssert.ThrowsBusinessAsync(async () =>
             await s.Lessons.RescheduleAsync(
                 w.School,
                 x.LessonId,
@@ -252,13 +249,13 @@ public sealed class BusinessTests
             Is.EqualTo(RequestStatus.Draft)
         );
         // AC-088: an unsubmitted draft is told apart from stale or infeasible outcomes and never yields a proposal or lessons.
-        var unsubmitted = Business.ThrowsBusinessAsync(async () =>
+        var unsubmitted = BusinessAssert.ThrowsBusinessAsync(async () =>
             await s.Requests.GenerateAsync(w.School, draft.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
         );
         Assert.That(unsubmitted.Reason.Code, Is.EqualTo("REQUEST_NOT_SUBMITTED"));
         Assert.That(unsubmitted.HttpStatus(), Is.EqualTo(409));
         Assert.That(
-            Business
+            BusinessAssert
                 .ThrowsBusinessAsync(async () =>
                     await s.Requests.ConfirmAsync(w.School, draft.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
                 )
@@ -302,7 +299,7 @@ public sealed class BusinessTests
             (await s.Requests.GetAsync(w.School, draft.RequestId, w.Actor, default)).Status,
             Is.EqualTo(RequestStatus.Confirmed)
         );
-        Business.ThrowsBusinessAsync(async () =>
+        BusinessAssert.ThrowsBusinessAsync(async () =>
             await s.Requests.DraftAsync(
                 draft.RequestId,
                 w.Inputs with
@@ -339,7 +336,7 @@ public sealed class BusinessTests
             w.Store.Rows.OfType<SchedulingRequest>().Single(x => x.Revision == 1).Status,
             Is.EqualTo(RequestStatus.Stale)
         );
-        Business.ThrowsBusinessAsync(async () =>
+        BusinessAssert.ThrowsBusinessAsync(async () =>
             await s.Requests.ConfirmAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
         );
     }
@@ -374,7 +371,9 @@ public sealed class BusinessTests
         );
         Assert.That(two.Revision, Is.EqualTo(2));
         w.RuleOwner = false;
-        Business.ThrowsBusinessAsync(async () => await s.Rules.PublishAsync(request, Guid.NewGuid(), w.Actor, default));
+        BusinessAssert.ThrowsBusinessAsync(async () =>
+            await s.Rules.PublishAsync(request, Guid.NewGuid(), w.Actor, default)
+        );
     }
 
     [Test]
@@ -414,7 +413,7 @@ public sealed class BusinessTests
             Is.EqualTo(new[] { two.RuleVersionId })
         );
         Assert.That(effective.Single(x => x.RuleVersionId == two.RuleVersionId).Value, Is.EqualTo(3m));
-        Business.ThrowsBusinessAsync(async () =>
+        BusinessAssert.ThrowsBusinessAsync(async () =>
             await s.Rules.ListVersionsAsync(w.School, null, false, 0, w.Actor, default)
         );
     }
@@ -458,7 +457,7 @@ public sealed class BusinessTests
         );
         Assert.That(cancelled.Version, Is.EqualTo(2));
         w.AssessmentAllowed = false;
-        Business.ThrowsBusinessAsync(async () =>
+        BusinessAssert.ThrowsBusinessAsync(async () =>
             await s.Assessments.CreateAsync(input, Guid.NewGuid(), w.Actor, default)
         );
     }
@@ -606,7 +605,7 @@ public sealed class BusinessTests
                 );
                 break;
         }
-        Business.ThrowsBusinessAsync(async () =>
+        BusinessAssert.ThrowsBusinessAsync(async () =>
             await w.Services.Lessons.CreateAsync(input, kind, Guid.NewGuid(), w.Actor, default)
         );
         Assert.That(w.Reads, Is.Zero);
@@ -634,12 +633,12 @@ public sealed class BusinessTests
         );
         Assert.That(w.Confirms, Is.EqualTo(1));
         w.Admin = false;
-        Business.ThrowsBusinessAsync(async () =>
+        BusinessAssert.ThrowsBusinessAsync(async () =>
             await w.Services.Lessons.CreateAsync(w.Practical(), LessonKind.Practical, operation, w.Actor, default)
         );
         w.Admin = true;
         w.Actor = w.Actor with { ConfirmationId = null };
-        Business.ThrowsBusinessAsync(async () =>
+        BusinessAssert.ThrowsBusinessAsync(async () =>
             await w.Services.Lessons.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default)
         );
     }
@@ -785,7 +784,7 @@ public sealed class BusinessTests
             true,
             [new(Guid.NewGuid(), LessonKind.Practical, 45, 1, [input])]
         );
-        var error = Business.ThrowsBusiness(() =>
+        var error = BusinessAssert.ThrowsBusiness(() =>
             ScheduleGenerator.Generate(
                 plan,
                 [session],

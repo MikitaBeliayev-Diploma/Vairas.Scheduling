@@ -1,9 +1,4 @@
-using System.Security.Cryptography;
-using System.Text;
-using NUnit.Framework;
-using Vairas.Scheduling.Business;
-
-namespace Vairas.Scheduling.Tests;
+namespace Vairas.Scheduling.Business.Tests.Services;
 
 /// <summary>
 /// What the service stores and reads back later: the fingerprint of a command, the answer kept for a repeated call,
@@ -363,7 +358,7 @@ public sealed class StoredFormatTests
             default
         );
         var operation = Guid.NewGuid();
-        var first = Business.ThrowsBusinessAsync(async () =>
+        var first = BusinessAssert.ThrowsBusinessAsync(async () =>
             await w.Services.Lessons.CancelAsync(
                 w.School,
                 lesson.LessonId,
@@ -374,7 +369,7 @@ public sealed class StoredFormatTests
             )
         );
         var stored = Operation(w, operation);
-        var again = Business.ThrowsBusinessAsync(async () =>
+        var again = BusinessAssert.ThrowsBusinessAsync(async () =>
             await w.Services.Lessons.CancelAsync(
                 w.School,
                 lesson.LessonId,

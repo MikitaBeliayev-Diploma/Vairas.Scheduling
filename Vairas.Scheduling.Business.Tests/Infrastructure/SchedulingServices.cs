@@ -1,9 +1,7 @@
-using Microsoft.Extensions.DependencyInjection;
-
-namespace Vairas.Scheduling.Tests;
+namespace Vairas.Scheduling.Business.Tests.Infrastructure;
 
 /// <summary>The services of the application as one request has them: all of them work on the same repositories.</summary>
-internal sealed class SchedulingServices(IServiceProvider provider)
+public sealed class SchedulingServices(IServiceProvider provider)
 {
     public ILessonService Lessons => provider.GetRequiredService<ILessonService>();
     public ISchedulingOperationService Operations => provider.GetRequiredService<ISchedulingOperationService>();

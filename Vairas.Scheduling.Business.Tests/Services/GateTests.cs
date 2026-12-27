@@ -1,7 +1,4 @@
-using NUnit.Framework;
-using Vairas.Scheduling.Business;
-
-namespace Vairas.Scheduling.Tests;
+namespace Vairas.Scheduling.Business.Tests.Services;
 
 [TestFixture, Category("Unit")]
 public sealed class GateTests
@@ -27,7 +24,7 @@ public sealed class GateTests
             await w.Services.Blocks.GetOutcomeAsync(w.School, request.OperationId, default),
             Is.EqualTo(blocked)
         );
-        Business.ThrowsBusinessAsync(async () =>
+        BusinessAssert.ThrowsBusinessAsync(async () =>
             await w.Services.Blocks.BlockAsync(request with { Reason = "Deactivation" }, "vehicle-management", default)
         );
         var release = new ReleaseVehicleBlockCommand(w.School, request.OperationId, Guid.NewGuid(), "Reactivated");
@@ -71,7 +68,7 @@ public sealed class GateTests
         );
         Assert.That(corrected.Version, Is.EqualTo(3));
         // The block still refuses every new reservation of the vehicle.
-        var error = Business.ThrowsBusinessAsync(async () =>
+        var error = BusinessAssert.ThrowsBusinessAsync(async () =>
             await s.Lessons.CreateAsync(
                 w.Practical(DateTimeOffset.Parse("2030-01-14T08:00:00Z")),
                 LessonKind.Practical,
@@ -141,7 +138,7 @@ public sealed class GateTests
         );
         Assert.That((await w.Services.Transitions.PrepareAsync(request, default)).Status, Is.EqualTo("Prepared"));
         w.Decision = new(w.School, op, 1, 2, Wire.Hash(request), true, "LocalApplied");
-        var error = Business.ThrowsBusinessAsync(async () =>
+        var error = BusinessAssert.ThrowsBusinessAsync(async () =>
             await w.Services.Transitions.TransitionAsync(w.School, op, "commit", default)
         );
         Assert.That(error.Reason.Code, Is.EqualTo("IDENTITY_CHANGED"));
@@ -190,7 +187,7 @@ public sealed class GateTests
                 .Count(x => x.ResourceKind == "Student" && x.Status == ReservationStatus.Active),
             Is.EqualTo(2)
         );
-        Business.ThrowsBusinessAsync(async () =>
+        BusinessAssert.ThrowsBusinessAsync(async () =>
             await w.Services.Lessons.CreateAsync(
                 w.Practical(w.Clock.Now.AddDays(2)),
                 LessonKind.Practical,
@@ -238,7 +235,7 @@ public sealed class GateTests
             []
         );
         await w.Services.Transitions.PrepareAsync(request, default);
-        Business.ThrowsBusinessAsync(async () =>
+        BusinessAssert.ThrowsBusinessAsync(async () =>
             await w.Services.Transitions.TransitionAsync(w.School, request.OperationId, "abort", default)
         );
         Assert.That(w.Store.Rows.OfType<SchoolBarrier>().Single().PendingOperationId, Is.EqualTo(request.OperationId));
@@ -306,7 +303,7 @@ public sealed class GateTests
             null,
             []
         );
-        Business.ThrowsBusinessAsync(async () => await w.Services.Transitions.PrepareAsync(transition, default));
+        BusinessAssert.ThrowsBusinessAsync(async () => await w.Services.Transitions.PrepareAsync(transition, default));
         Assert.That(w.Store.Rows.OfType<SchoolBarrier>(), Is.Empty);
     }
 
@@ -316,17 +313,17 @@ public sealed class GateTests
         var w = new TestWorld();
         w.PlanComplete = false;
         var d = await w.Services.Requests.DraftAsync(null, w.Inputs, Guid.NewGuid(), w.Actor, default);
-        Business.ThrowsBusinessAsync(async () =>
+        BusinessAssert.ThrowsBusinessAsync(async () =>
             await w.Services.Requests.SubmitAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
         );
         w.PlanComplete = true;
         await w.Services.Requests.SubmitAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default);
         w.PlanVersion = "2";
-        Business.ThrowsBusinessAsync(async () =>
+        BusinessAssert.ThrowsBusinessAsync(async () =>
             await w.Services.Requests.GenerateAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
         );
         w.PlanOverride = new(w.School, w.Programme, "1", true, []);
-        Business.ThrowsBusinessAsync(async () =>
+        BusinessAssert.ThrowsBusinessAsync(async () =>
             await w.Services.Requests.SubmitAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
         );
     }
@@ -361,7 +358,7 @@ public sealed class GateTests
             Is.EqualTo(4)
         );
         var ambiguous = daily with { StartsOn = new(2026, 10, 25), LocalStartTime = new(3, 30), OccurrenceCount = 1 };
-        Business.ThrowsBusiness(() => RecurrenceExpander.Expand(ambiguous, 90, 100));
-        Business.ThrowsBusiness(() => RecurrenceExpander.Expand(daily with { Interval = 0 }, 90, 100));
+        BusinessAssert.ThrowsBusiness(() => RecurrenceExpander.Expand(ambiguous, 90, 100));
+        BusinessAssert.ThrowsBusiness(() => RecurrenceExpander.Expand(daily with { Interval = 0 }, 90, 100));
     }
 }
