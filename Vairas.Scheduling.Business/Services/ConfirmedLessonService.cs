@@ -31,7 +31,7 @@ public sealed class ConfirmedLessonService(
             || actor.Channel != Channels.Mcp
             || actor.Workload != Channels.McpServerWorkload
             || actor.ConfirmationId != b.PreviewId
-            || action.Arguments.GetProperty("schoolId").GetGuid() != b.SchoolId
+            || action.Arguments.GetProperty(ActionArgumentNames.SchoolId).GetGuid() != b.SchoolId
         )
         {
             throw new ForbiddenException(FailureReasons.AccessDenied);
@@ -41,7 +41,7 @@ public sealed class ConfirmedLessonService(
         try
         {
             var result =
-                b.Kind == "Booking"
+                b.Kind == ConfirmedActionKinds.Booking
                     ? await lessonService.CreateAsync(
                         LessonActionMappings.ToCreateLessonRequest(action),
                         LessonMappings.KindOf(LessonActionMappings.ToCreateLessonRequest(action)),
@@ -51,7 +51,7 @@ public sealed class ConfirmedLessonService(
                     )
                     : await lessonService.RescheduleAsync(
                         b.SchoolId,
-                        action.Arguments.GetProperty("lessonId").GetGuid(),
+                        action.Arguments.GetProperty(ActionArgumentNames.LessonId).GetGuid(),
                         LessonActionMappings.ToRescheduleLessonRequest(action),
                         b.OperationId,
                         actor,
@@ -59,11 +59,11 @@ public sealed class ConfirmedLessonService(
                     );
             return new(
                 b.OperationId,
-                "Committed",
+                OutcomeStatuses.Committed,
                 result.LessonId,
                 result.Version,
-                "COMMITTED",
-                b.Kind == "Booking" ? 201 : 200
+                OutcomeCodes.Committed,
+                b.Kind == ConfirmedActionKinds.Booking ? 201 : 200
             );
         }
         catch (VairasBaseException error)
@@ -78,7 +78,7 @@ public sealed class ConfirmedLessonService(
     public async Task<LessonActionReceipt> ResolveConfirmedAsync(
         LessonAction action,
         CancellationToken ct,
-        string rejectionCode = "NOT_EXECUTED"
+        string rejectionCode = OutcomeCodes.NotExecuted
     )
     {
         LessonActions.Validate(action);
@@ -127,7 +127,7 @@ public sealed class ConfirmedLessonService(
                 var result = Wire.Read<LessonDto>(saved.ResultJson);
                 return new(
                     b.OperationId,
-                    "Committed",
+                    OutcomeStatuses.Committed,
                     result.LessonId,
                     result.Version,
                     saved.OutcomeCode,
@@ -135,11 +135,12 @@ public sealed class ConfirmedLessonService(
                 );
             }
             return saved.Status == OperationStatus.Rejected
-                ? new(b.OperationId, "Rejected", Code: saved.OutcomeCode, HttpStatus: saved.HttpStatus)
+                ? new(b.OperationId, OutcomeStatuses.Rejected, Code: saved.OutcomeCode, HttpStatus: saved.HttpStatus)
                 : new(b.OperationId, "Unknown", Code: "RECONCILIATION_PENDING");
         }
         var now = clock.GetUtcNow();
-        var move = b.Kind == "Rescheduling" ? LessonActionMappings.ToRescheduleLessonRequest(action) : null;
+        var move =
+            b.Kind == ConfirmedActionKinds.Rescheduling ? LessonActionMappings.ToRescheduleLessonRequest(action) : null;
         schedulingOperationRepository.Add(
             new SchedulingOperation
             {
@@ -152,7 +153,11 @@ public sealed class ConfirmedLessonService(
                 TargetLessonId = command.Target,
                 ExpectedLessonRevision = move?.ExpectedVersion,
                 Reason = move?.Reason
-                    ?? (b.Kind == "Booking" ? LessonActionMappings.ToCreateLessonRequest(action).Reason : null),
+                    ?? (
+                        b.Kind == ConfirmedActionKinds.Booking
+                            ? LessonActionMappings.ToCreateLessonRequest(action).Reason
+                            : null
+                    ),
                 UserConfirmedAt = authorization.ConfirmedAt,
                 StartedAt = now,
                 FinishedAt = now,
@@ -163,12 +168,12 @@ public sealed class ConfirmedLessonService(
             }
         );
         await transaction.CommitAsync(ct);
-        return new(b.OperationId, "Rejected", Code: rejectionCode, HttpStatus: 409);
+        return new(b.OperationId, OutcomeStatuses.Rejected, Code: rejectionCode, HttpStatus: 409);
     }
 
     private static (string Action, Guid? Target, object Payload) OwnerCommand(LessonAction action)
     {
-        return action.Binding.Kind == "Booking"
+        return action.Binding.Kind == ConfirmedActionKinds.Booking
             ? (
                 OperationActions.CreateLesson,
                 null,
@@ -180,7 +185,7 @@ public sealed class ConfirmedLessonService(
             )
             : (
                 OperationActions.Reschedule,
-                action.Arguments.GetProperty("lessonId").GetGuid(),
+                action.Arguments.GetProperty(ActionArgumentNames.LessonId).GetGuid(),
                 LessonActionMappings.ToRescheduleLessonRequest(action)
             );
     }

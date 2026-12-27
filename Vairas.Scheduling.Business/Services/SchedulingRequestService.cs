@@ -337,7 +337,10 @@ public sealed class SchedulingRequestService(
                     );
                     if (
                         result.Problems.Any(x =>
-                            x.Code is "UNVERIFIED_MANDATORY_RULE" or "UNSUPPORTED_RULE" or "INVALID_RULE"
+                            x.Code
+                                is RuleProblemCodes.UnverifiedMandatoryRule
+                                    or RuleProblemCodes.UnsupportedRule
+                                    or RuleProblemCodes.InvalidRule
                         )
                     )
                     {
@@ -506,7 +509,7 @@ public sealed class SchedulingRequestService(
         string[] infeasible = selected is null
             ?
             [
-                "HARD_CONSTRAINTS_UNSATISFIED",
+                PlanningIssues.HardConstraintsUnsatisfied,
                 .. ScheduleGenerator.InfeasibilityReasons(current.Plan, allOptions, existing, rules, school),
             ]
             : [];
@@ -558,7 +561,7 @@ public sealed class SchedulingRequestService(
                             Weekdays = recurrence.Weekdays.Select(x => (short)x).ToArray(),
                             LocalStartTime = recurrence.LocalStartTime,
                             DurationMinutes = demand.DurationMinutes,
-                            TimeZone = "Europe/Vilnius",
+                            TimeZone = SchedulingRuleEngine.TimeZoneId,
                             StartsOn = recurrence.StartsOn,
                             EndsOn = recurrence.EndsOn,
                             OccurrenceCount = recurrence.OccurrenceCount,
@@ -664,7 +667,7 @@ public sealed class SchedulingRequestService(
             issues =
                 kept is { Revision: var r, Issues.Count: > 0 } && r == revision
                     ? kept.Issues
-                    : ["HARD_CONSTRAINTS_UNSATISFIED"];
+                    : [PlanningIssues.HardConstraintsUnsatisfied];
         }
         CreateLessonCommand Dto(CandidateLesson x)
         {
@@ -866,7 +869,7 @@ public sealed class SchedulingRequestService(
                     operation,
                     OperationStatus.Committed,
                     lessons.Select(x => x.Id).ToArray(),
-                    "COMMITTED"
+                    OutcomeCodes.Committed
                 );
             },
             ct
@@ -1055,7 +1058,7 @@ public sealed class SchedulingRequestService(
                     throw new ServiceUnavailableException(FailureReasons.InvalidPlanningInputs);
                 }
 
-                var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Vilnius");
+                var zone = TimeZoneInfo.FindSystemTimeZoneById(SchedulingRuleEngine.TimeZoneId);
                 var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(option.StartsAt, zone).DateTime);
                 if (day < inputs.PlanningStart || day > inputs.PlanningEnd)
                 {

@@ -12,7 +12,7 @@ public sealed class VehicleBlockRepository(SchedulingDbContext db) : IVehicleBlo
 
     public Task<bool> HasActiveAsync(Guid vehicleId, CancellationToken ct)
     {
-        return db.VehicleBlocks.AnyAsync(x => x.VehicleId == vehicleId && x.Status == "Active", ct);
+        return db.VehicleBlocks.AnyAsync(x => x.VehicleId == vehicleId && x.Status == VehicleBlockStatuses.Active, ct);
     }
 
     /// <summary>

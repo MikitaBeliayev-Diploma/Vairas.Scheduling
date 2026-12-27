@@ -32,6 +32,7 @@ global using OpenTelemetry.Trace;
 global using Vairas.Scheduling;
 global using Vairas.Scheduling.Business;
 global using Vairas.Scheduling.Business.Commands;
+global using Vairas.Scheduling.Business.Constants;
 global using Vairas.Scheduling.Business.Dtos;
 global using Vairas.Scheduling.Business.Events;
 global using Vairas.Scheduling.Business.Interfaces;

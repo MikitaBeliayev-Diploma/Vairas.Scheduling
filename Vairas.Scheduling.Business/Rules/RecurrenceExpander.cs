@@ -17,7 +17,7 @@ public static class RecurrenceExpander
             throw new BadRequestException(FailureReasons.InvalidRecurrence);
         }
 
-        var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Vilnius");
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(SchedulingRuleEngine.TimeZoneId);
         var result = new List<DateTimeOffset>();
         for (var days = 0; days < horizon; days++)
         {

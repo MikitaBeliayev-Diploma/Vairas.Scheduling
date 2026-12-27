@@ -15,20 +15,21 @@ public sealed class SchedulingEventSender(IOptions<OutboxOptions> settings, Serv
             CorrelationId = message.CorrelationId ?? message.Id.ToString("D"),
             ContentType = IntegrationConstants.EventContentType,
         };
-        envelope.ApplicationProperties["eventType"] = message.EventType;
-        envelope.ApplicationProperties["aggregateVersion"] = message.AggregateVersion;
-        envelope.ApplicationProperties["eventId"] = message.Id.ToString("D");
-        envelope.ApplicationProperties["eventVersion"] = IntegrationConstants.EventVersion;
-        envelope.ApplicationProperties["occurredAt"] = message.OccurredAt.ToString("O");
-        envelope.ApplicationProperties["producer"] = IntegrationConstants.EventProducer;
-        envelope.ApplicationProperties["correlationId"] = message.CorrelationId ?? message.Id.ToString("D");
+        envelope.ApplicationProperties[IntegrationConstants.EventTypeProperty] = message.EventType;
+        envelope.ApplicationProperties[IntegrationConstants.AggregateVersionProperty] = message.AggregateVersion;
+        envelope.ApplicationProperties[IntegrationConstants.EventIdProperty] = message.Id.ToString("D");
+        envelope.ApplicationProperties[IntegrationConstants.EventVersionProperty] = IntegrationConstants.EventVersion;
+        envelope.ApplicationProperties[IntegrationConstants.OccurredAtProperty] = message.OccurredAt.ToString("O");
+        envelope.ApplicationProperties[IntegrationConstants.ProducerProperty] = IntegrationConstants.EventProducer;
+        envelope.ApplicationProperties[IntegrationConstants.CorrelationIdProperty] = message.CorrelationId
+            ?? message.Id.ToString("D");
         // Subscribers continue the trace of the operation that caused the event (W3C trace context).
         if (message.TraceParent is { Length: > 0 } trace)
         {
             envelope.ApplicationProperties["traceparent"] = trace;
             envelope.ApplicationProperties["Diagnostic-Id"] = trace;
         }
-        envelope.ApplicationProperties["aggregateId"] = message.AggregateId.ToString("D");
+        envelope.ApplicationProperties[IntegrationConstants.AggregateIdProperty] = message.AggregateId.ToString("D");
         await sender.SendMessageAsync(envelope, ct);
     }
 }

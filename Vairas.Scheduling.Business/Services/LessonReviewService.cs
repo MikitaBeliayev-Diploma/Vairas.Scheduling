@@ -82,7 +82,9 @@ public sealed class LessonReviewService(
                     .ToHashSet();
                 foreach (
                     var booking in school.Where(x =>
-                        !existing.Contains((x.IsAssessment ? "AssessmentAppointment" : "Lesson", x.Id))
+                        !existing.Contains(
+                            (x.IsAssessment ? ReviewTargetKinds.AssessmentAppointment : ReviewTargetKinds.Lesson, x.Id)
+                        )
                     )
                 )
                 {
@@ -106,10 +108,14 @@ public sealed class LessonReviewService(
                         {
                             Id = Guid.NewGuid(),
                             SchoolId = school.Key,
-                            TargetKind = booking.IsAssessment ? "AssessmentAppointment" : "Lesson",
+                            TargetKind = booking.IsAssessment
+                                ? ReviewTargetKinds.AssessmentAppointment
+                                : ReviewTargetKinds.Lesson,
                             TargetId = booking.Id,
                             ReasonCode = Reason,
-                            SubjectRole = teachers.Contains(booking.TeacherId) ? "Teacher" : "Student",
+                            SubjectRole = teachers.Contains(booking.TeacherId)
+                                ? ReviewSubjectRoles.Teacher
+                                : ReviewSubjectRoles.Student,
                             SubjectUserId = message.UserId,
                             SourceEventId = message.EventId,
                             RaisedAt = now,

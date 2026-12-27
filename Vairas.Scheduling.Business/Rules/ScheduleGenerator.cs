@@ -17,7 +17,7 @@ public static class ScheduleGenerator
         var schedule = existing.Concat(selected.Select(i => options[i])).ToArray();
         return new SchedulingRuleEngine()
             .Evaluate(new(school, schedule, rules, true, true, true))
-            .Problems.Where(x => x.Severity == "Preference")
+            .Problems.Where(x => x.Severity == RuleSeverities.Preference)
             .Select(x => x.Code)
             .Distinct()
             .Order(StringComparer.Ordinal)
@@ -192,7 +192,7 @@ public static class ScheduleGenerator
                 var evaluation = engine.Evaluate(new(school, schedule, rules, true, true, true));
                 if (evaluation.CanCommit)
                 {
-                    ranked.Add((index, evaluation.Problems.Count(x => x.Severity == "Preference")));
+                    ranked.Add((index, evaluation.Problems.Count(x => x.Severity == RuleSeverities.Preference)));
                 }
             }
             foreach (

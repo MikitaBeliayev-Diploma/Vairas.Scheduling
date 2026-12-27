@@ -64,4 +64,14 @@ public static class IntegrationConstants
 
     /// <summary>Why a message that cannot be processed is set aside.</summary>
     public const string EventRejectedReason = "SchedulingEventRejected";
+
+    // The headers of an event envelope, as every Vairas service names them.
+    public const string EventIdProperty = "eventId";
+    public const string EventTypeProperty = "eventType";
+    public const string EventVersionProperty = "eventVersion";
+    public const string OccurredAtProperty = "occurredAt";
+    public const string ProducerProperty = "producer";
+    public const string AggregateIdProperty = "aggregateId";
+    public const string AggregateVersionProperty = "aggregateVersion";
+    public const string CorrelationIdProperty = "correlationId";
 }

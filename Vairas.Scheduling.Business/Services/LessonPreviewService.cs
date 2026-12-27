@@ -42,11 +42,11 @@ public sealed class LessonPreviewService(
     public async Task VerifyConfirmedAsync(LessonAction action, SchedulingActor actor, CancellationToken ct)
     {
         var current =
-            action.Binding.Kind == "Booking"
+            action.Binding.Kind == ConfirmedActionKinds.Booking
                 ? await BookingPreview(LessonActionMappings.ToCreateLessonRequest(action), actor, true, ct)
                 : await ReschedulingPreview(
                     action.Binding.SchoolId,
-                    action.Arguments.GetProperty("lessonId").GetGuid(),
+                    action.Arguments.GetProperty(ActionArgumentNames.LessonId).GetGuid(),
                     LessonActionMappings.ToRescheduleLessonRequest(action),
                     actor,
                     true,
@@ -186,7 +186,9 @@ public sealed class LessonPreviewService(
         );
         if (
             !evaluation.CanCommit
-            && evaluation.Problems.Any(p => p.Code.Contains("UNVERIFIED", StringComparison.Ordinal))
+            && evaluation.Problems.Any(p =>
+                p.Code.Contains(RuleProblemCodes.UnverifiedMarker, StringComparison.Ordinal)
+            )
         )
         {
             throw new ServiceUnavailableException(FailureReasons.PreviewNotAvailable);
@@ -251,7 +253,7 @@ public sealed class LessonPreviewService(
             );
         return new(
             "scheduling-preview/1",
-            original is null ? "Booking" : "Rescheduling",
+            original is null ? ConfirmedActionKinds.Booking : ConfirmedActionKinds.Rescheduling,
             arguments,
             JsonSerializer.SerializeToElement(
                 new

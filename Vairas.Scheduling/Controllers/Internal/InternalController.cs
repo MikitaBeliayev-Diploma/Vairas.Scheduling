@@ -25,9 +25,13 @@ public sealed class InternalController(
     [ProducesResponseType<BlockOutcome>(201), ProducesResponseType<BlockOutcome>(409)]
     public async Task<ActionResult<BlockOutcome>> Block(CreateBlockRequest request, CancellationToken ct)
     {
-        var outcome = await vehicleBlockService.BlockAsync(request.ToCommand(), User.FindFirstValue("sub")!, ct);
+        var outcome = await vehicleBlockService.BlockAsync(
+            request.ToCommand(),
+            User.FindFirstValue(SecurityConstants.SubjectClaim)!,
+            ct
+        );
         var value = outcome.ToResponse();
-        return value.Status == "Rejected" ? Conflict(value)
+        return value.Status == OutcomeStatuses.Rejected ? Conflict(value)
             : outcome.Replayed ? Ok(value)
             : Created(
                 $"/internal/v1/vehicle-blocks/by-operation/{value.OperationId}?schoolId={request.SchoolId}",
@@ -58,7 +62,12 @@ public sealed class InternalController(
     {
         return Ok(
             (
-                await vehicleBlockService.ReleaseAsync(blockId, request.ToCommand(), User.FindFirstValue("sub")!, ct)
+                await vehicleBlockService.ReleaseAsync(
+                    blockId,
+                    request.ToCommand(),
+                    User.FindFirstValue(SecurityConstants.SubjectClaim)!,
+                    ct
+                )
             ).ToResponse()
         );
     }

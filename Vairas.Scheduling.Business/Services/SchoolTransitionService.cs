@@ -194,7 +194,7 @@ public sealed class SchoolTransitionService(
         CancellationToken ct
     )
     {
-        if (decision is not ("commit" or "abort"))
+        if (decision is not (TransitionDecisions.Commit or TransitionDecisions.Abort))
         {
             throw new BadRequestException(FailureReasons.ValidationFailed);
         }
@@ -204,11 +204,11 @@ public sealed class SchoolTransitionService(
         var row = await schoolTransitionRepository.FindAsync(school, operation, ct);
         if (
             row is null
-            && decision == "abort"
+            && decision == TransitionDecisions.Abort
             && proof.SchoolId == school
             && proof.OperationId == operation
             && !proof.LocalApplied
-            && proof.State == "Aborted"
+            && proof.State == TransitionStatuses.Aborted
             && proof.AfterRevision == proof.BeforeRevision + 1
             && proof.PayloadHash.Length == 64
         )
@@ -220,7 +220,7 @@ public sealed class SchoolTransitionService(
                 BeforeRevision = proof.BeforeRevision,
                 AfterRevision = proof.AfterRevision,
                 Fingerprint = proof.PayloadHash,
-                Status = "Aborted",
+                Status = TransitionStatuses.Aborted,
                 CreatedAt = clock.GetUtcNow(),
             };
             schoolTransitionRepository.Add(row);
@@ -232,7 +232,7 @@ public sealed class SchoolTransitionService(
             throw new NotFoundException(FailureReasons.NotFound);
         }
 
-        if (row.Status != "Prepared")
+        if (row.Status != TransitionStatuses.Prepared)
         {
             return Outcome(row);
         }
@@ -249,9 +249,10 @@ public sealed class SchoolTransitionService(
         }
 
         if (
-            decision == "commit"
-                ? !proof.LocalApplied || proof.State != "LocalApplied" && proof.State != "Committed"
-                : proof.LocalApplied || proof.State != "Aborted"
+            decision == TransitionDecisions.Commit
+                ? !proof.LocalApplied
+                    || proof.State != TransitionStatuses.LocalApplied && proof.State != TransitionStatuses.Committed
+                : proof.LocalApplied || proof.State != TransitionStatuses.Aborted
         )
         {
             throw new ConflictException(FailureReasons.SchoolDecisionNotFinal);
@@ -263,7 +264,7 @@ public sealed class SchoolTransitionService(
         {
             var lesson = await lessonRepository.FindAsync(school, delta.LessonId, ct)
                 ?? throw new NotFoundException(FailureReasons.NotFound);
-            if (decision == "commit")
+            if (decision == TransitionDecisions.Commit)
             {
                 lessonRepository.AddChange(lesson.BeginMaterialChange(delta.ExpectedRevision, operation, now));
                 lesson.GroupMembershipRevision = delta.MembershipRevision;
@@ -327,7 +328,7 @@ public sealed class SchoolTransitionService(
                 }
             }
         }
-        row.Status = decision == "commit" ? "Committed" : "Aborted";
+        row.Status = decision == TransitionDecisions.Commit ? TransitionStatuses.Committed : TransitionStatuses.Aborted;
         var barrier = await schoolTransitionRepository.FindBarrierAsync(school, ct)
             ?? throw new ServiceUnavailableException(FailureReasons.DependencyUnavailable);
         if (barrier.PendingOperationId != operation)
@@ -336,10 +337,10 @@ public sealed class SchoolTransitionService(
         }
 
         barrier.PendingOperationId = null;
-        barrier.RevisionFloor = decision == "commit" ? row.AfterRevision : row.BeforeRevision;
+        barrier.RevisionFloor = decision == TransitionDecisions.Commit ? row.AfterRevision : row.BeforeRevision;
         var op = await schedulingOperationRepository.FindAsync(operation, ct)
             ?? throw new ServiceUnavailableException(FailureReasons.DependencyUnavailable);
-        op.Status = decision == "commit" ? OperationStatus.Committed : OperationStatus.Rejected;
+        op.Status = decision == TransitionDecisions.Commit ? OperationStatus.Committed : OperationStatus.Rejected;
         op.FinishedAt = now;
         op.OutcomeCode = row.Status;
         op.ResultJson = Wire.Save(Outcome(row));

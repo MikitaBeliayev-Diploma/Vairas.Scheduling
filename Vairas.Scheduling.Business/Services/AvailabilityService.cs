@@ -74,7 +74,7 @@ public sealed class AvailabilityService(
                 var evaluation = new SchedulingRuleEngine().Evaluate(
                     new(input.SchoolId, rows.Append(session).ToArray(), rules, true, true, true)
                 );
-                if (evaluation.Problems.Any(x => x.Code == "UNVERIFIED_MANDATORY_RULE"))
+                if (evaluation.Problems.Any(x => x.Code == RuleProblemCodes.UnverifiedMandatoryRule))
                 {
                     throw new ServiceUnavailableException(FailureReasons.RuleVerificationRequired);
                 }

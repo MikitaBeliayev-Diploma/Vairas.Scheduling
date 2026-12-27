@@ -57,12 +57,18 @@ public sealed class VehicleBlockService(
                 ? new VehicleBlockOutcomeDto(
                     r.OperationId,
                     r.VehicleId,
-                    "Rejected",
+                    OutcomeStatuses.Rejected,
                     now,
                     null,
                     blocked ? "VEHICLE_ALREADY_BLOCKED" : "FUTURE_LESSONS_EXIST"
                 )
-                : new VehicleBlockOutcomeDto(r.OperationId, r.VehicleId, "Active", now, Guid.NewGuid());
+                : new VehicleBlockOutcomeDto(
+                    r.OperationId,
+                    r.VehicleId,
+                    VehicleBlockStatuses.Active,
+                    now,
+                    Guid.NewGuid()
+                );
         if (result.BlockId is Guid id)
         {
             vehicleBlockRepository.Add(
@@ -86,7 +92,7 @@ public sealed class VehicleBlockService(
                 Kind = "Block",
                 Fingerprint = fingerprint,
                 ResultJson = Wire.Save(result),
-                HttpStatus = result.Status == "Rejected" ? 409 : 201,
+                HttpStatus = result.Status == OutcomeStatuses.Rejected ? 409 : 201,
             }
         );
         await transaction.CommitAsync(ct);
@@ -136,8 +142,14 @@ public sealed class VehicleBlockService(
             throw new ConflictException(FailureReasons.ResourceUnavailable);
         }
 
-        row.Status = "Released";
-        var result = new VehicleBlockOutcomeDto(r.OperationId, row.VehicleId, "Released", clock.GetUtcNow(), row.Id);
+        row.Status = VehicleBlockStatuses.Released;
+        var result = new VehicleBlockOutcomeDto(
+            r.OperationId,
+            row.VehicleId,
+            VehicleBlockStatuses.Released,
+            clock.GetUtcNow(),
+            row.Id
+        );
         gateCommandRepository.Add(
             new GateCommand
             {

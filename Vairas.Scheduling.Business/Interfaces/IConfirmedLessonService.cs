@@ -7,6 +7,6 @@ public interface IConfirmedLessonService
     Task<LessonActionReceipt> ResolveConfirmedAsync(
         LessonAction action,
         CancellationToken ct,
-        string rejectionCode = "NOT_EXECUTED"
+        string rejectionCode = OutcomeCodes.NotExecuted
     );
 }

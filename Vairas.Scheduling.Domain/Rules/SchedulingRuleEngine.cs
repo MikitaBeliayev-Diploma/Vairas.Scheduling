@@ -25,7 +25,7 @@ public sealed class SchedulingRuleEngine
                 {
                     new RuleProblem(
                         "INCOMPLETE_SOURCE",
-                        "Hard",
+                        RuleSeverities.Hard,
                         "Authoritative schedule or membership snapshot is incomplete"
                     ),
                 }
@@ -36,9 +36,9 @@ public sealed class SchedulingRuleEngine
         if (
             sessions.Length != context.Sessions.Count
             || sessions.Select(s => s.Id).Distinct().Count() != sessions.Length
-            || sessions.Any(s => s.Kind is not ("Practical" or "Theory"))
+            || sessions.Any(s => s.Kind is not (SessionKinds.Practical or SessionKinds.Theory))
             || sessions.Any(s =>
-                s.Kind == "Practical"
+                s.Kind == SessionKinds.Practical
                 && (
                     s.StudentId is null
                     || s.GroupId is not null
@@ -46,11 +46,18 @@ public sealed class SchedulingRuleEngine
                     || !s.StudentIds.Contains(s.StudentId.Value)
                 )
             )
-            || sessions.Any(s => s.Kind == "Theory" && (s.GroupId is null || s.StudentIds.Count == 0))
+            || sessions.Any(s => s.Kind == SessionKinds.Theory && (s.GroupId is null || s.StudentIds.Count == 0))
         )
         {
             return new RuleEvaluation(
-                new[] { new RuleProblem("INVALID_SESSION", "Hard", "Unresolvable or malformed scheduling session") }
+                new[]
+                {
+                    new RuleProblem(
+                        "INVALID_SESSION",
+                        RuleSeverities.Hard,
+                        "Unresolvable or malformed scheduling session"
+                    ),
+                }
             );
         }
 
@@ -65,7 +72,7 @@ public sealed class SchedulingRuleEngine
                 {
                     new RuleProblem(
                         "CROSS_MIDNIGHT_SESSION",
-                        "Hard",
+                        RuleSeverities.Hard,
                         "Teaching sessions crossing a local midnight are not supported"
                     ),
                 }
@@ -87,7 +94,7 @@ public sealed class SchedulingRuleEngine
                 {
                     new RuleProblem(
                         "AMBIGUOUS_RULE_VERSION",
-                        "Hard",
+                        RuleSeverities.Hard,
                         "Multiple versions share the same logical rule revision"
                     ),
                 }
@@ -118,12 +125,12 @@ public sealed class SchedulingRuleEngine
                         && ScopeMatches(r, target, context.SchoolId)
                     )
                     .ToArray();
-                if (current.Length != 1 || current[0].VerificationStatus != "Verified")
+                if (current.Length != 1 || current[0].VerificationStatus != RuleVerificationStatuses.Verified)
                 {
                     errors.Add(
                         new RuleProblem(
-                            "UNVERIFIED_MANDATORY_RULE",
-                            "Hard",
+                            RuleProblemCodes.UnverifiedMandatoryRule,
+                            RuleSeverities.Hard,
                             $"No single verified effective legal rule for {code}"
                         )
                     );
@@ -143,7 +150,13 @@ public sealed class SchedulingRuleEngine
         {
             if (!RuleCodes.Supported.Contains(rule.Code))
             {
-                errors.Add(new RuleProblem("UNSUPPORTED_RULE", "Hard", "Rule handler not implemented"));
+                errors.Add(
+                    new RuleProblem(
+                        RuleProblemCodes.UnsupportedRule,
+                        RuleSeverities.Hard,
+                        "Rule handler not implemented"
+                    )
+                );
                 continue;
             }
             if (
@@ -151,20 +164,28 @@ public sealed class SchedulingRuleEngine
                 || rule.SourceKind is not (RuleSourceKinds.Legal or RuleSourceKinds.School)
                 || (
                     rule.SourceKind == RuleSourceKinds.Legal
-                    && (rule.SchoolId is not null || rule.Severity != "Hard" || rule.OverridePolicy != "Locked")
+                    && (
+                        rule.SchoolId is not null
+                        || rule.Severity != RuleSeverities.Hard
+                        || rule.OverridePolicy != RuleOverridePolicies.Locked
+                    )
                 )
                 || (
                     rule.SourceKind == RuleSourceKinds.School
-                    && (rule.SchoolId != context.SchoolId || rule.OverridePolicy != "SchoolEditable")
+                    && (rule.SchoolId != context.SchoolId || rule.OverridePolicy != RuleOverridePolicies.SchoolEditable)
                 )
             )
             {
                 errors.Add(
-                    new RuleProblem("RULE_SCOPE_INVALID", "Hard", "Inconsistent source, school, or override policy")
+                    new RuleProblem(
+                        "RULE_SCOPE_INVALID",
+                        RuleSeverities.Hard,
+                        "Inconsistent source, school, or override policy"
+                    )
                 );
                 continue;
             }
-            if (rule.VerificationStatus != "Verified")
+            if (rule.VerificationStatus != RuleVerificationStatuses.Verified)
             {
                 // Pending legal applicability must block; pending school rules are not applicable.
                 // Required current legal versions were already checked per target session.
@@ -185,7 +206,7 @@ public sealed class SchedulingRuleEngine
                         s.SchoolId == context.SchoolId
                         || (
                             rule.Code is RuleCodes.LegalMaxPracticalMinutesPerDay or RuleCodes.LegalMinimumBreakMinutes
-                            && s.Kind == "Practical"
+                            && s.Kind == SessionKinds.Practical
                             && s.StudentIds.Any(targetStudents.Contains)
                         )
                     )
@@ -205,30 +226,32 @@ public sealed class SchedulingRuleEngine
             // day/ISO week (or neighboring practical dates), independent of
             // the historical lesson's rule version. Older revisions do not
             // pull later out-of-scope lessons back into their old scope.
-            var severity = rule.Severity == "Preference" ? "Preference" : "Hard";
+            var severity = rule.Severity == RuleSeverities.Preference ? RuleSeverities.Preference : RuleSeverities.Hard;
             var limit = rule.NumericLimit;
             string? expectedUnit = rule.Code switch
             {
                 RuleCodes.LegalTrainingHourMinutes
                 or RuleCodes.LegalMaxPracticalMinutesPerDay
                 or RuleCodes.LegalMaxTheoryMinutesPerDay
-                or RuleCodes.LegalMinimumBreakMinutes => "Minutes",
-                RuleCodes.SchoolMinDaysBetweenPractical => "Days",
+                or RuleCodes.LegalMinimumBreakMinutes => RuleUnits.Minutes,
+                RuleCodes.SchoolMinDaysBetweenPractical => RuleUnits.Days,
                 RuleCodes.SchoolMaxPracticalLessonsPerWeek
                 or RuleCodes.SchoolMaxTheoryLessonsPerWeek
-                or RuleCodes.SchoolMaxLessonsPerDay => "Lessons",
+                or RuleCodes.SchoolMaxLessonsPerDay => RuleUnits.Lessons,
                 _ => null,
             };
             if (
                 (expectedUnit is not null && (limit is null || limit <= 0 || rule.Unit != expectedUnit))
                 || (expectedUnit is null && (limit is not null || rule.Unit is not null))
                 || (
-                    (expectedUnit is "Lessons" or "Days")
+                    (expectedUnit is RuleUnits.Lessons or RuleUnits.Days)
                     && (limit > int.MaxValue || limit != decimal.Truncate(limit!.Value))
                 )
             )
             {
-                errors.Add(new RuleProblem("RULE_PARAMETERS_INVALID", "Hard", "Incorrect typed rule parameters"));
+                errors.Add(
+                    new RuleProblem("RULE_PARAMETERS_INVALID", RuleSeverities.Hard, "Incorrect typed rule parameters")
+                );
                 continue;
             }
             affected = IncludeAccountingHistory(rule, affected, sessions, context.SchoolId, targetStudents);
@@ -252,8 +275,8 @@ public sealed class SchedulingRuleEngine
                 if (
                     hourVersions.Any(v =>
                         v.Length != 1
-                        || v[0].VerificationStatus != "Verified"
-                        || v[0].Unit != "Minutes"
+                        || v[0].VerificationStatus != RuleVerificationStatuses.Verified
+                        || v[0].Unit != RuleUnits.Minutes
                         || v[0].NumericLimit is null or <= 0
                     )
                     || hourVersions.Select(v => v[0].NumericLimit).Distinct().Count() != 1
@@ -262,7 +285,7 @@ public sealed class SchedulingRuleEngine
                     errors.Add(
                         new RuleProblem(
                             "AMBIGUOUS_TRAINING_HOUR",
-                            "Hard",
+                            RuleSeverities.Hard,
                             "No single applicable verified teaching-hour duration for break validation"
                         )
                     );
@@ -277,12 +300,12 @@ public sealed class SchedulingRuleEngine
                     Minutes(s) % (double)limit!.Value != 0 || Minutes(s) > 2 * (double)limit.Value
                 ),
                 RuleCodes.LegalMaxPracticalMinutesPerDay => ExceedsDaily(
-                    affected.Where(s => s.Kind == "Practical"),
+                    affected.Where(s => s.Kind == SessionKinds.Practical),
                     (double)limit!.Value,
                     forGroup: false
                 ),
                 RuleCodes.LegalMaxTheoryMinutesPerDay => ExceedsDaily(
-                    affected.Where(s => s.Kind == "Theory"),
+                    affected.Where(s => s.Kind == SessionKinds.Theory),
                     (double)limit!.Value,
                     forGroup: true
                 ),
@@ -292,22 +315,22 @@ public sealed class SchedulingRuleEngine
                     maximumContinuousTrainingMinutes
                 ),
                 RuleCodes.LegalPracticalIndividual => affected.Any(s =>
-                    s.Kind == "Practical" && (s.StudentIds.Count != 1 || s.GroupId != null)
+                    s.Kind == SessionKinds.Practical && (s.StudentIds.Count != 1 || s.GroupId != null)
                 ),
                 RuleCodes.LegalInstructorEligibility => affected.Any(s => !s.InstructorEligible),
                 RuleCodes.LegalCategoryEligibility => affected.Any(s => !s.CategoryEligible),
                 RuleCodes.SchoolMaxPracticalLessonsPerWeek => CountWeekly(
-                    affected.Where(s => s.Kind == "Practical" && !s.IsAssessment),
+                    affected.Where(s => s.Kind == SessionKinds.Practical && !s.IsAssessment),
                     (int)limit!.Value,
                     group: false
                 ),
                 RuleCodes.SchoolMaxTheoryLessonsPerWeek => CountWeekly(
-                    affected.Where(s => s.Kind == "Theory" && !s.IsAssessment),
+                    affected.Where(s => s.Kind == SessionKinds.Theory && !s.IsAssessment),
                     (int)limit!.Value,
                     group: true
                 ),
                 RuleCodes.SchoolMinDaysBetweenPractical => TooClosePracticalDates(
-                    affected.Where(s => s.Kind == "Practical" && !s.IsAssessment),
+                    affected.Where(s => s.Kind == SessionKinds.Practical && !s.IsAssessment),
                     (int)limit!.Value
                 ),
                 RuleCodes.SchoolMaxLessonsPerDay => CountDailyLessons(
@@ -372,7 +395,7 @@ public sealed class SchedulingRuleEngine
                 s.SchoolId == activeSchool
                 || (
                     rule.Code is RuleCodes.LegalMaxPracticalMinutesPerDay or RuleCodes.LegalMinimumBreakMinutes
-                    && s.Kind == "Practical"
+                    && s.Kind == SessionKinds.Practical
                     && s.StudentIds.Any(targetStudents.Contains)
                 )
             );
@@ -394,9 +417,9 @@ public sealed class SchedulingRuleEngine
             // a directly affected practice can violate the separation rule.
             // NumericLimit validation happens in the caller before this is used.
             var maxDays = (int)rule.NumericLimit!.Value;
-            var dates = applicable.Where(s => s.Kind == "Practical").Select(Date).ToArray();
+            var dates = applicable.Where(s => s.Kind == SessionKinds.Practical).Select(Date).ToArray();
             history = history.Where(s =>
-                s.Kind == "Practical" && dates.Any(d => Math.Abs(Date(s).DayNumber - d.DayNumber) <= maxDays)
+                s.Kind == SessionKinds.Practical && dates.Any(d => Math.Abs(Date(s).DayNumber - d.DayNumber) <= maxDays)
             );
         }
 
@@ -524,10 +547,10 @@ public sealed class SchedulingRuleEngine
     {
         // MVP: every lesson is one uninterrupted 45/90-min teaching block.
         // Longer sessions with an internal break need an explicit segment model.
-        var groups = rows.Where(s => s.Kind == "Theory" && s.GroupId != null)
+        var groups = rows.Where(s => s.Kind == SessionKinds.Theory && s.GroupId != null)
             .GroupBy(s => (s.SchoolId, Resource: s.GroupId!.Value, Day: Date(s)))
             .Select(g => g.OrderBy(s => s.StartsAt).ToArray());
-        var persons = Students(rows.Where(s => s.Kind == "Practical"))
+        var persons = Students(rows.Where(s => s.Kind == SessionKinds.Practical))
             .GroupBy(x => (x.Person, Day: Date(x.Session)))
             .Select(g => g.Select(x => x.Session).OrderBy(s => s.StartsAt).ToArray());
         foreach (var ordered in groups.Concat(persons))

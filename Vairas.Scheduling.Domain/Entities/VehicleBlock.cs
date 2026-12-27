@@ -7,6 +7,6 @@ public sealed class VehicleBlock
     public required Guid VehicleId { get; set; }
     public required Guid OperationId { get; set; }
     public string Reason { get; set; } = "";
-    public string Status { get; set; } = "Active";
+    public string Status { get; set; } = VehicleBlockStatuses.Active;
     public DateTimeOffset CreatedAt { get; set; }
 }

@@ -5,5 +5,5 @@ public sealed record RuleEvaluation(
     IReadOnlyList<RuleVersion>? AppliedRules = null
 )
 {
-    public bool CanCommit => Problems.All(p => p.Severity != "Hard");
+    public bool CanCommit => Problems.All(p => p.Severity != RuleSeverities.Hard);
 }

@@ -4,7 +4,7 @@ public sealed class CorrelationMiddleware(RequestDelegate next)
 {
     public static string Id(HttpContext http)
     {
-        return (string?)http.Items["CorrelationId"] ?? http.TraceIdentifier;
+        return (string?)http.Items[ApiConstants.CorrelationIdItem] ?? http.TraceIdentifier;
     }
 
     public async Task InvokeAsync(HttpContext http, ILogger<CorrelationMiddleware> logger)
@@ -15,11 +15,11 @@ public sealed class CorrelationMiddleware(RequestDelegate next)
             && supplied.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.')
                 ? supplied
                 : Guid.NewGuid().ToString("D");
-        http.Items["CorrelationId"] = id;
+        http.Items[ApiConstants.CorrelationIdItem] = id;
         http.Response.Headers[ApiConstants.CorrelationIdHeader] = id;
         http.Response.Headers.CacheControl = "no-store";
         using (CorrelationScope.Begin(id))
-        using (logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = id }))
+        using (logger.BeginScope(new Dictionary<string, object> { [ApiConstants.CorrelationIdItem] = id }))
         {
             await next(http);
         }

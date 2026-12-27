@@ -11,7 +11,7 @@ public sealed class SchedulingOperationRule
     public static IReadOnlyList<SchedulingOperationRule> ForVerified(Guid operationId, IEnumerable<RuleVersion> applied)
     {
         return applied
-            .Where(rule => rule.VerificationStatus == "Verified")
+            .Where(rule => rule.VerificationStatus == RuleVerificationStatuses.Verified)
             .Select(rule => rule.Id)
             .Distinct()
             .Select(id => new SchedulingOperationRule { OperationId = operationId, RuleVersionId = id })

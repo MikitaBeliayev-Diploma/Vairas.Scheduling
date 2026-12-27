@@ -6,6 +6,7 @@ global using System.Text.Json;
 global using System.Text.Json.Serialization;
 global using Microsoft.Extensions.DependencyInjection;
 global using Vairas.Scheduling.Business.Commands;
+global using Vairas.Scheduling.Business.Constants;
 global using Vairas.Scheduling.Business.Dtos;
 global using Vairas.Scheduling.Business.Events;
 global using Vairas.Scheduling.Business.Interfaces;

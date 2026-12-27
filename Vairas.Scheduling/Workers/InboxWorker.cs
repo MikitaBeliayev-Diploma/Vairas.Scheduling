@@ -26,16 +26,18 @@ public sealed class InboxWorker(
             using var json = JsonDocument.Parse(body.ToString(), new JsonDocumentOptions { MaxDepth = 8 });
             var headers = json.RootElement.GetProperty("headers");
             var payload = json.RootElement.GetProperty("payload");
-            var eventId = headers.GetProperty("eventId").GetGuid();
+            var eventId = headers.GetProperty(IntegrationConstants.EventIdProperty).GetGuid();
             var user = payload.GetProperty("userId").GetGuid();
             if (
                 messageId != eventId.ToString("D")
                 || subject != IntegrationConstants.UserDeactivatedEventType
-                || headers.GetProperty("eventType").GetString() != IntegrationConstants.UserDeactivatedEventType
-                || headers.GetProperty("eventVersion").GetInt32() != 1
-                || headers.GetProperty("producer").GetString() != IntegrationConstants.UserEventProducer
-                || headers.GetProperty("aggregateId").GetGuid() != user
-                || !headers.GetProperty("aggregateVersion").TryGetInt64(out var revision)
+                || headers.GetProperty(IntegrationConstants.EventTypeProperty).GetString()
+                    != IntegrationConstants.UserDeactivatedEventType
+                || headers.GetProperty(IntegrationConstants.EventVersionProperty).GetInt32() != 1
+                || headers.GetProperty(IntegrationConstants.ProducerProperty).GetString()
+                    != IntegrationConstants.UserEventProducer
+                || headers.GetProperty(IntegrationConstants.AggregateIdProperty).GetGuid() != user
+                || !headers.GetProperty(IntegrationConstants.AggregateVersionProperty).TryGetInt64(out var revision)
                 || revision < 1
             )
             {
@@ -43,7 +45,7 @@ public sealed class InboxWorker(
             }
 
             var occurred = DateTimeOffset.Parse(
-                headers.GetProperty("occurredAt").GetString()!,
+                headers.GetProperty(IntegrationConstants.OccurredAtProperty).GetString()!,
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.RoundtripKind
             );

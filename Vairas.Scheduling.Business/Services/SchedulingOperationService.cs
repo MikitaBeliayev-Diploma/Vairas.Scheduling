@@ -202,7 +202,7 @@ public sealed class SchedulingOperationService(
             op.ResultJson = Wire.Save(result);
             op.Status = OperationStatus.Committed;
             op.FinishedAt = clock.GetUtcNow();
-            op.OutcomeCode = "COMMITTED";
+            op.OutcomeCode = OutcomeCodes.Committed;
             op.HttpStatus = action
                 is OperationActions.CreateLesson
                     or OperationActions.CreateAssessment

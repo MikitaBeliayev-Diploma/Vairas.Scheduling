@@ -8,6 +8,6 @@ public sealed class SchoolTransition
     public long AfterRevision { get; set; }
     public string Fingerprint { get; set; } = "";
     public string PayloadJson { get; set; } = "";
-    public string Status { get; set; } = "Prepared";
+    public string Status { get; set; } = TransitionStatuses.Prepared;
     public DateTimeOffset CreatedAt { get; set; }
 }

@@ -27,4 +27,7 @@ public static class ApiConstants
     public const string AccessDeniedTitle = "Access denied.";
     public const string QueryLimitExceededTitle = "Query limit exceeded.";
     public const string UnexpectedErrorTitle = "An unexpected error occurred.";
+
+    /// <summary>The name the correlation ID of a request is kept under: in the request items and in the log scope.</summary>
+    public const string CorrelationIdItem = "CorrelationId";
 }

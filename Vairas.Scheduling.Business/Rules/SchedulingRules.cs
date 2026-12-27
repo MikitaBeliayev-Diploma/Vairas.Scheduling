@@ -62,7 +62,7 @@ public static class SchedulingRules
             throw new BadRequestException(FailureReasons.ValidationFailed);
         }
 
-        var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Vilnius");
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(SchedulingRuleEngine.TimeZoneId);
         if (
             DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(from, zone).DateTime)
             != DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(to, zone).DateTime)
@@ -348,7 +348,7 @@ public static class SchedulingRules
         IReadOnlyList<RuleVersion> rules
     )
     {
-        var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Vilnius");
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(SchedulingRuleEngine.TimeZoneId);
         var start = TimeZoneInfo.ConvertTime(rows.Min(x => x.StartsAt), zone).Date;
         var end = TimeZoneInfo.ConvertTime(rows.Max(x => x.EndsAt), zone).Date;
         var gap = (int)(

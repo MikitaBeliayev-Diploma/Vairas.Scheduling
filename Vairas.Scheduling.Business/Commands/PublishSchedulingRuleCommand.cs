@@ -12,7 +12,7 @@ public sealed record PublishSchedulingRuleCommand(
     string SourceReference,
     Guid? RuleId = null,
     Guid? ScopeResourceId = null,
-    string Severity = "Hard",
+    string Severity = RuleSeverities.Hard,
     DateTimeOffset? EffectiveTo = null,
     string Reason = ""
 );

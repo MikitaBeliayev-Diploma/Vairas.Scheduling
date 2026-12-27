@@ -14,4 +14,7 @@ public static class PlanningIssues
     public const string ProgrammeOrTrainingNotFound = Prefix + "PROGRAMME_OR_TRAINING_NOT_FOUND";
     public const string EnrollmentNotEligible = Prefix + "ENROLLMENT_NOT_ELIGIBLE";
     public const string TeacherNotCurrent = Prefix + "TEACHER_NOT_CURRENT";
+
+    /// <summary>No timetable satisfies every hard rule. Kept without the prefix: it is the outcome of the request.</summary>
+    public const string HardConstraintsUnsatisfied = "HARD_CONSTRAINTS_UNSATISFIED";
 }

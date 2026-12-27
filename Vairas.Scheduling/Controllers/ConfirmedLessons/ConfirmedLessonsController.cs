@@ -11,7 +11,7 @@ public sealed class ConfirmedLessonsController(IConfirmedLessonService service, 
     [ProducesResponseType<LessonActionReceipt>(201), ProducesResponseType<LessonActionReceipt>(409)]
     public Task<ActionResult<LessonActionReceipt>> Book(LessonAction action, CancellationToken ct)
     {
-        return Execute(action, "Booking", ct);
+        return Execute(action, ConfirmedActionKinds.Booking, ct);
     }
 
     /// <summary>Move exactly one human-confirmed practical lesson with optimistic version checking.</summary>
@@ -22,7 +22,7 @@ public sealed class ConfirmedLessonsController(IConfirmedLessonService service, 
     [ProducesResponseType<LessonActionReceipt>(200), ProducesResponseType<LessonActionReceipt>(409)]
     public Task<ActionResult<LessonActionReceipt>> Move(LessonAction action, CancellationToken ct)
     {
-        return Execute(action, "Rescheduling", ct);
+        return Execute(action, ConfirmedActionKinds.Rescheduling, ct);
     }
 
     private async Task<ActionResult<LessonActionReceipt>> Execute(
@@ -48,7 +48,7 @@ public sealed class ConfirmedLessonsController(IConfirmedLessonService service, 
     [HttpPost("internal/v1/lesson-actions/resolve"), Authorize(Policy = AuthorizationPolicies.LessonActionsReconcile)]
     public async Task<ActionResult<LessonActionReceipt>> Resolve(LessonAction action, CancellationToken ct)
     {
-        if (User.FindFirstValue("sub") != Channels.McpServerWorkload)
+        if (User.FindFirstValue(SecurityConstants.SubjectClaim) != Channels.McpServerWorkload)
         {
             throw new ForbiddenException(FailureReasons.AccessDenied);
         }

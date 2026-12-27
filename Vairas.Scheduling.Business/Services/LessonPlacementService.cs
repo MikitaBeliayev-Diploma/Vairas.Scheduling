@@ -79,7 +79,10 @@ public sealed class LessonPlacementService(
         // Ignore unrelated foreign conflicts while including all resources of the authorized school.
         SchedulingRules.Overlaps(resulting);
         var result = new SchedulingRuleEngine().Evaluate(new(school, resulting, rules, true, true, true));
-        if (!result.CanCommit && result.Problems.Any(x => x.Code.Contains("UNVERIFIED", StringComparison.Ordinal)))
+        if (
+            !result.CanCommit
+            && result.Problems.Any(x => x.Code.Contains(RuleProblemCodes.UnverifiedMarker, StringComparison.Ordinal))
+        )
         {
             throw new ServiceUnavailableException(FailureReasons.RuleVerificationRequired);
         }

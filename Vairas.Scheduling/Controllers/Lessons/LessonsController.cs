@@ -231,7 +231,7 @@ public sealed class LessonsController(
     }
 
     /// <summary>Find bounded provisional slots without exposing foreign calendars.</summary>
-    [HttpGet("api/v1/schools/{schoolId:guid}/availability", Name = "findAvailableLessons")]
+    [HttpGet("api/v1/schools/{schoolId:guid}/availability", Name = AvailabilityAudit.RouteName)]
     public async Task<ActionResult<AvailabilityResponse>> Availability(
         Guid schoolId,
         Guid branchId,

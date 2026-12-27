@@ -111,7 +111,7 @@ public sealed class SchedulingRuleService(
 
         SchedulingRules.Reason(request.Reason);
         SchedulingRules.Reason(request.SourceReference);
-        var unit = request.RuleType == RuleCodes.SchoolMinDaysBetweenPractical ? "Days" : "Lessons";
+        var unit = request.RuleType == RuleCodes.SchoolMinDaysBetweenPractical ? RuleUnits.Days : RuleUnits.Lessons;
         if (
             !new[]
             {
@@ -123,7 +123,7 @@ public sealed class SchedulingRuleService(
             || request.Unit != unit
             || request.Value <= 0
             || request.Value > 10000
-            || request.Severity is not ("Hard" or "Preference")
+            || request.Severity is not (RuleSeverities.Hard or RuleSeverities.Preference)
             || request.ScopeKind
                 is not (
                     RuleScopeKinds.School
@@ -187,7 +187,7 @@ public sealed class SchedulingRuleService(
                     SchoolId = request.SchoolId,
                     RuleCode = request.RuleType,
                     Severity = request.Severity,
-                    OverridePolicy = "SchoolEditable",
+                    OverridePolicy = RuleOverridePolicies.SchoolEditable,
                     ScopeKind = request.ScopeKind,
                     ScopeResourceId = request.ScopeResourceId,
                     NumericLimit = request.Value,
@@ -195,7 +195,7 @@ public sealed class SchedulingRuleService(
                     EffectiveFrom = request.EffectiveFrom.ToUniversalTime(),
                     EffectiveTo = request.EffectiveTo?.ToUniversalTime(),
                     SourceReference = request.SourceReference,
-                    VerificationStatus = "Verified",
+                    VerificationStatus = RuleVerificationStatuses.Verified,
                     DecidedAt = now,
                     DecidedByUserId = actor.UserId,
                     CreatedByUserId = actor.UserId,
@@ -208,7 +208,7 @@ public sealed class SchedulingRuleService(
                     proposal.Status = RequestStatus.Stale;
                 }
 
-                return new SchedulingRuleDto(version.Id, ruleId, version.Revision, "Verified");
+                return new SchedulingRuleDto(version.Id, ruleId, version.Revision, RuleVerificationStatuses.Verified);
             },
             ct
         );

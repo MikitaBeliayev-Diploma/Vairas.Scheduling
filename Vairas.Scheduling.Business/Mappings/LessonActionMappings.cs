@@ -13,10 +13,10 @@ public static class LessonActionMappings
     {
         var a = action.Arguments;
         return new(
-            a.GetProperty("expectedVersion").GetInt32(),
-            a.GetProperty("startsAt").GetDateTimeOffset(),
-            a.GetProperty("endsAt").GetDateTimeOffset(),
-            a.GetProperty("reason").GetString()!
+            a.GetProperty(ActionArgumentNames.ExpectedVersion).GetInt32(),
+            a.GetProperty(ActionArgumentNames.StartsAt).GetDateTimeOffset(),
+            a.GetProperty(ActionArgumentNames.EndsAt).GetDateTimeOffset(),
+            a.GetProperty(ActionArgumentNames.Reason).GetString()!
         );
     }
 }
