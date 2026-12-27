@@ -1,5 +1,3 @@
-using Vairas.Scheduling.Domain;
-
 namespace Vairas.Scheduling.Business;
 
 /// <summary>School's prepared immutable eligibility delta; effective admission is hidden until finalization.</summary>

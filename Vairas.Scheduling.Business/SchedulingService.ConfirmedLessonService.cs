@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Vairas.ConfirmedActions;
-using Vairas.Scheduling.Domain;
 
 namespace Vairas.Scheduling.Business;
 

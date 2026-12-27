@@ -1,6 +1,5 @@
 using NUnit.Framework;
 using Vairas.Scheduling.Business;
-using Vairas.Scheduling.Domain;
 
 namespace Vairas.Scheduling.Tests;
 

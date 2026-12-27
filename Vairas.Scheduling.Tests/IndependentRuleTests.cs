@@ -1,5 +1,4 @@
 using NUnit.Framework;
-using Vairas.Scheduling.Domain.Rules;
 
 namespace Vairas.Scheduling.Tests;
 

@@ -1,5 +1,3 @@
-using Vairas.Scheduling.Domain;
-
 namespace Vairas.Scheduling.Business;
 
 /// <summary>Authoritative School operation state used to resolve a commit or abort.</summary>

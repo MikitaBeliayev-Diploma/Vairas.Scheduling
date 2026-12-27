@@ -1,5 +1,3 @@
-using Vairas.Scheduling.Domain;
-
 namespace Vairas.Scheduling.Business;
 
 /// <summary>Scheduled physical allocation duration, never credited teaching minutes.</summary>

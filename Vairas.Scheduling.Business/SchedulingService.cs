@@ -1,6 +1,3 @@
-using Vairas.Scheduling.Domain;
-using Vairas.Scheduling.Domain.Rules;
-
 namespace Vairas.Scheduling.Business;
 
 /// <summary>Transactional commands use trusted owner snapshots and one authoritative claim ledger.</summary>

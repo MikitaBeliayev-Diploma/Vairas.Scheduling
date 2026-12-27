@@ -1,5 +1,3 @@
-using Vairas.Scheduling.Domain;
-
 namespace Vairas.Scheduling.Business;
 
 public sealed class LearningSchedulingReads(ISchedulingStore store) : ILearningSchedulingReads

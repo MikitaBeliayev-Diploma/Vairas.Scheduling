@@ -2,8 +2,6 @@ using System.Security.Cryptography;
 using System.Text;
 using NUnit.Framework;
 using Vairas.Scheduling.Business;
-using Vairas.Scheduling.Domain;
-using Vairas.Scheduling.Domain.Rules;
 
 namespace Vairas.Scheduling.Tests;
 

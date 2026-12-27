@@ -1,7 +1,5 @@
 using System.Linq.Expressions;
 using Vairas.Scheduling.Business;
-using Vairas.Scheduling.Domain;
-using Vairas.Scheduling.Domain.Rules;
 
 namespace Vairas.Scheduling.Tests;
 

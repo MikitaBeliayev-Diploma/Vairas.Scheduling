@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Vairas.Scheduling.Business;
-using Vairas.Scheduling.Domain;
 using Vairas.Scheduling.Integrations;
 
 namespace Vairas.Scheduling.Controllers;

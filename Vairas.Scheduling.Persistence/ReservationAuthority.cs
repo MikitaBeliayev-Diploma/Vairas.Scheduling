@@ -1,6 +1,5 @@
 using Npgsql;
 using Vairas.Scheduling.Business;
-using Vairas.Scheduling.Domain.Rules;
 
 namespace Vairas.Scheduling.Persistence;
 

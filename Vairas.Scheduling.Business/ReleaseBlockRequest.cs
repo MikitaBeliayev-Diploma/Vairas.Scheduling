@@ -1,5 +1,3 @@
-using Vairas.Scheduling.Domain;
-
 namespace Vairas.Scheduling.Business;
 
 /// <summary>Release exactly the block acquired by the original operation.</summary>

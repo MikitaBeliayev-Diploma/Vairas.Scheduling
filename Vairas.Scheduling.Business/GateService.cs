@@ -1,5 +1,3 @@
-using Vairas.Scheduling.Domain;
-
 namespace Vairas.Scheduling.Business;
 
 public sealed class GateService(
@@ -262,7 +260,7 @@ public sealed class GateService(
                 throw new ConflictException(FailureReasons.RosterImpactsChanged);
             }
 
-            var incoming = new List<Vairas.Scheduling.Domain.Rules.Session>();
+            var incoming = new List<Session>();
             foreach (var delta in r.Rosters)
             {
                 var lesson = affected.Single(x => x.Id == delta.LessonId);
@@ -294,11 +292,7 @@ public sealed class GateService(
             );
             var resulting = existing.Where(x => !incoming.Any(i => i.Id == x.Id)).Concat(incoming).ToArray();
             SchedulingRules.Overlaps(resulting);
-            if (
-                !new Vairas.Scheduling.Domain.Rules.SchedulingRuleEngine()
-                    .Evaluate(new(r.SchoolId, resulting, rules, true, true, true))
-                    .CanCommit
-            )
+            if (!new SchedulingRuleEngine().Evaluate(new(r.SchoolId, resulting, rules, true, true, true)).CanCommit)
             {
                 throw new ConflictException(FailureReasons.BusinessRuleRejected);
             }

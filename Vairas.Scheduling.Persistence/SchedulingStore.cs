@@ -2,7 +2,6 @@ using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Vairas.Scheduling.Business;
-using Vairas.Scheduling.Domain;
 
 namespace Vairas.Scheduling.Persistence;
 

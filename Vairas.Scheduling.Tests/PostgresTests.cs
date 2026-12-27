@@ -4,7 +4,6 @@ using Npgsql;
 using NUnit.Framework;
 using Testcontainers.PostgreSql;
 using Vairas.Scheduling.Business;
-using Vairas.Scheduling.Domain;
 using Vairas.Scheduling.Persistence;
 
 namespace Vairas.Scheduling.Tests;

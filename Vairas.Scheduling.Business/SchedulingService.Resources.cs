@@ -1,6 +1,3 @@
-using Vairas.Scheduling.Domain;
-using Vairas.Scheduling.Domain.Rules;
-
 namespace Vairas.Scheduling.Business;
 
 public sealed partial class SchedulingService

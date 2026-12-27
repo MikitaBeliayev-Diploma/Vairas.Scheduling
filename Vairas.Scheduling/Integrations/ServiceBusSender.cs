@@ -2,7 +2,6 @@ using Azure.Messaging.ServiceBus;
 using Microsoft.Extensions.Options;
 using Vairas.Scheduling.Business;
 using Vairas.Scheduling.Configuration.Options;
-using Vairas.Scheduling.Domain;
 
 namespace Vairas.Scheduling.Integrations;
 

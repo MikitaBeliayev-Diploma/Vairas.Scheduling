@@ -3,7 +3,6 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NUnit.Framework;
 using Vairas.Scheduling.Business;
-using Vairas.Scheduling.Domain;
 using LessonAction = SchedulingContracts::Vairas.ConfirmedActions.LessonAction;
 using LessonActionBinding = SchedulingContracts::Vairas.ConfirmedActions.LessonActionBinding;
 using LessonActionReceipt = SchedulingContracts::Vairas.ConfirmedActions.LessonActionReceipt;

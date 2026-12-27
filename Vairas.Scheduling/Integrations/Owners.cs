@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 using Vairas.Scheduling.Business;
 using Vairas.Scheduling.Configuration.Options;
-using Vairas.Scheduling.Domain;
 
 namespace Vairas.Scheduling.Integrations;
 

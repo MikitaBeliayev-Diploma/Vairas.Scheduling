@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using Vairas.Scheduling.Domain;
 using Vairas.Scheduling.Persistence;
 
 #nullable disable
@@ -30,7 +29,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "btree_gist");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.AssessmentAppointment", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.AssessmentAppointment", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -122,7 +121,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.CandidateLesson", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.CandidateLesson", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -199,7 +198,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.CandidateLessonParticipant", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.CandidateLessonParticipant", b =>
                 {
                     b.Property<Guid>("CandidateLessonId")
                         .HasColumnType("uuid")
@@ -228,7 +227,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.GateCommand", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.GateCommand", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -263,7 +262,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                     b.ToTable("gate_command", (string)null);
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.IntegrationInbox", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.IntegrationInbox", b =>
                 {
                     b.Property<Guid>("EventId")
                         .ValueGeneratedOnAdd()
@@ -307,7 +306,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                     b.ToTable("integration_inbox", (string)null);
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.Lesson", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.Lesson", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -427,7 +426,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.LessonChange", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.LessonChange", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -511,7 +510,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.LessonParticipant", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.LessonParticipant", b =>
                 {
                     b.Property<Guid>("LessonId")
                         .HasColumnType("uuid")
@@ -546,7 +545,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.LessonReview", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.LessonReview", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -614,7 +613,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                     b.ToTable("lesson_review", (string)null);
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.OutboxMessage", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -684,7 +683,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                     b.ToTable("outbox_message", (string)null);
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.RecurringLessonSeries", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.RecurringLessonSeries", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -755,7 +754,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.ReservationClaim", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.ReservationClaim", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -834,7 +833,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.SchedulingOperation", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.SchedulingOperation", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -960,7 +959,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.SchedulingOperationRule", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.SchedulingOperationRule", b =>
                 {
                     b.Property<Guid>("OperationId")
                         .HasColumnType("uuid")
@@ -977,7 +976,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                     b.ToTable("scheduling_operation_rule", (string)null);
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.SchedulingRequest", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.SchedulingRequest", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
@@ -1070,7 +1069,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.SchedulingRequestEnrollment", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.SchedulingRequestEnrollment", b =>
                 {
                     b.Property<Guid>("RequestId")
                         .HasColumnType("uuid")
@@ -1109,7 +1108,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.SchedulingRequestGroup", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.SchedulingRequestGroup", b =>
                 {
                     b.Property<Guid>("RequestId")
                         .HasColumnType("uuid")
@@ -1144,7 +1143,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.SchedulingRequestResource", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.SchedulingRequestResource", b =>
                 {
                     b.Property<Guid>("RequestId")
                         .HasColumnType("uuid")
@@ -1179,7 +1178,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.SchedulingRequestRule", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.SchedulingRequestRule", b =>
                 {
                     b.Property<Guid>("RequestId")
                         .HasColumnType("uuid")
@@ -1203,7 +1202,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.SchedulingRequestWindow", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.SchedulingRequestWindow", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -1236,7 +1235,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.SchedulingRuleVersion", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.SchedulingRuleVersion", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -1375,7 +1374,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.SchoolBarrier", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.SchoolBarrier", b =>
                 {
                     b.Property<Guid>("SchoolId")
                         .ValueGeneratedOnAdd()
@@ -1395,7 +1394,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                     b.ToTable("school_barrier", (string)null);
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.SchoolTransition", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.SchoolTransition", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -1440,7 +1439,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                     b.ToTable("school_transition", (string)null);
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.VehicleBlock", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.VehicleBlock", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -1480,7 +1479,7 @@ namespace Vairas.Scheduling.Persistence.Migrations
                     b.ToTable("vehicle_block", (string)null);
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.VehicleGuard", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.VehicleGuard", b =>
                 {
                     b.Property<Guid>("VehicleId")
                         .ValueGeneratedOnAdd()
@@ -1496,53 +1495,53 @@ namespace Vairas.Scheduling.Persistence.Migrations
                     b.ToTable("vehicle_guard", (string)null);
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.CandidateLesson", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.CandidateLesson", b =>
                 {
-                    b.HasOne("Vairas.Scheduling.Domain.RecurringLessonSeries", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.RecurringLessonSeries", null)
                         .WithMany()
                         .HasForeignKey("SeriesId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("Vairas.Scheduling.Domain.SchedulingRequest", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.SchedulingRequest", null)
                         .WithMany()
                         .HasForeignKey("RequestId", "RequestRevision")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.CandidateLessonParticipant", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.CandidateLessonParticipant", b =>
                 {
-                    b.HasOne("Vairas.Scheduling.Domain.CandidateLesson", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.CandidateLesson", null)
                         .WithMany()
                         .HasForeignKey("CandidateLessonId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.Lesson", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.Lesson", b =>
                 {
-                    b.HasOne("Vairas.Scheduling.Domain.CandidateLesson", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.CandidateLesson", null)
                         .WithMany()
                         .HasForeignKey("SourceCandidateId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("Vairas.Scheduling.Domain.RecurringLessonSeries", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.RecurringLessonSeries", null)
                         .WithMany()
                         .HasForeignKey("SeriesId", "SchoolId", "Kind")
                         .HasPrincipalKey("Id", "SchoolId", "Kind")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.LessonChange", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.LessonChange", b =>
                 {
-                    b.HasOne("Vairas.Scheduling.Domain.Lesson", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.Lesson", null)
                         .WithMany()
                         .HasForeignKey("LessonId", "SchoolId")
                         .HasPrincipalKey("Id", "SchoolId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Vairas.Scheduling.Domain.SchedulingOperation", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.SchedulingOperation", null)
                         .WithMany()
                         .HasForeignKey("OperationId", "SchoolId")
                         .HasPrincipalKey("Id", "SchoolId")
@@ -1550,30 +1549,30 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.LessonParticipant", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.LessonParticipant", b =>
                 {
-                    b.HasOne("Vairas.Scheduling.Domain.Lesson", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.Lesson", null)
                         .WithMany()
                         .HasForeignKey("LessonId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.ReservationClaim", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.ReservationClaim", b =>
                 {
-                    b.HasOne("Vairas.Scheduling.Domain.AssessmentAppointment", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.AssessmentAppointment", null)
                         .WithMany()
                         .HasForeignKey("AssessmentAppointmentId", "SchoolId")
                         .HasPrincipalKey("Id", "SchoolId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("Vairas.Scheduling.Domain.Lesson", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.Lesson", null)
                         .WithMany()
                         .HasForeignKey("LessonId", "SchoolId")
                         .HasPrincipalKey("Id", "SchoolId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("Vairas.Scheduling.Domain.SchedulingOperation", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.SchedulingOperation", null)
                         .WithMany()
                         .HasForeignKey("OperationId", "SchoolId")
                         .HasPrincipalKey("Id", "SchoolId")
@@ -1581,108 +1580,108 @@ namespace Vairas.Scheduling.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.SchedulingOperation", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.SchedulingOperation", b =>
                 {
-                    b.HasOne("Vairas.Scheduling.Domain.AssessmentAppointment", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.AssessmentAppointment", null)
                         .WithMany()
                         .HasForeignKey("ResultAppointmentId", "SchoolId")
                         .HasPrincipalKey("Id", "SchoolId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("Vairas.Scheduling.Domain.Lesson", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.Lesson", null)
                         .WithMany()
                         .HasForeignKey("ResultLessonId", "SchoolId")
                         .HasPrincipalKey("Id", "SchoolId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("Vairas.Scheduling.Domain.AssessmentAppointment", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.AssessmentAppointment", null)
                         .WithMany()
                         .HasForeignKey("TargetAppointmentId", "SchoolId")
                         .HasPrincipalKey("Id", "SchoolId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("Vairas.Scheduling.Domain.Lesson", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.Lesson", null)
                         .WithMany()
                         .HasForeignKey("TargetLessonId", "SchoolId")
                         .HasPrincipalKey("Id", "SchoolId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("Vairas.Scheduling.Domain.SchedulingRequest", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.SchedulingRequest", null)
                         .WithMany()
                         .HasForeignKey("RequestId", "RequestRevision", "SchoolId")
                         .HasPrincipalKey("Id", "Revision", "SchoolId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.SchedulingOperationRule", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.SchedulingOperationRule", b =>
                 {
-                    b.HasOne("Vairas.Scheduling.Domain.SchedulingOperation", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.SchedulingOperation", null)
                         .WithMany()
                         .HasForeignKey("OperationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Vairas.Scheduling.Domain.SchedulingRuleVersion", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.SchedulingRuleVersion", null)
                         .WithMany()
                         .HasForeignKey("RuleVersionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.SchedulingRequest", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.SchedulingRequest", b =>
                 {
-                    b.HasOne("Vairas.Scheduling.Domain.SchedulingOperation", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.SchedulingOperation", null)
                         .WithMany()
                         .HasForeignKey("ConfirmedOperationId", "SchoolId")
                         .HasPrincipalKey("Id", "SchoolId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.SchedulingRequestEnrollment", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.SchedulingRequestEnrollment", b =>
                 {
-                    b.HasOne("Vairas.Scheduling.Domain.SchedulingRequest", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.SchedulingRequest", null)
                         .WithMany()
                         .HasForeignKey("RequestId", "RequestRevision")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.SchedulingRequestGroup", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.SchedulingRequestGroup", b =>
                 {
-                    b.HasOne("Vairas.Scheduling.Domain.SchedulingRequest", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.SchedulingRequest", null)
                         .WithMany()
                         .HasForeignKey("RequestId", "RequestRevision")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.SchedulingRequestResource", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.SchedulingRequestResource", b =>
                 {
-                    b.HasOne("Vairas.Scheduling.Domain.SchedulingRequest", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.SchedulingRequest", null)
                         .WithMany()
                         .HasForeignKey("RequestId", "RequestRevision")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.SchedulingRequestRule", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.SchedulingRequestRule", b =>
                 {
-                    b.HasOne("Vairas.Scheduling.Domain.SchedulingRuleVersion", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.SchedulingRuleVersion", null)
                         .WithMany()
                         .HasForeignKey("RuleVersionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Vairas.Scheduling.Domain.SchedulingRequest", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.SchedulingRequest", null)
                         .WithMany()
                         .HasForeignKey("RequestId", "RequestRevision")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Vairas.Scheduling.Domain.SchedulingRequestWindow", b =>
+            modelBuilder.Entity("Vairas.Scheduling.Domain.Entities.SchedulingRequestWindow", b =>
                 {
-                    b.HasOne("Vairas.Scheduling.Domain.SchedulingRequest", null)
+                    b.HasOne("Vairas.Scheduling.Domain.Entities.SchedulingRequest", null)
                         .WithMany()
                         .HasForeignKey("RequestId", "RequestRevision")
                         .OnDelete(DeleteBehavior.Restrict)

@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using Vairas.Scheduling.Domain;
-using Vairas.Scheduling.Domain.Rules;
 
 namespace Vairas.Scheduling.Business;
 

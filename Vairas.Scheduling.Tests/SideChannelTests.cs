@@ -18,7 +18,6 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using NUnit.Framework;
 using Vairas.Scheduling.Business;
-using Vairas.Scheduling.Domain;
 using AvailabilityAudit = SchedulingApi::Vairas.Scheduling.Middleware.AvailabilityAudit;
 using ISchedulingActorFactory = SchedulingApi::Vairas.Scheduling.Integrations.ISchedulingActorFactory;
 using SchedulingProgram = SchedulingApi::Program;

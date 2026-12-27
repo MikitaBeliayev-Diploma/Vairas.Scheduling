@@ -1,5 +1,3 @@
-using Vairas.Scheduling.Domain;
-
 namespace Vairas.Scheduling.Business;
 
 /// <summary>Minimal current owner fact and exact committed participant identities; no email or personal details.</summary>

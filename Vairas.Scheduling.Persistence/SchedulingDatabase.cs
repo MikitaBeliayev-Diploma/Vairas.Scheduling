@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql.NameTranslation;
-using Vairas.Scheduling.Domain;
 
 namespace Vairas.Scheduling.Persistence;
 

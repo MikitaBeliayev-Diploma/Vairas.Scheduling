@@ -1,6 +1,5 @@
 // EF Core/Npgsql 9+ example relational mapping (adjust package versions to your backend).
 using Microsoft.EntityFrameworkCore;
-using Vairas.Scheduling.Domain;
 
 namespace Vairas.Scheduling.Persistence;
 
