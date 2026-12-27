@@ -6,7 +6,11 @@ using Vairas.Scheduling.Business;
 namespace Vairas.Scheduling.Controllers;
 
 [Route("internal/v1")]
-public sealed class InternalController(ISchedulingService service, IGateService gates) : BaseApiController
+public sealed class InternalController(
+    ILessonService lessonService,
+    IVehicleBlockService vehicleBlockService,
+    ISchoolTransitionService transitionService
+) : BaseApiController
 {
     /// <summary>Return one consistent physical source revision to the authorized Learning workload.</summary>
     [
@@ -17,14 +21,14 @@ public sealed class InternalController(ISchedulingService service, IGateService 
         Guid lessonId,
         Guid schoolId,
         CancellationToken ct
-    ) => Ok(await service.TrainingSourceAsync(schoolId, lessonId, ct));
+    ) => Ok(await lessonService.GetTrainingSourceAsync(schoolId, lessonId, ct));
 
     /// <summary>Acquire an immediate durable vehicle booking block.</summary>
     [HttpPost("vehicle-blocks", Name = "createVehicleBookingBlock"), Authorize(Policy = "scheduling.vehicle-gate")]
     [ProducesResponseType<BlockOutcome>(201), ProducesResponseType<BlockOutcome>(409)]
     public async Task<ActionResult<BlockOutcome>> Block(CreateBlockRequest request, CancellationToken ct)
     {
-        var value = await gates.BlockAsync(request, User.FindFirstValue("sub")!, ct);
+        var value = await vehicleBlockService.BlockAsync(request, User.FindFirstValue("sub")!, ct);
         return value.Status == "Rejected" ? Conflict(value)
             : value.Replayed ? Ok(value)
             : Created(
@@ -39,7 +43,7 @@ public sealed class InternalController(ISchedulingService service, IGateService 
         Authorize(Policy = "scheduling.vehicle-gate")
     ]
     public async Task<ActionResult<BlockOutcome>> BlockOutcome(Guid operationId, Guid schoolId, CancellationToken ct) =>
-        Ok(await gates.BlockOutcomeAsync(schoolId, operationId, ct));
+        Ok(await vehicleBlockService.GetOutcomeAsync(schoolId, operationId, ct));
 
     /// <summary>Release one precisely identified block using a distinct command identity.</summary>
     [
@@ -50,7 +54,7 @@ public sealed class InternalController(ISchedulingService service, IGateService 
         Guid blockId,
         ReleaseBlockRequest request,
         CancellationToken ct
-    ) => Ok(await gates.ReleaseAsync(blockId, request, User.FindFirstValue("sub")!, ct));
+    ) => Ok(await vehicleBlockService.ReleaseAsync(blockId, request, User.FindFirstValue("sub")!, ct));
 
     /// <summary>Freeze eligibility and protect roster additions before School changes become effective.</summary>
     [
@@ -58,7 +62,7 @@ public sealed class InternalController(ISchedulingService service, IGateService 
         Authorize(Policy = "scheduling.school-gate")
     ]
     public async Task<ActionResult<TransitionOutcome>> Prepare(SchoolTransitionRequest request, CancellationToken ct) =>
-        Ok(await gates.PrepareAsync(request, ct));
+        Ok(await transitionService.PrepareAsync(request, ct));
 
     /// <summary>Resolve School coordination by its exact immutable operation identity.</summary>
     [
@@ -66,7 +70,7 @@ public sealed class InternalController(ISchedulingService service, IGateService 
         Authorize(Policy = "scheduling.school-gate")
     ]
     public async Task<ActionResult<TransitionOutcome>> Outcome(Guid operationId, Guid schoolId, CancellationToken ct) =>
-        Ok(await gates.TransitionOutcomeAsync(schoolId, operationId, ct));
+        Ok(await transitionService.GetOutcomeAsync(schoolId, operationId, ct));
 
     /// <summary>Finalize only after verifying the authoritative School decision.</summary>
     [
@@ -78,7 +82,7 @@ public sealed class InternalController(ISchedulingService service, IGateService 
         string decision,
         Guid schoolId,
         CancellationToken ct
-    ) => Ok(await gates.TransitionAsync(schoolId, operationId, decision, ct));
+    ) => Ok(await transitionService.TransitionAsync(schoolId, operationId, decision, ct));
 
     /// <summary>Return only the owning school's future allocations for preparing an exact change.</summary>
     [
@@ -91,5 +95,5 @@ public sealed class InternalController(ISchedulingService service, IGateService 
         Guid targetId,
         DateTimeOffset from,
         CancellationToken ct
-    ) => Ok(await gates.ImpactsAsync(schoolId, targetKind, targetId, from, ct));
+    ) => Ok(await transitionService.ListImpactsAsync(schoolId, targetKind, targetId, from, ct));
 }

@@ -1,98 +1,25 @@
 using System.Diagnostics;
 
-namespace Vairas.Scheduling.Business;
+namespace Vairas.Scheduling.Business.Services;
 
-public sealed partial class SchedulingService
+/// <summary>
+/// Scheduling requests: the draft with its inputs, the submission, the generated proposal and its confirmation.
+/// </summary>
+public sealed class SchedulingRequestService(
+    IUnitOfWork unitOfWork,
+    ISchedulingOperationRepository schedulingOperationRepository,
+    ISchedulingRequestRepository schedulingRequestRepository,
+    ICandidateLessonRepository candidateLessonRepository,
+    ISchedulingRuleVersionRepository schedulingRuleVersionRepository,
+    ISchedulingAccessService accessService,
+    ILessonPlacementService placementService,
+    ISchedulingOperationService operationService,
+    IOwners owners,
+    IReservationAuthority authority,
+    TimeProvider clock,
+    SchedulingOptions options
+) : ISchedulingRequestService
 {
-    private async Task<SchoolSnapshot> AdminAccess(Guid school, SchedulingActor actor, CancellationToken ct)
-    {
-        Admission(actor);
-        SchedulingRules.Id(school);
-        var s = await owners.AccessAsync(school, actor, ct);
-        if (
-            s.SchoolId != school
-            || s.ActingUserId != actor.UserId
-            || s.SchoolRevision < 1
-            || s.ValidUntil <= clock.GetUtcNow()
-        )
-        {
-            throw new ServiceUnavailableException(FailureReasons.InvalidOwnerEvidence);
-        }
-
-        if (!s.Allowed || !s.Administrator)
-        {
-            throw new ForbiddenException(FailureReasons.AccessDenied);
-        }
-
-        SchedulingRules.Fresh(actor, clock.GetUtcNow());
-        return s;
-    }
-
-    private async Task<SchedulingRequest> Latest(Guid school, Guid id, CancellationToken ct) =>
-        (await schedulingRequestRepository.ListRevisionsAsync(school, id, ct))
-            .OrderByDescending(x => x.Revision)
-            .FirstOrDefault()
-        ?? throw new NotFoundException(FailureReasons.NotFound);
-
-    private bool TooLong(DraftInputs x) =>
-        x.PlanningStart is DateOnly first
-        && x.PlanningEnd is DateOnly last
-        && last.DayNumber - first.DayNumber >= options.MaximumPlanningDays;
-
-    private static string[] Missing(DraftInputs x)
-    {
-        var list = new List<string>();
-        if (x.ProgramVersionId is null || x.ProgramVersionId == Guid.Empty)
-        {
-            list.Add("ProgrammeVersion");
-        }
-
-        if ((x.EnrollmentIds?.Length ?? 0) + (x.GroupIds?.Length ?? 0) == 0)
-        {
-            list.Add("EnrollmentsOrGroups");
-        }
-
-        if (x.TeacherIds is null || x.TeacherIds.Length == 0)
-        {
-            list.Add("Teachers");
-        }
-
-        if (x.PlanningStart is null || x.PlanningEnd is null || x.PlanningEnd < x.PlanningStart)
-        {
-            list.Add("PlanningPeriod");
-        }
-
-        if (x.Windows is null || x.Windows.Length == 0)
-        {
-            list.Add("TimeWindows");
-        }
-        // AC-009/AC-084: a draft with a wrong window is kept and reported, it is not refused.
-        else if (x.Windows.Any(w => w is null || w.StartsAt >= w.EndsAt))
-        {
-            list.Add("InvalidTimeWindow");
-        }
-
-        list.AddRange(x.Issues ?? []);
-        return list.ToArray();
-    }
-
-    // What the owners said at save time concerns the draft only: a submitted request passed their checks again.
-    private static RequestResponse RequestDto(SchedulingRequest x) =>
-        new(
-            x.Id,
-            x.Revision,
-            x.SchoolId,
-            x.Status,
-            Missing(
-                x.Status == RequestStatus.Draft
-                    ? Wire.Read<DraftInputs>(x.InputsJson)
-                    : Wire.Read<DraftInputs>(x.InputsJson) with
-                    {
-                        Issues = null,
-                    }
-            )
-        );
-
     public async Task<RequestResponse> DraftAsync(
         Guid? id,
         DraftInputs request,
@@ -102,7 +29,7 @@ public sealed partial class SchedulingService
     )
     {
         request = request with { Issues = null };
-        var prior = await TrySaved<RequestResponse>(
+        var prior = await operationService.FindRecordedAsync<RequestResponse>(
             request.SchoolId,
             operation,
             id is null ? "CreateDraft" : "ReviseDraft",
@@ -116,7 +43,7 @@ public sealed partial class SchedulingService
             return prior.Value!;
         }
 
-        var access = await AdminAccess(request.SchoolId, actor, ct);
+        var access = await accessService.RequireAdministratorAsync(request.SchoolId, actor, ct);
         if (
             (request.Windows?.Length ?? 0) > 1000
             || (request.Recurrences?.Any(x => x is null) ?? false)
@@ -160,7 +87,7 @@ public sealed partial class SchedulingService
         // programme check of Learning Tracking and the vehicle checks of Vehicle Management.
         var all = early.Concat(await DraftIssues(request, actor, ct) ?? []).Distinct().ToArray();
         var stored = request with { Issues = all.Length > 0 ? all : null };
-        return await Execute(
+        return await operationService.RunAsync(
             request.SchoolId,
             operation,
             id is null ? "CreateDraft" : "ReviseDraft",
@@ -269,6 +196,665 @@ public sealed partial class SchedulingService
         );
     }
 
+    public async Task<DraftInputs> GetInputsAsync(Guid school, Guid id, SchedulingActor actor, CancellationToken ct)
+    {
+        var access = await accessService.RequireAdministratorAsync(school, actor, ct);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
+        await accessService.RequireNoBarrierAsync(access, ct);
+        return Wire.Read<DraftInputs>((await Latest(school, id, ct)).InputsJson);
+    }
+
+    public async Task<RequestPage> ListAsync(
+        Guid school,
+        int offset,
+        int limit,
+        SchedulingActor actor,
+        CancellationToken ct
+    )
+    {
+        if (offset < 0 || limit is < 1 or > 100)
+        {
+            throw new BadRequestException(FailureReasons.ValidationFailed);
+        }
+
+        var access = await accessService.RequireAdministratorAsync(school, actor, ct);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
+        await accessService.RequireNoBarrierAsync(access, ct);
+        var groups = (await schedulingRequestRepository.ListAsync(school, ct))
+            .GroupBy(x => x.Id)
+            .Select(g => new { Row = g.OrderByDescending(x => x.Revision).First(), Created = g.Min(x => x.CreatedAt) })
+            .OrderByDescending(x => x.Row.CreatedAt)
+            .ThenBy(x => x.Row.Id)
+            .Skip(offset)
+            .Take(limit + 1)
+            .ToArray();
+        return new(
+            groups
+                .Take(limit)
+                .Select(x => new RequestListItem(
+                    RequestDto(x.Row),
+                    Wire.Read<DraftInputs>(x.Row.InputsJson),
+                    x.Created,
+                    x.Row.CreatedAt,
+                    x.Row.GeneratedAt is not null
+                ))
+                .ToArray(),
+            groups.Length > limit ? offset + limit : null
+        );
+    }
+
+    public async Task<RequestResponse> GetAsync(Guid school, Guid id, SchedulingActor actor, CancellationToken ct)
+    {
+        var access = await accessService.RequireAdministratorAsync(school, actor, ct);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
+        await accessService.RequireNoBarrierAsync(access, ct);
+        return RequestDto(await Latest(school, id, ct));
+    }
+
+    public async Task<RequestResponse> SubmitAsync(
+        Guid school,
+        Guid id,
+        RevisionRequest request,
+        Guid operation,
+        SchedulingActor actor,
+        CancellationToken ct
+    )
+    {
+        var prior = await operationService.FindRecordedAsync<RequestResponse>(
+            school,
+            operation,
+            "SubmitRequest",
+            id,
+            request,
+            actor,
+            ct
+        );
+        if (prior.Found)
+        {
+            return prior.Value!;
+        }
+
+        var access = await accessService.RequireAdministratorAsync(school, actor, ct);
+        var (_, inputs) = await PlanningRead(school, id, request.ExpectedRevision, ct);
+        var basis = await ResolvePlan(inputs, actor, ct);
+        return await operationService.RunAsync(
+            school,
+            operation,
+            "SubmitRequest",
+            id,
+            request,
+            actor,
+            access,
+            async (transaction, now) =>
+            {
+                var row = await Latest(school, id, ct);
+                if (row.Revision != request.ExpectedRevision || row.Status != RequestStatus.Draft)
+                {
+                    throw new ConflictException(FailureReasons.RevisionConflict);
+                }
+
+                foreach (var snapshot in basis.Snapshots)
+                {
+                    await accessService.RequireNoBarrierAsync(snapshot, ct);
+                }
+
+                var rules = (await schedulingRuleVersionRepository.ListApplicableAsync(school, ct))
+                    .Select(SchedulingRules.Rule)
+                    .ToArray();
+                // Verify mandatory rule coverage without treating mutually exclusive placement options as one schedule.
+                var ruleIds = rules.Select(x => x.Id).ToHashSet();
+                var appliedRuleIds = new HashSet<Guid>();
+                foreach (var (demand, option) in basis.Plan.Demands.SelectMany(d => d.Options.Select(o => (d, o))))
+                {
+                    var index =
+                        basis.Plan.Demands.TakeWhile(d => d != demand).Sum(d => d.Options.Length)
+                        + Array.IndexOf(demand.Options, option);
+                    var lesson = LessonMappings.ToLesson(option, demand.Kind, basis.Snapshots[index], now);
+                    var result = new SchedulingRuleEngine().Evaluate(
+                        new(
+                            school,
+                            [
+                                SchedulingRules.Session(
+                                    lesson,
+                                    LessonMappings.StudentIds(lesson, basis.Snapshots[index])
+                                ),
+                            ],
+                            rules,
+                            true,
+                            true,
+                            true
+                        )
+                    );
+                    if (
+                        result.Problems.Any(x =>
+                            x.Code is "UNVERIFIED_MANDATORY_RULE" or "UNSUPPORTED_RULE" or "INVALID_RULE"
+                        )
+                    )
+                    {
+                        throw new ServiceUnavailableException(FailureReasons.RuleVerificationRequired);
+                    }
+
+                    foreach (var rule in result.AppliedRules ?? [])
+                    {
+                        appliedRuleIds.Add(rule.Id);
+                    }
+                }
+                if (inputs.RuleVersionIds is not null && inputs.RuleVersionIds.Any(x => !ruleIds.Contains(x)))
+                {
+                    throw new ConflictException(FailureReasons.RuleVersionStale);
+                }
+
+                foreach (var rule in appliedRuleIds)
+                {
+                    schedulingRequestRepository.AddRule(
+                        new SchedulingRequestRule
+                        {
+                            RequestId = id,
+                            RequestRevision = row.Revision,
+                            RuleVersionId = rule,
+                        }
+                    );
+                }
+
+                row.BasisJson = Wire.Save(basis with { CatalogueRuleIds = ruleIds.Order().ToArray() });
+                row.SchoolRevision = access.SchoolRevision;
+                row.Status = RequestStatus.Submitted;
+                row.SubmittedAt = now;
+                row.SubmittedByUserId = actor.UserId;
+                foreach (var enrollment in await schedulingRequestRepository.ListEnrollmentsAsync(id, row.Revision, ct))
+                {
+                    var sample = basis.Snapshots.FirstOrDefault(x => x.EnrollmentId == enrollment.EnrollmentId);
+                    enrollment.StudentId = sample?.StudentId;
+                    enrollment.EnrollmentRevision = sample?.SchoolRevision;
+                    enrollment.TrainingProgramVersionId = inputs.ProgramVersionId;
+                    enrollment.CategoryCode = sample?.Category;
+                }
+                foreach (var group in await schedulingRequestRepository.ListGroupsAsync(id, row.Revision, ct))
+                {
+                    var sample = basis.Snapshots.FirstOrDefault(x => x.GroupId == group.GroupId);
+                    group.MembershipRevision = sample?.MembershipRevision;
+                    group.TrainingProgramVersionId = inputs.ProgramVersionId;
+                    group.CategoryCode = sample?.Category;
+                }
+                return RequestDto(row);
+            },
+            ct
+        );
+    }
+
+    public async Task<ProposalResponse> GenerateAsync(
+        Guid school,
+        Guid id,
+        RevisionRequest request,
+        Guid operation,
+        SchedulingActor actor,
+        CancellationToken ct
+    )
+    {
+        var prior = await operationService.FindRecordedAsync<ProposalResponse>(
+            school,
+            operation,
+            "GenerateProposal",
+            id,
+            request,
+            actor,
+            ct
+        );
+        if (prior.Found)
+        {
+            return prior.Value!;
+        }
+
+        var access = await accessService.RequireAdministratorAsync(school, actor, ct);
+        var (source, inputs) = await PlanningRead(school, id, request.ExpectedRevision, ct);
+        // AC-088: a saved draft has no frozen basis; a proposal is generated only from a submitted snapshot.
+        if (source.Status == RequestStatus.Draft || string.IsNullOrEmpty(source.BasisJson))
+        {
+            throw new ConflictException(FailureReasons.RequestNotSubmitted);
+        }
+        // AC-088: an out-of-date request and a request that already has its proposal are told apart from an unsubmitted one.
+        if (source.Status == RequestStatus.Confirmed)
+        {
+            throw new ConflictException(FailureReasons.RequestConfirmed);
+        }
+
+        if (source.Status is RequestStatus.Stale or RequestStatus.Superseded)
+        {
+            throw new ConflictException(FailureReasons.RequestStale);
+        }
+
+        if (source.Status is RequestStatus.Ready or RequestStatus.Infeasible)
+        {
+            throw new ConflictException(FailureReasons.ProposalAlreadyGenerated);
+        }
+
+        var frozen = Wire.Read<PlanningBasis>(source.BasisJson);
+        var current = await ResolvePlan(inputs, actor, ct);
+        if (frozen.Plan.Version != current.Plan.Version || source.SchoolRevision != access.SchoolRevision)
+        {
+            throw new ConflictException(FailureReasons.SourceStale);
+        }
+
+        IReadOnlyList<RuleVersion> rules;
+        await using (var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct))
+        {
+            await accessService.RequireNoBarrierAsync(access, ct);
+            rules = (await schedulingRuleVersionRepository.ListApplicableAsync(school, ct))
+                .Select(SchedulingRules.Rule)
+                .ToArray();
+        }
+        if (!rules.Select(x => x.Id).Order().SequenceEqual(frozen.CatalogueRuleIds.Order()))
+        {
+            throw new ConflictException(FailureReasons.RuleVersionStale);
+        }
+
+        var allOptions = current
+            .Plan.Demands.SelectMany(d =>
+                d.Options.Select(o =>
+                    SchedulingRules.Session(
+                        LessonMappings.ToLesson(
+                            o,
+                            d.Kind,
+                            current.Snapshots[
+                                Array.IndexOf(current.Plan.Demands.SelectMany(x => x.Options).ToArray(), o)
+                            ],
+                            clock.GetUtcNow()
+                        ),
+                        d.Kind == LessonKind.Practical
+                            ? [o.StudentId!.Value]
+                            : current
+                                .Snapshots[Array.IndexOf(current.Plan.Demands.SelectMany(x => x.Options).ToArray(), o)]
+                                .Participants.Select(x => x.StudentId)
+                                .ToArray()
+                    )
+                )
+            )
+            .ToArray();
+        var range = SchedulingRules.AccountingWindow(allOptions, rules);
+        var existing = await authority.ReadAsync(
+            school,
+            allOptions.SelectMany(x => x.StudentIds).Distinct().ToArray(),
+            range.From,
+            range.To,
+            ct,
+            allOptions.Select(x => x.TeacherId).Distinct().ToArray(),
+            allOptions.Where(x => x.VehicleId.HasValue).Select(x => x.VehicleId!.Value).Distinct().ToArray()
+        );
+        var selected = ScheduleGenerator.Generate(
+            current.Plan,
+            allOptions,
+            existing,
+            rules,
+            school,
+            inputs.Recurrences ?? [],
+            options,
+            ct
+        );
+        var unmetPreferences = selected is null
+            ? []
+            : ScheduleGenerator.UnmetPreferences(selected, allOptions, existing, rules, school);
+        string[] infeasible = selected is null
+            ?
+            [
+                "HARD_CONSTRAINTS_UNSATISFIED",
+                .. ScheduleGenerator.InfeasibilityReasons(current.Plan, allOptions, existing, rules, school),
+            ]
+            : [];
+        return await operationService.RunAsync(
+            school,
+            operation,
+            "GenerateProposal",
+            id,
+            request,
+            actor,
+            access,
+            async (transaction, now) =>
+            {
+                var row = await Latest(school, id, ct);
+                if (
+                    row.Revision != request.ExpectedRevision
+                    || row.Status != RequestStatus.Submitted
+                    || row.SchoolRevision != access.SchoolRevision
+                )
+                {
+                    throw new ConflictException(FailureReasons.RevisionConflict);
+                }
+
+                var localRules = await schedulingRuleVersionRepository.ListApplicableAsync(school, ct);
+                if (!localRules.Select(x => x.Id).Order().SequenceEqual(frozen.CatalogueRuleIds.Order()))
+                {
+                    throw new ConflictException(FailureReasons.RuleVersionStale);
+                }
+
+                row.GeneratedAt = now;
+                row.Status = selected is null ? RequestStatus.Infeasible : RequestStatus.Ready;
+                var practical = new List<CreateLessonRequest>();
+                var theory = new List<CreateLessonRequest>();
+                var series = new Dictionary<Guid, Guid>();
+                foreach (var recurrence in inputs.Recurrences ?? [])
+                {
+                    var demand = current.Plan.Demands.SingleOrDefault(x => x.DemandId == recurrence.DemandId)
+                        ?? throw new BadRequestException(FailureReasons.UnknownRecurrenceDemand);
+                    var idSeries = Guid.NewGuid();
+                    series.Add(demand.DemandId, idSeries);
+                    candidateLessonRepository.AddSeries(
+                        new RecurringLessonSeries
+                        {
+                            Id = idSeries,
+                            SchoolId = school,
+                            Kind = demand.Kind,
+                            Frequency = recurrence.Frequency,
+                            RecurrenceInterval = recurrence.Interval,
+                            Weekdays = recurrence.Weekdays.Select(x => (short)x).ToArray(),
+                            LocalStartTime = recurrence.LocalStartTime,
+                            DurationMinutes = demand.DurationMinutes,
+                            TimeZone = "Europe/Vilnius",
+                            StartsOn = recurrence.StartsOn,
+                            EndsOn = recurrence.EndsOn,
+                            OccurrenceCount = recurrence.OccurrenceCount,
+                        }
+                    );
+                }
+                foreach (var index in selected ?? [])
+                {
+                    var template = current
+                        .Plan.Demands.SelectMany(d => d.Options.Select(o => (Input: o, Kind: d.Kind)))
+                        .ElementAt(index);
+                    var snapshot = current.Snapshots[index];
+                    await accessService.RequireNoBarrierAsync(snapshot, ct);
+                    var demandId = current.Plan.Demands.First(d => d.Options.Contains(template.Input)).DemandId;
+                    var candidate = new CandidateLesson
+                    {
+                        Id = Guid.NewGuid(),
+                        RequestId = id,
+                        RequestRevision = row.Revision,
+                        Kind = template.Kind,
+                        StudentId = template.Input.StudentId,
+                        EnrollmentId = template.Input.EnrollmentId,
+                        GroupId = template.Input.GroupId,
+                        TeacherId = template.Input.TeacherId,
+                        VehicleId = template.Input.VehicleId,
+                        BranchId = template.Input.BranchId,
+                        StartsAt = template.Input.StartsAt,
+                        EndsAt = template.Input.EndsAt,
+                        CategoryCode = template.Input.Category,
+                        SeriesId =
+                            series.GetValueOrDefault(demandId) is var sourceSeries && sourceSeries != Guid.Empty
+                                ? sourceSeries
+                                : null,
+                    };
+                    candidateLessonRepository.Add(candidate);
+                    if (template.Kind == LessonKind.Theory)
+                    {
+                        foreach (var p in snapshot.Participants)
+                        {
+                            candidateLessonRepository.AddParticipant(
+                                new CandidateLessonParticipant
+                                {
+                                    CandidateLessonId = candidate.Id,
+                                    EnrollmentId = p.EnrollmentId,
+                                    StudentId = p.StudentId,
+                                    MembershipRevision = snapshot.MembershipRevision!.Value,
+                                }
+                            );
+                        }
+                    }
+                    (template.Kind == LessonKind.Practical ? practical : theory).Add(template.Input);
+                }
+                return new ProposalResponse(
+                    id,
+                    row.Revision,
+                    row.Status,
+                    practical,
+                    theory,
+                    infeasible,
+                    unmetPreferences
+                );
+            },
+            ct
+        );
+    }
+
+    public async Task<ProposalResponse> GetProposalAsync(
+        Guid school,
+        Guid id,
+        int revision,
+        SchedulingActor actor,
+        CancellationToken ct
+    )
+    {
+        SchedulingRules.Revision(revision);
+        var access = await accessService.RequireAdministratorAsync(school, actor, ct);
+        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
+        await accessService.RequireNoBarrierAsync(access, ct);
+        var row = await schedulingRequestRepository.FindAsync(school, id, revision, ct)
+            ?? throw new NotFoundException(FailureReasons.NotFound);
+        if (row.GeneratedAt is null)
+        {
+            throw new NotFoundException(FailureReasons.NotFound);
+        }
+
+        var candidates = await candidateLessonRepository.ListAsync(id, revision, ct);
+        // The reasons of an infeasible outcome were established when the proposal was generated; they are read back from the
+        // result kept with that operation, so a later read says the same as the generation did.
+        IReadOnlyList<string> issues = [];
+        if (row.Status == RequestStatus.Infeasible)
+        {
+            var generated = (
+                await schedulingOperationRepository.ListCommittedOfRequestAsync(school, id, "GenerateProposal", ct)
+            )
+                .OrderByDescending(x => x.FinishedAt)
+                .FirstOrDefault(x => x.ResultJson.Length > 0);
+            var kept = generated is null ? null : Wire.Read<ProposalResponse>(generated.ResultJson);
+            issues =
+                kept is { Revision: var r, Issues.Count: > 0 } && r == revision
+                    ? kept.Issues
+                    : ["HARD_CONSTRAINTS_UNSATISFIED"];
+        }
+        CreateLessonRequest Dto(CandidateLesson x) =>
+            new(
+                school,
+                x.BranchId,
+                x.TeacherId,
+                x.CategoryCode,
+                x.StartsAt,
+                x.EndsAt,
+                x.EnrollmentId,
+                x.StudentId,
+                x.VehicleId,
+                x.GroupId
+            );
+        return new(
+            id,
+            revision,
+            row.Status,
+            candidates.Where(x => x.Kind == LessonKind.Practical).OrderBy(x => x.StartsAt).Select(Dto).ToArray(),
+            candidates.Where(x => x.Kind == LessonKind.Theory).OrderBy(x => x.StartsAt).Select(Dto).ToArray(),
+            issues
+        );
+    }
+
+    public async Task<OperationResponse> ConfirmAsync(
+        Guid school,
+        Guid id,
+        RevisionRequest request,
+        Guid operation,
+        SchedulingActor actor,
+        CancellationToken ct
+    )
+    {
+        var prior = await operationService.FindRecordedAsync<OperationResponse>(
+            school,
+            operation,
+            "ConfirmSchedule",
+            id,
+            request,
+            actor,
+            ct
+        );
+        if (prior.Found)
+        {
+            return prior.Value!;
+        }
+
+        var access = await accessService.RequireAdministratorAsync(school, actor, ct);
+        var (source, inputs) = await PlanningRead(school, id, request.ExpectedRevision, ct);
+        if (source.Status == RequestStatus.Draft || string.IsNullOrEmpty(source.BasisJson))
+        {
+            throw new ConflictException(FailureReasons.RequestNotSubmitted);
+        }
+
+        if (source.Status is RequestStatus.Stale or RequestStatus.Superseded)
+        {
+            throw new ConflictException(FailureReasons.RequestStale);
+        }
+
+        var frozen = Wire.Read<PlanningBasis>(source.BasisJson);
+        var plan = await owners.PlanAsync(inputs, actor, ct);
+        if (
+            plan.Version != frozen.Plan.Version
+            || !plan.Complete
+            || plan.SchoolId != school
+            || plan.ProgramVersionId != inputs.ProgramVersionId
+        )
+        {
+            throw new ConflictException(FailureReasons.SourceStale);
+        }
+
+        CandidateLesson[] candidates;
+        await using (var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct))
+        {
+            candidates = (await candidateLessonRepository.ListAsync(id, request.ExpectedRevision, ct))
+                .OrderBy(x => x.Id)
+                .ToArray();
+        }
+
+        var snapshots = new List<SchoolSnapshot>();
+        foreach (var c in candidates)
+        {
+            snapshots.Add(
+                await accessService.AuthorizeLessonAsync(
+                    new(
+                        school,
+                        c.BranchId,
+                        c.TeacherId,
+                        c.CategoryCode,
+                        c.StartsAt,
+                        c.EndsAt,
+                        c.EnrollmentId,
+                        c.StudentId,
+                        c.VehicleId,
+                        c.GroupId
+                    ),
+                    c.Kind,
+                    actor,
+                    ct
+                )
+            );
+        }
+
+        return await operationService.RunAsync(
+            school,
+            operation,
+            "ConfirmSchedule",
+            id,
+            request,
+            actor,
+            access,
+            async (transaction, now) =>
+            {
+                var row = await Latest(school, id, ct);
+                if (
+                    row.Revision != request.ExpectedRevision
+                    || row.Status != RequestStatus.Ready
+                    || row.SchoolRevision != access.SchoolRevision
+                    || candidates.Length == 0
+                )
+                {
+                    throw new ConflictException(FailureReasons.ProposalStale);
+                }
+
+                var rules = await schedulingRuleVersionRepository.ListApplicableAsync(school, ct);
+                if (!rules.Select(x => x.Id).Order().SequenceEqual(frozen.CatalogueRuleIds.Order()))
+                {
+                    throw new ConflictException(FailureReasons.RuleVersionStale);
+                }
+
+                var lessons = new List<Lesson>();
+                for (var i = 0; i < candidates.Length; i++)
+                {
+                    var c = candidates[i];
+                    var snapshot = snapshots[i];
+                    await accessService.RequireNoBarrierAsync(snapshot, ct);
+                    if (snapshot.ValidUntil <= clock.GetUtcNow())
+                    {
+                        throw new ServiceUnavailableException(FailureReasons.AuthorizationExpired);
+                    }
+
+                    if (c.Kind == LessonKind.Theory)
+                    {
+                        var participants = await candidateLessonRepository.ListParticipantsAsync(c.Id, ct);
+                        if (
+                            participants.Any(x => x.MembershipRevision != snapshot.MembershipRevision)
+                            || !participants
+                                .Select(x => new Participant(x.EnrollmentId, x.StudentId))
+                                .OrderBy(x => x.StudentId)
+                                .SequenceEqual(snapshot.Participants.OrderBy(x => x.StudentId))
+                        )
+                        {
+                            throw new ConflictException(FailureReasons.RosterChanged);
+                        }
+                    }
+                    var lesson = LessonMappings.ToLesson(
+                        new(
+                            school,
+                            c.BranchId,
+                            c.TeacherId,
+                            c.CategoryCode,
+                            c.StartsAt,
+                            c.EndsAt,
+                            c.EnrollmentId,
+                            c.StudentId,
+                            c.VehicleId,
+                            c.GroupId
+                        ),
+                        c.Kind,
+                        snapshot,
+                        now,
+                        c.Id
+                    );
+                    lesson.SeriesId = c.SeriesId;
+                    lessons.Add(lesson);
+                }
+                await placementService.EvaluateAsync(
+                    school,
+                    lessons
+                        .Select((x, i) => SchedulingRules.Session(x, LessonMappings.StudentIds(x, snapshots[i])))
+                        .ToArray(),
+                    [],
+                    operation,
+                    ct
+                );
+                for (var i = 0; i < lessons.Count; i++)
+                {
+                    placementService.Add(lessons[i], snapshots[i], operation, now);
+                }
+                // Flush the operation and lessons before introducing the confirmed-request FK cycle.
+                await transaction.SaveChangesAsync(ct);
+                row.Status = RequestStatus.Confirmed;
+                row.ConfirmedAt = now;
+                row.ConfirmedOperationId = operation;
+                return new OperationResponse(
+                    operation,
+                    OperationStatus.Committed,
+                    lessons.Select(x => x.Id).ToArray(),
+                    "COMMITTED"
+                );
+            },
+            ct
+        );
+    }
+
     /// <summary>
     /// AC-007 / AC-009: a draft that has every input is checked against the owners the way a submission would be, and what
     /// they refuse is kept with the draft as a named problem: a category that does not match the programme, a learner on
@@ -357,119 +943,11 @@ public sealed partial class SchedulingService
         }
     }
 
-    public async Task<DraftInputs> RequestInputsAsync(Guid school, Guid id, SchedulingActor actor, CancellationToken ct)
-    {
-        var access = await AdminAccess(school, actor, ct);
-        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
-        await Barrier(access, ct);
-        return Wire.Read<DraftInputs>((await Latest(school, id, ct)).InputsJson);
-    }
-
-    public async Task<RequestPage> RequestsAsync(
-        Guid school,
-        int offset,
-        int limit,
-        SchedulingActor actor,
-        CancellationToken ct
-    )
-    {
-        if (offset < 0 || limit is < 1 or > 100)
-        {
-            throw new BadRequestException(FailureReasons.ValidationFailed);
-        }
-
-        var access = await AdminAccess(school, actor, ct);
-        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
-        await Barrier(access, ct);
-        var groups = (await schedulingRequestRepository.ListAsync(school, ct))
-            .GroupBy(x => x.Id)
-            .Select(g => new { Row = g.OrderByDescending(x => x.Revision).First(), Created = g.Min(x => x.CreatedAt) })
-            .OrderByDescending(x => x.Row.CreatedAt)
-            .ThenBy(x => x.Row.Id)
-            .Skip(offset)
-            .Take(limit + 1)
-            .ToArray();
-        return new(
-            groups
-                .Take(limit)
-                .Select(x => new RequestListItem(
-                    RequestDto(x.Row),
-                    Wire.Read<DraftInputs>(x.Row.InputsJson),
-                    x.Created,
-                    x.Row.CreatedAt,
-                    x.Row.GeneratedAt is not null
-                ))
-                .ToArray(),
-            groups.Length > limit ? offset + limit : null
-        );
-    }
-
-    public async Task<ProposalResponse> ProposalAsync(
-        Guid school,
-        Guid id,
-        int revision,
-        SchedulingActor actor,
-        CancellationToken ct
-    )
-    {
-        SchedulingRules.Revision(revision);
-        var access = await AdminAccess(school, actor, ct);
-        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
-        await Barrier(access, ct);
-        var row = await schedulingRequestRepository.FindAsync(school, id, revision, ct)
-            ?? throw new NotFoundException(FailureReasons.NotFound);
-        if (row.GeneratedAt is null)
-        {
-            throw new NotFoundException(FailureReasons.NotFound);
-        }
-
-        var candidates = await candidateLessonRepository.ListAsync(id, revision, ct);
-        // The reasons of an infeasible outcome were established when the proposal was generated; they are read back from the
-        // result kept with that operation, so a later read says the same as the generation did.
-        IReadOnlyList<string> issues = [];
-        if (row.Status == RequestStatus.Infeasible)
-        {
-            var generated = (
-                await schedulingOperationRepository.ListCommittedOfRequestAsync(school, id, "GenerateProposal", ct)
-            )
-                .OrderByDescending(x => x.FinishedAt)
-                .FirstOrDefault(x => x.ResultJson.Length > 0);
-            var kept = generated is null ? null : Wire.Read<ProposalResponse>(generated.ResultJson);
-            issues =
-                kept is { Revision: var r, Issues.Count: > 0 } && r == revision
-                    ? kept.Issues
-                    : ["HARD_CONSTRAINTS_UNSATISFIED"];
-        }
-        CreateLessonRequest Dto(CandidateLesson x) =>
-            new(
-                school,
-                x.BranchId,
-                x.TeacherId,
-                x.CategoryCode,
-                x.StartsAt,
-                x.EndsAt,
-                x.EnrollmentId,
-                x.StudentId,
-                x.VehicleId,
-                x.GroupId
-            );
-        return new(
-            id,
-            revision,
-            row.Status,
-            candidates.Where(x => x.Kind == LessonKind.Practical).OrderBy(x => x.StartsAt).Select(Dto).ToArray(),
-            candidates.Where(x => x.Kind == LessonKind.Theory).OrderBy(x => x.StartsAt).Select(Dto).ToArray(),
-            issues
-        );
-    }
-
-    public async Task<RequestResponse> RequestAsync(Guid school, Guid id, SchedulingActor actor, CancellationToken ct)
-    {
-        var access = await AdminAccess(school, actor, ct);
-        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
-        await Barrier(access, ct);
-        return RequestDto(await Latest(school, id, ct));
-    }
+    private async Task<SchedulingRequest> Latest(Guid school, Guid id, CancellationToken ct) =>
+        (await schedulingRequestRepository.ListRevisionsAsync(school, id, ct))
+            .OrderByDescending(x => x.Revision)
+            .FirstOrDefault()
+        ?? throw new NotFoundException(FailureReasons.NotFound);
 
     private async Task<(SchedulingRequest Row, DraftInputs Inputs)> PlanningRead(
         Guid school,
@@ -556,524 +1034,69 @@ public sealed partial class SchedulingService
                     throw new ServiceUnavailableException(FailureReasons.InvalidPlanningInputs);
                 }
 
-                snapshots.Add(await Authorize(option, demand.Kind, actor, ct));
+                snapshots.Add(await accessService.AuthorizeLessonAsync(option, demand.Kind, actor, ct));
             }
         }
 
         return new(plan, snapshots.ToArray(), []);
     }
 
-    public async Task<RequestResponse> SubmitAsync(
-        Guid school,
-        Guid id,
-        RevisionRequest request,
-        Guid operation,
-        SchedulingActor actor,
-        CancellationToken ct
-    )
+    private bool TooLong(DraftInputs x) =>
+        x.PlanningStart is DateOnly first
+        && x.PlanningEnd is DateOnly last
+        && last.DayNumber - first.DayNumber >= options.MaximumPlanningDays;
+
+    private static string[] Missing(DraftInputs x)
     {
-        var prior = await TrySaved<RequestResponse>(school, operation, "SubmitRequest", id, request, actor, ct);
-        if (prior.Found)
+        var list = new List<string>();
+        if (x.ProgramVersionId is null || x.ProgramVersionId == Guid.Empty)
         {
-            return prior.Value!;
+            list.Add("ProgrammeVersion");
         }
 
-        var access = await AdminAccess(school, actor, ct);
-        var (_, inputs) = await PlanningRead(school, id, request.ExpectedRevision, ct);
-        var basis = await ResolvePlan(inputs, actor, ct);
-        return await Execute(
-            school,
-            operation,
-            "SubmitRequest",
-            id,
-            request,
-            actor,
-            access,
-            async (transaction, now) =>
-            {
-                var row = await Latest(school, id, ct);
-                if (row.Revision != request.ExpectedRevision || row.Status != RequestStatus.Draft)
-                {
-                    throw new ConflictException(FailureReasons.RevisionConflict);
-                }
+        if ((x.EnrollmentIds?.Length ?? 0) + (x.GroupIds?.Length ?? 0) == 0)
+        {
+            list.Add("EnrollmentsOrGroups");
+        }
 
-                foreach (var snapshot in basis.Snapshots)
-                {
-                    await Barrier(snapshot, ct);
-                }
+        if (x.TeacherIds is null || x.TeacherIds.Length == 0)
+        {
+            list.Add("Teachers");
+        }
 
-                var rules = (await schedulingRuleVersionRepository.ListApplicableAsync(school, ct))
-                    .Select(SchedulingRules.Rule)
-                    .ToArray();
-                // Verify mandatory rule coverage without treating mutually exclusive placement options as one schedule.
-                var ruleIds = rules.Select(x => x.Id).ToHashSet();
-                var appliedRuleIds = new HashSet<Guid>();
-                foreach (var (demand, option) in basis.Plan.Demands.SelectMany(d => d.Options.Select(o => (d, o))))
-                {
-                    var index =
-                        basis.Plan.Demands.TakeWhile(d => d != demand).Sum(d => d.Options.Length)
-                        + Array.IndexOf(demand.Options, option);
-                    var lesson = Build(option, demand.Kind, basis.Snapshots[index], now);
-                    var result = new SchedulingRuleEngine().Evaluate(
-                        new(
-                            school,
-                            [SchedulingRules.Session(lesson, Students(lesson, basis.Snapshots[index]))],
-                            rules,
-                            true,
-                            true,
-                            true
-                        )
-                    );
-                    if (
-                        result.Problems.Any(x =>
-                            x.Code is "UNVERIFIED_MANDATORY_RULE" or "UNSUPPORTED_RULE" or "INVALID_RULE"
-                        )
-                    )
-                    {
-                        throw new ServiceUnavailableException(FailureReasons.RuleVerificationRequired);
-                    }
+        if (x.PlanningStart is null || x.PlanningEnd is null || x.PlanningEnd < x.PlanningStart)
+        {
+            list.Add("PlanningPeriod");
+        }
 
-                    foreach (var rule in result.AppliedRules ?? [])
-                    {
-                        appliedRuleIds.Add(rule.Id);
-                    }
-                }
-                if (inputs.RuleVersionIds is not null && inputs.RuleVersionIds.Any(x => !ruleIds.Contains(x)))
-                {
-                    throw new ConflictException(FailureReasons.RuleVersionStale);
-                }
+        if (x.Windows is null || x.Windows.Length == 0)
+        {
+            list.Add("TimeWindows");
+        }
+        // AC-009/AC-084: a draft with a wrong window is kept and reported, it is not refused.
+        else if (x.Windows.Any(w => w is null || w.StartsAt >= w.EndsAt))
+        {
+            list.Add("InvalidTimeWindow");
+        }
 
-                foreach (var rule in appliedRuleIds)
-                {
-                    schedulingRequestRepository.AddRule(
-                        new SchedulingRequestRule
-                        {
-                            RequestId = id,
-                            RequestRevision = row.Revision,
-                            RuleVersionId = rule,
-                        }
-                    );
-                }
-
-                row.BasisJson = Wire.Save(basis with { CatalogueRuleIds = ruleIds.Order().ToArray() });
-                row.SchoolRevision = access.SchoolRevision;
-                row.Status = RequestStatus.Submitted;
-                row.SubmittedAt = now;
-                row.SubmittedByUserId = actor.UserId;
-                foreach (var enrollment in await schedulingRequestRepository.ListEnrollmentsAsync(id, row.Revision, ct))
-                {
-                    var sample = basis.Snapshots.FirstOrDefault(x => x.EnrollmentId == enrollment.EnrollmentId);
-                    enrollment.StudentId = sample?.StudentId;
-                    enrollment.EnrollmentRevision = sample?.SchoolRevision;
-                    enrollment.TrainingProgramVersionId = inputs.ProgramVersionId;
-                    enrollment.CategoryCode = sample?.Category;
-                }
-                foreach (var group in await schedulingRequestRepository.ListGroupsAsync(id, row.Revision, ct))
-                {
-                    var sample = basis.Snapshots.FirstOrDefault(x => x.GroupId == group.GroupId);
-                    group.MembershipRevision = sample?.MembershipRevision;
-                    group.TrainingProgramVersionId = inputs.ProgramVersionId;
-                    group.CategoryCode = sample?.Category;
-                }
-                return RequestDto(row);
-            },
-            ct
-        );
+        list.AddRange(x.Issues ?? []);
+        return list.ToArray();
     }
 
-    public async Task<ProposalResponse> GenerateAsync(
-        Guid school,
-        Guid id,
-        RevisionRequest request,
-        Guid operation,
-        SchedulingActor actor,
-        CancellationToken ct
-    )
-    {
-        var prior = await TrySaved<ProposalResponse>(school, operation, "GenerateProposal", id, request, actor, ct);
-        if (prior.Found)
-        {
-            return prior.Value!;
-        }
-
-        var access = await AdminAccess(school, actor, ct);
-        var (source, inputs) = await PlanningRead(school, id, request.ExpectedRevision, ct);
-        // AC-088: a saved draft has no frozen basis; a proposal is generated only from a submitted snapshot.
-        if (source.Status == RequestStatus.Draft || string.IsNullOrEmpty(source.BasisJson))
-        {
-            throw new ConflictException(FailureReasons.RequestNotSubmitted);
-        }
-        // AC-088: an out-of-date request and a request that already has its proposal are told apart from an unsubmitted one.
-        if (source.Status == RequestStatus.Confirmed)
-        {
-            throw new ConflictException(FailureReasons.RequestConfirmed);
-        }
-
-        if (source.Status is RequestStatus.Stale or RequestStatus.Superseded)
-        {
-            throw new ConflictException(FailureReasons.RequestStale);
-        }
-
-        if (source.Status is RequestStatus.Ready or RequestStatus.Infeasible)
-        {
-            throw new ConflictException(FailureReasons.ProposalAlreadyGenerated);
-        }
-
-        var frozen = Wire.Read<PlanningBasis>(source.BasisJson);
-        var current = await ResolvePlan(inputs, actor, ct);
-        if (frozen.Plan.Version != current.Plan.Version || source.SchoolRevision != access.SchoolRevision)
-        {
-            throw new ConflictException(FailureReasons.SourceStale);
-        }
-
-        IReadOnlyList<RuleVersion> rules;
-        await using (var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct))
-        {
-            await Barrier(access, ct);
-            rules = (await schedulingRuleVersionRepository.ListApplicableAsync(school, ct))
-                .Select(SchedulingRules.Rule)
-                .ToArray();
-        }
-        if (!rules.Select(x => x.Id).Order().SequenceEqual(frozen.CatalogueRuleIds.Order()))
-        {
-            throw new ConflictException(FailureReasons.RuleVersionStale);
-        }
-
-        var allOptions = current
-            .Plan.Demands.SelectMany(d =>
-                d.Options.Select(o =>
-                    SchedulingRules.Session(
-                        Build(
-                            o,
-                            d.Kind,
-                            current.Snapshots[
-                                Array.IndexOf(current.Plan.Demands.SelectMany(x => x.Options).ToArray(), o)
-                            ],
-                            clock.GetUtcNow()
-                        ),
-                        d.Kind == LessonKind.Practical
-                            ? [o.StudentId!.Value]
-                            : current
-                                .Snapshots[Array.IndexOf(current.Plan.Demands.SelectMany(x => x.Options).ToArray(), o)]
-                                .Participants.Select(x => x.StudentId)
-                                .ToArray()
-                    )
-                )
+    // What the owners said at save time concerns the draft only: a submitted request passed their checks again.
+    private static RequestResponse RequestDto(SchedulingRequest x) =>
+        new(
+            x.Id,
+            x.Revision,
+            x.SchoolId,
+            x.Status,
+            Missing(
+                x.Status == RequestStatus.Draft
+                    ? Wire.Read<DraftInputs>(x.InputsJson)
+                    : Wire.Read<DraftInputs>(x.InputsJson) with
+                    {
+                        Issues = null,
+                    }
             )
-            .ToArray();
-        var range = SchedulingRules.AccountingWindow(allOptions, rules);
-        var existing = await authority.ReadAsync(
-            school,
-            allOptions.SelectMany(x => x.StudentIds).Distinct().ToArray(),
-            range.From,
-            range.To,
-            ct,
-            allOptions.Select(x => x.TeacherId).Distinct().ToArray(),
-            allOptions.Where(x => x.VehicleId.HasValue).Select(x => x.VehicleId!.Value).Distinct().ToArray()
         );
-        var selected = ScheduleGenerator.Generate(
-            current.Plan,
-            allOptions,
-            existing,
-            rules,
-            school,
-            inputs.Recurrences ?? [],
-            options,
-            ct
-        );
-        var unmetPreferences = selected is null
-            ? []
-            : ScheduleGenerator.UnmetPreferences(selected, allOptions, existing, rules, school);
-        string[] infeasible = selected is null
-            ?
-            [
-                "HARD_CONSTRAINTS_UNSATISFIED",
-                .. ScheduleGenerator.InfeasibilityReasons(current.Plan, allOptions, existing, rules, school),
-            ]
-            : [];
-        return await Execute(
-            school,
-            operation,
-            "GenerateProposal",
-            id,
-            request,
-            actor,
-            access,
-            async (transaction, now) =>
-            {
-                var row = await Latest(school, id, ct);
-                if (
-                    row.Revision != request.ExpectedRevision
-                    || row.Status != RequestStatus.Submitted
-                    || row.SchoolRevision != access.SchoolRevision
-                )
-                {
-                    throw new ConflictException(FailureReasons.RevisionConflict);
-                }
-
-                var localRules = await schedulingRuleVersionRepository.ListApplicableAsync(school, ct);
-                if (!localRules.Select(x => x.Id).Order().SequenceEqual(frozen.CatalogueRuleIds.Order()))
-                {
-                    throw new ConflictException(FailureReasons.RuleVersionStale);
-                }
-
-                row.GeneratedAt = now;
-                row.Status = selected is null ? RequestStatus.Infeasible : RequestStatus.Ready;
-                var practical = new List<CreateLessonRequest>();
-                var theory = new List<CreateLessonRequest>();
-                var series = new Dictionary<Guid, Guid>();
-                foreach (var recurrence in inputs.Recurrences ?? [])
-                {
-                    var demand = current.Plan.Demands.SingleOrDefault(x => x.DemandId == recurrence.DemandId)
-                        ?? throw new BadRequestException(FailureReasons.UnknownRecurrenceDemand);
-                    var idSeries = Guid.NewGuid();
-                    series.Add(demand.DemandId, idSeries);
-                    candidateLessonRepository.AddSeries(
-                        new RecurringLessonSeries
-                        {
-                            Id = idSeries,
-                            SchoolId = school,
-                            Kind = demand.Kind,
-                            Frequency = recurrence.Frequency,
-                            RecurrenceInterval = recurrence.Interval,
-                            Weekdays = recurrence.Weekdays.Select(x => (short)x).ToArray(),
-                            LocalStartTime = recurrence.LocalStartTime,
-                            DurationMinutes = demand.DurationMinutes,
-                            TimeZone = "Europe/Vilnius",
-                            StartsOn = recurrence.StartsOn,
-                            EndsOn = recurrence.EndsOn,
-                            OccurrenceCount = recurrence.OccurrenceCount,
-                        }
-                    );
-                }
-                foreach (var index in selected ?? [])
-                {
-                    var template = current
-                        .Plan.Demands.SelectMany(d => d.Options.Select(o => (Input: o, Kind: d.Kind)))
-                        .ElementAt(index);
-                    var snapshot = current.Snapshots[index];
-                    await Barrier(snapshot, ct);
-                    var demandId = current.Plan.Demands.First(d => d.Options.Contains(template.Input)).DemandId;
-                    var candidate = new CandidateLesson
-                    {
-                        Id = Guid.NewGuid(),
-                        RequestId = id,
-                        RequestRevision = row.Revision,
-                        Kind = template.Kind,
-                        StudentId = template.Input.StudentId,
-                        EnrollmentId = template.Input.EnrollmentId,
-                        GroupId = template.Input.GroupId,
-                        TeacherId = template.Input.TeacherId,
-                        VehicleId = template.Input.VehicleId,
-                        BranchId = template.Input.BranchId,
-                        StartsAt = template.Input.StartsAt,
-                        EndsAt = template.Input.EndsAt,
-                        CategoryCode = template.Input.Category,
-                        SeriesId =
-                            series.GetValueOrDefault(demandId) is var sourceSeries && sourceSeries != Guid.Empty
-                                ? sourceSeries
-                                : null,
-                    };
-                    candidateLessonRepository.Add(candidate);
-                    if (template.Kind == LessonKind.Theory)
-                    {
-                        foreach (var p in snapshot.Participants)
-                        {
-                            candidateLessonRepository.AddParticipant(
-                                new CandidateLessonParticipant
-                                {
-                                    CandidateLessonId = candidate.Id,
-                                    EnrollmentId = p.EnrollmentId,
-                                    StudentId = p.StudentId,
-                                    MembershipRevision = snapshot.MembershipRevision!.Value,
-                                }
-                            );
-                        }
-                    }
-                    (template.Kind == LessonKind.Practical ? practical : theory).Add(template.Input);
-                }
-                return new ProposalResponse(
-                    id,
-                    row.Revision,
-                    row.Status,
-                    practical,
-                    theory,
-                    infeasible,
-                    unmetPreferences
-                );
-            },
-            ct
-        );
-    }
-
-    public async Task<OperationResponse> ConfirmAsync(
-        Guid school,
-        Guid id,
-        RevisionRequest request,
-        Guid operation,
-        SchedulingActor actor,
-        CancellationToken ct
-    )
-    {
-        var prior = await TrySaved<OperationResponse>(school, operation, "ConfirmSchedule", id, request, actor, ct);
-        if (prior.Found)
-        {
-            return prior.Value!;
-        }
-
-        var access = await AdminAccess(school, actor, ct);
-        var (source, inputs) = await PlanningRead(school, id, request.ExpectedRevision, ct);
-        if (source.Status == RequestStatus.Draft || string.IsNullOrEmpty(source.BasisJson))
-        {
-            throw new ConflictException(FailureReasons.RequestNotSubmitted);
-        }
-
-        if (source.Status is RequestStatus.Stale or RequestStatus.Superseded)
-        {
-            throw new ConflictException(FailureReasons.RequestStale);
-        }
-
-        var frozen = Wire.Read<PlanningBasis>(source.BasisJson);
-        var plan = await owners.PlanAsync(inputs, actor, ct);
-        if (
-            plan.Version != frozen.Plan.Version
-            || !plan.Complete
-            || plan.SchoolId != school
-            || plan.ProgramVersionId != inputs.ProgramVersionId
-        )
-        {
-            throw new ConflictException(FailureReasons.SourceStale);
-        }
-
-        CandidateLesson[] candidates;
-        await using (var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct))
-        {
-            candidates = (await candidateLessonRepository.ListAsync(id, request.ExpectedRevision, ct))
-                .OrderBy(x => x.Id)
-                .ToArray();
-        }
-
-        var snapshots = new List<SchoolSnapshot>();
-        foreach (var c in candidates)
-        {
-            snapshots.Add(
-                await Authorize(
-                    new(
-                        school,
-                        c.BranchId,
-                        c.TeacherId,
-                        c.CategoryCode,
-                        c.StartsAt,
-                        c.EndsAt,
-                        c.EnrollmentId,
-                        c.StudentId,
-                        c.VehicleId,
-                        c.GroupId
-                    ),
-                    c.Kind,
-                    actor,
-                    ct
-                )
-            );
-        }
-
-        return await Execute(
-            school,
-            operation,
-            "ConfirmSchedule",
-            id,
-            request,
-            actor,
-            access,
-            async (transaction, now) =>
-            {
-                var row = await Latest(school, id, ct);
-                if (
-                    row.Revision != request.ExpectedRevision
-                    || row.Status != RequestStatus.Ready
-                    || row.SchoolRevision != access.SchoolRevision
-                    || candidates.Length == 0
-                )
-                {
-                    throw new ConflictException(FailureReasons.ProposalStale);
-                }
-
-                var rules = await schedulingRuleVersionRepository.ListApplicableAsync(school, ct);
-                if (!rules.Select(x => x.Id).Order().SequenceEqual(frozen.CatalogueRuleIds.Order()))
-                {
-                    throw new ConflictException(FailureReasons.RuleVersionStale);
-                }
-
-                var lessons = new List<Lesson>();
-                for (var i = 0; i < candidates.Length; i++)
-                {
-                    var c = candidates[i];
-                    var snapshot = snapshots[i];
-                    await Barrier(snapshot, ct);
-                    if (snapshot.ValidUntil <= clock.GetUtcNow())
-                    {
-                        throw new ServiceUnavailableException(FailureReasons.AuthorizationExpired);
-                    }
-
-                    if (c.Kind == LessonKind.Theory)
-                    {
-                        var participants = await candidateLessonRepository.ListParticipantsAsync(c.Id, ct);
-                        if (
-                            participants.Any(x => x.MembershipRevision != snapshot.MembershipRevision)
-                            || !participants
-                                .Select(x => new Participant(x.EnrollmentId, x.StudentId))
-                                .OrderBy(x => x.StudentId)
-                                .SequenceEqual(snapshot.Participants.OrderBy(x => x.StudentId))
-                        )
-                        {
-                            throw new ConflictException(FailureReasons.RosterChanged);
-                        }
-                    }
-                    var lesson = Build(
-                        new(
-                            school,
-                            c.BranchId,
-                            c.TeacherId,
-                            c.CategoryCode,
-                            c.StartsAt,
-                            c.EndsAt,
-                            c.EnrollmentId,
-                            c.StudentId,
-                            c.VehicleId,
-                            c.GroupId
-                        ),
-                        c.Kind,
-                        snapshot,
-                        now,
-                        c.Id
-                    );
-                    lesson.SeriesId = c.SeriesId;
-                    lessons.Add(lesson);
-                }
-                await Evaluate(
-                    school,
-                    lessons.Select((x, i) => SchedulingRules.Session(x, Students(x, snapshots[i]))).ToArray(),
-                    [],
-                    operation,
-                    ct
-                );
-                for (var i = 0; i < lessons.Count; i++)
-                {
-                    AddLesson(lessons[i], snapshots[i], operation, now);
-                }
-                // Flush the operation and lessons before introducing the confirmed-request FK cycle.
-                await transaction.SaveChangesAsync(ct);
-                row.Status = RequestStatus.Confirmed;
-                row.ConfirmedAt = now;
-                row.ConfirmedOperationId = operation;
-                return new OperationResponse(
-                    operation,
-                    OperationStatus.Committed,
-                    lessons.Select(x => x.Id).ToArray(),
-                    "COMMITTED"
-                );
-            },
-            ct
-        );
-    }
 }

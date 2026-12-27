@@ -34,7 +34,7 @@ public sealed class ForeignRejectionTests
         var f = new TestWorld();
         foreach (var start in starts)
         {
-            await f.Service.CreateAsync(
+            await f.Services.Lessons.CreateAsync(
                 f.Practical(start) with
                 {
                     StudentId = w.Student,
@@ -61,7 +61,7 @@ public sealed class ForeignRejectionTests
             Business.ThrowsBusinessAsync(async () => await act())!.Reason.Code;
         Assert.That(
             await Code(foreign, () =>
-                foreign.Service.CreateAsync(
+                foreign.Services.Lessons.CreateAsync(
                     foreign.Practical(Slot),
                     LessonKind.Practical,
                     Guid.NewGuid(),
@@ -73,7 +73,7 @@ public sealed class ForeignRejectionTests
         );
         Assert.That(
             await Code(overlap, () =>
-                overlap.Service.CreateAsync(
+                overlap.Services.Lessons.CreateAsync(
                     overlap.Practical(Slot),
                     LessonKind.Practical,
                     Guid.NewGuid(),
@@ -85,13 +85,13 @@ public sealed class ForeignRejectionTests
         );
         Assert.That(
             await Code(foreign, () =>
-                foreign.Service.BookingPreviewAsync(foreign.Practical(Slot), foreign.Actor, default)
+                foreign.Services.Previews.BookingPreviewAsync(foreign.Practical(Slot), foreign.Actor, default)
             ),
             Is.EqualTo("RESOURCE_UNAVAILABLE")
         );
         Assert.That(
             await Code(overlap, () =>
-                overlap.Service.BookingPreviewAsync(overlap.Practical(Slot), overlap.Actor, default)
+                overlap.Services.Previews.BookingPreviewAsync(overlap.Practical(Slot), overlap.Actor, default)
             ),
             Is.EqualTo("RESOURCE_UNAVAILABLE")
         );
@@ -99,7 +99,7 @@ public sealed class ForeignRejectionTests
         var own = new TestWorld();
         foreach (var start in new[] { Slot.AddMinutes(-90), Slot.AddMinutes(-45) })
         {
-            await own.Service.CreateAsync(
+            await own.Services.Lessons.CreateAsync(
                 own.Practical(start) with
                 {
                     TeacherId = Guid.NewGuid(),
@@ -114,12 +114,18 @@ public sealed class ForeignRejectionTests
 
         Assert.That(
             await Code(own, () =>
-                own.Service.CreateAsync(own.Practical(Slot), LessonKind.Practical, Guid.NewGuid(), own.Actor, default)
+                own.Services.Lessons.CreateAsync(
+                    own.Practical(Slot),
+                    LessonKind.Practical,
+                    Guid.NewGuid(),
+                    own.Actor,
+                    default
+                )
             ),
             Is.EqualTo("BUSINESS_RULE_REJECTED")
         );
         Assert.That(
-            await Code(own, () => own.Service.BookingPreviewAsync(own.Practical(Slot), own.Actor, default)),
+            await Code(own, () => own.Services.Previews.BookingPreviewAsync(own.Practical(Slot), own.Actor, default)),
             Is.EqualTo("PREVIEW_NOT_AVAILABLE")
         );
     }
@@ -129,13 +135,13 @@ public sealed class ForeignRejectionTests
     {
         var w = new TestWorld();
         var request = w.Practical(Slot.AddHours(4));
-        var before = await w.Service.BookingPreviewAsync(request, w.Actor, default);
+        var before = await w.Services.Previews.BookingPreviewAsync(request, w.Actor, default);
         await Foreign(w, Slot); // same learner, same day and accounting window, no conflict with the previewed slot
         Assert.That(w.Reads, Is.GreaterThan(0));
-        var after = await w.Service.BookingPreviewAsync(request, w.Actor, default);
+        var after = await w.Services.Previews.BookingPreviewAsync(request, w.Actor, default);
         Assert.That(after.SourceRevisions.GetRawText(), Is.EqualTo(before.SourceRevisions.GetRawText()));
         // An own-school change in the same window still changes the basis (staleness detection is retained).
-        await w.Service.CreateAsync(
+        await w.Services.Lessons.CreateAsync(
             w.Practical(Slot.AddHours(2)) with
             {
                 TeacherId = Guid.NewGuid(),
@@ -147,7 +153,7 @@ public sealed class ForeignRejectionTests
             default
         );
         Assert.That(
-            (await w.Service.BookingPreviewAsync(request, w.Actor, default)).SourceRevisions.GetRawText(),
+            (await w.Services.Previews.BookingPreviewAsync(request, w.Actor, default)).SourceRevisions.GetRawText(),
             Is.Not.EqualTo(before.SourceRevisions.GetRawText())
         );
     }

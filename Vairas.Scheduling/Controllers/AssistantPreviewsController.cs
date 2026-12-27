@@ -6,7 +6,7 @@ using Vairas.Scheduling.Integrations;
 namespace Vairas.Scheduling.Controllers;
 
 [Authorize(Policy = "SchedulingEntry")]
-public sealed class AssistantPreviewsController(ISchedulingPreviewService previews, ISchedulingActorFactory actors)
+public sealed class AssistantPreviewsController(ILessonPreviewService previews, ISchedulingActorFactory actors)
     : BaseApiController
 {
     /// <summary>Validate an exact practical booking without reserving or writing facts.</summary>

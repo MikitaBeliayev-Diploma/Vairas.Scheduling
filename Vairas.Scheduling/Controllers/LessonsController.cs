@@ -6,7 +6,12 @@ using Vairas.Scheduling.Integrations;
 namespace Vairas.Scheduling.Controllers;
 
 [Authorize(Policy = "SchedulingEntry")]
-public sealed class LessonsController(ISchedulingService service, ISchedulingActorFactory actors) : BaseApiController
+public sealed class LessonsController(
+    ILessonService lessonService,
+    ISchedulingOperationService operationService,
+    IAvailabilityService availabilityService,
+    ISchedulingActorFactory actors
+) : BaseApiController
 {
     /// <summary>Atomically reserve a practical lesson and all its resources.</summary>
     [HttpPost("api/v1/practical-lessons", Name = "createPracticalLesson")]
@@ -17,7 +22,7 @@ public sealed class LessonsController(ISchedulingService service, ISchedulingAct
         CancellationToken ct
     )
     {
-        var result = await service.CreateAsync(
+        var result = await lessonService.CreateAsync(
             request,
             LessonKind.Practical,
             operation,
@@ -36,7 +41,7 @@ public sealed class LessonsController(ISchedulingService service, ISchedulingAct
         CancellationToken ct
     )
     {
-        var result = await service.CreateAsync(
+        var result = await lessonService.CreateAsync(
             request,
             LessonKind.Theory,
             operation,
@@ -55,7 +60,7 @@ public sealed class LessonsController(ISchedulingService service, ISchedulingAct
         Guid lessonId,
         [FromQuery] Guid schoolId,
         CancellationToken ct
-    ) => Ok(await service.GetAsync(schoolId, lessonId, await actors.CreateAsync(HttpContext, ct), ct));
+    ) => Ok(await lessonService.GetAsync(schoolId, lessonId, await actors.CreateAsync(HttpContext, ct), ct));
 
     /// <summary>Replace the slot atomically; conflicts retain the original allocation.</summary>
     [
@@ -70,7 +75,7 @@ public sealed class LessonsController(ISchedulingService service, ISchedulingAct
         CancellationToken ct
     ) =>
         Ok(
-            await service.RescheduleAsync(
+            await lessonService.RescheduleAsync(
                 schoolId,
                 lessonId,
                 request,
@@ -93,7 +98,7 @@ public sealed class LessonsController(ISchedulingService service, ISchedulingAct
         CancellationToken ct
     ) =>
         Ok(
-            await service.CancelAsync(
+            await lessonService.CancelAsync(
                 schoolId,
                 lessonId,
                 request,
@@ -116,7 +121,7 @@ public sealed class LessonsController(ISchedulingService service, ISchedulingAct
         CancellationToken ct
     ) =>
         Ok(
-            await service.CompleteAsync(
+            await lessonService.CompleteAsync(
                 schoolId,
                 lessonId,
                 request,
@@ -132,7 +137,7 @@ public sealed class LessonsController(ISchedulingService service, ISchedulingAct
         Guid lessonId,
         [FromQuery] Guid schoolId,
         CancellationToken ct
-    ) => Ok(await service.ChangesAsync(schoolId, lessonId, await actors.CreateAsync(HttpContext, ct), ct));
+    ) => Ok(await lessonService.ListChangesAsync(schoolId, lessonId, await actors.CreateAsync(HttpContext, ct), ct));
 
     /// <summary>Correct a completed physical interval with explicit School correction authority and reason.</summary>
     [HttpPatch("api/v1/lessons/{lessonId:guid}/actual-interval", Name = "correctLessonActualInterval")]
@@ -144,7 +149,7 @@ public sealed class LessonsController(ISchedulingService service, ISchedulingAct
         CancellationToken ct
     ) =>
         Ok(
-            await service.CorrectAsync(
+            await lessonService.CorrectAsync(
                 schoolId,
                 lessonId,
                 request,
@@ -167,8 +172,8 @@ public sealed class LessonsController(ISchedulingService service, ISchedulingAct
         var actor = await actors.CreateAsync(HttpContext, ct);
         return scope switch
         {
-            null or "mine" => Ok(await service.MyLessonsAsync(schoolId, from, to, actor, ct)),
-            "school" => Ok(await service.SchoolLessonsAsync(schoolId, from, to, actor, ct)),
+            null or "mine" => Ok(await lessonService.ListMineAsync(schoolId, from, to, actor, ct)),
+            "school" => Ok(await lessonService.ListOfSchoolAsync(schoolId, from, to, actor, ct)),
             _ => throw new BadRequestException(FailureReasons.ValidationFailed),
         };
     }
@@ -180,7 +185,7 @@ public sealed class LessonsController(ISchedulingService service, ISchedulingAct
         DateTimeOffset from,
         DateTimeOffset to,
         CancellationToken ct
-    ) => Ok(await service.SchoolLessonsAsync(schoolId, from, to, await actors.CreateAsync(HttpContext, ct), ct));
+    ) => Ok(await lessonService.ListOfSchoolAsync(schoolId, from, to, await actors.CreateAsync(HttpContext, ct), ct));
 
     /// <summary>Reconcile an ambiguous command using the same operation identity.</summary>
     [HttpGet("api/v1/scheduling-operations/{operationId:guid}", Name = "getSchedulingOperation")]
@@ -188,7 +193,7 @@ public sealed class LessonsController(ISchedulingService service, ISchedulingAct
         Guid operationId,
         Guid schoolId,
         CancellationToken ct
-    ) => Ok(await service.OperationAsync(schoolId, operationId, await actors.CreateAsync(HttpContext, ct), ct));
+    ) => Ok(await operationService.GetAsync(schoolId, operationId, await actors.CreateAsync(HttpContext, ct), ct));
 
     /// <summary>Find bounded provisional slots without exposing foreign calendars.</summary>
     [HttpGet("api/v1/schools/{schoolId:guid}/availability", Name = "findAvailableLessons")]
@@ -213,7 +218,7 @@ public sealed class LessonsController(ISchedulingService service, ISchedulingAct
         }
 
         return Ok(
-            await service.AvailabilityAsync(
+            await availabilityService.GetAsync(
                 new(
                     schoolId,
                     branchId,

@@ -1,59 +1,20 @@
 using System.Text.Json;
 using Vairas.ConfirmedActions;
 
-namespace Vairas.Scheduling.Business;
+namespace Vairas.Scheduling.Business.Services;
 
-public sealed partial class SchedulingService : IConfirmedLessonService
+/// <summary>
+/// Lesson commands the user confirmed in the assistant: running one, and telling what became of it.
+/// </summary>
+public sealed class ConfirmedLessonService(
+    IUnitOfWork unitOfWork,
+    ISchedulingOperationRepository schedulingOperationRepository,
+    ILessonService lessonService,
+    IOwners owners,
+    TimeProvider clock,
+    SchedulingOptions options
+) : IConfirmedLessonService
 {
-    private static CreateLessonRequest BookingInput(LessonAction action)
-    {
-        var request = Wire.Read<CreateLessonRequest>(action.Arguments.GetRawText());
-        return SchedulingRules.LessonReason(request, KindOf(request));
-    }
-
-    private static RescheduleLessonRequest MoveInput(LessonAction action)
-    {
-        var a = action.Arguments;
-        return new(
-            a.GetProperty("expectedVersion").GetInt32(),
-            a.GetProperty("startsAt").GetDateTimeOffset(),
-            a.GetProperty("endsAt").GetDateTimeOffset(),
-            a.GetProperty("reason").GetString()!
-        );
-    }
-
-    private static (string Action, Guid? Target, object Payload) OwnerCommand(LessonAction action) =>
-        action.Binding.Kind == "Booking"
-            ? ("CreateLesson", null, new { request = BookingInput(action), kind = KindOf(BookingInput(action)) })
-            : ("Reschedule", action.Arguments.GetProperty("lessonId").GetGuid(), MoveInput(action));
-
-    /// <summary>
-    /// Builds the preview again under the writing transaction of the command, reading through it, and refuses the
-    /// command when it is no longer the preview the user confirmed.
-    /// </summary>
-    private async Task VerifyConfirmedBasis(LessonAction action, SchedulingActor actor, CancellationToken ct)
-    {
-        var current =
-            action.Binding.Kind == "Booking"
-                ? await BookingPreview(BookingInput(action), actor, true, ct)
-                : await ReschedulingPreview(
-                    action.Binding.SchoolId,
-                    action.Arguments.GetProperty("lessonId").GetGuid(),
-                    MoveInput(action),
-                    actor,
-                    true,
-                    ct
-                );
-        if (
-            current.Kind != action.Binding.Kind
-            || LessonActions.Hash(current.Arguments) != LessonActions.Hash(action.Arguments)
-            || LessonActions.Hash(current.SourceRevisions) != LessonActions.Hash(action.SourceRevisions)
-        )
-        {
-            throw new ConflictException(FailureReasons.PreviewStale);
-        }
-    }
-
     public async Task<LessonActionReceipt> ExecuteConfirmedAsync(
         LessonAction action,
         SchedulingActor actor,
@@ -84,11 +45,17 @@ public sealed partial class SchedulingService : IConfirmedLessonService
         {
             var result =
                 b.Kind == "Booking"
-                    ? await CreateAsync(BookingInput(action), KindOf(BookingInput(action)), b.OperationId, actor, ct)
-                    : await RescheduleAsync(
+                    ? await lessonService.CreateAsync(
+                        LessonActionMappings.ToCreateLessonRequest(action),
+                        LessonMappings.KindOf(LessonActionMappings.ToCreateLessonRequest(action)),
+                        b.OperationId,
+                        actor,
+                        ct
+                    )
+                    : await lessonService.RescheduleAsync(
                         b.SchoolId,
                         action.Arguments.GetProperty("lessonId").GetGuid(),
-                        MoveInput(action),
+                        LessonActionMappings.ToRescheduleLessonRequest(action),
                         b.OperationId,
                         actor,
                         ct
@@ -175,7 +142,7 @@ public sealed partial class SchedulingService : IConfirmedLessonService
                 : new(b.OperationId, "Unknown", Code: "RECONCILIATION_PENDING");
         }
         var now = clock.GetUtcNow();
-        var move = b.Kind == "Rescheduling" ? MoveInput(action) : null;
+        var move = b.Kind == "Rescheduling" ? LessonActionMappings.ToRescheduleLessonRequest(action) : null;
         schedulingOperationRepository.Add(
             new SchedulingOperation
             {
@@ -187,7 +154,8 @@ public sealed partial class SchedulingService : IConfirmedLessonService
                 Fingerprint = fingerprint,
                 TargetLessonId = command.Target,
                 ExpectedLessonRevision = move?.ExpectedVersion,
-                Reason = move?.Reason ?? (b.Kind == "Booking" ? BookingInput(action).Reason : null),
+                Reason = move?.Reason
+                    ?? (b.Kind == "Booking" ? LessonActionMappings.ToCreateLessonRequest(action).Reason : null),
                 UserConfirmedAt = authorization.ConfirmedAt,
                 StartedAt = now,
                 FinishedAt = now,
@@ -200,4 +168,21 @@ public sealed partial class SchedulingService : IConfirmedLessonService
         await transaction.CommitAsync(ct);
         return new(b.OperationId, "Rejected", Code: rejectionCode, HttpStatus: 409);
     }
+
+    private static (string Action, Guid? Target, object Payload) OwnerCommand(LessonAction action) =>
+        action.Binding.Kind == "Booking"
+            ? (
+                "CreateLesson",
+                null,
+                new
+                {
+                    request = LessonActionMappings.ToCreateLessonRequest(action),
+                    kind = LessonMappings.KindOf(LessonActionMappings.ToCreateLessonRequest(action)),
+                }
+            )
+            : (
+                "Reschedule",
+                action.Arguments.GetProperty("lessonId").GetGuid(),
+                LessonActionMappings.ToRescheduleLessonRequest(action)
+            );
 }

@@ -1,4 +1,4 @@
-namespace Vairas.Scheduling.Business;
+namespace Vairas.Scheduling.Business.Services;
 
 public sealed class NotificationSourceService(IUnitOfWork unitOfWork, ILessonRepository lessonRepository)
     : INotificationSourceService

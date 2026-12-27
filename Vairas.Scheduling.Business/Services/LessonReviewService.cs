@@ -1,4 +1,4 @@
-namespace Vairas.Scheduling.Business;
+namespace Vairas.Scheduling.Business.Services;
 
 /// <summary>
 /// UserDeactivated is the only participant change that is not coordinated synchronously with Scheduling: School and

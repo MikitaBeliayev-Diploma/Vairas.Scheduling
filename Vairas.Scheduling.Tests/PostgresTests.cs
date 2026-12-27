@@ -36,7 +36,7 @@ public sealed class PostgresTests
         // Regression: the reservation authority read theory appointments back without their synthetic group, which the
         // rule engine rejects as INVALID_SESSION, so every later booking in the same accounting window failed.
         var w = new TestWorld();
-        var s = pg.Service(w);
+        var s = pg.Services(w);
         var first = DateTimeOffset.Parse("2030-03-12T08:00:00Z");
         AssessmentRequest Theory(DateTimeOffset at) =>
             new(
@@ -50,7 +50,7 @@ public sealed class PostgresTests
                 at.AddMinutes(45),
                 "Repeated assessment"
             );
-        var stored = await s.AssessmentAsync(Theory(first), Guid.NewGuid(), w.Actor, default);
+        var stored = await s.Assessments.CreateAsync(Theory(first), Guid.NewGuid(), w.Actor, default);
         var read = (
             await pg.Reader.ReadAsync(w.School, [w.Student], first.AddDays(-1), first.AddDays(1), default)
         ).Single(x => x.Id == stored.AppointmentId);
@@ -59,12 +59,12 @@ public sealed class PostgresTests
             Is.EqualTo(("Theory", (Guid?)stored.AppointmentId, (Guid?)null, w.Student))
         );
         Assert.That(
-            (await s.AssessmentAsync(Theory(first.AddDays(1)), Guid.NewGuid(), w.Actor, default)).Status,
+            (await s.Assessments.CreateAsync(Theory(first.AddDays(1)), Guid.NewGuid(), w.Actor, default)).Status,
             Is.EqualTo(LessonStatus.Scheduled)
         );
         Assert.That(
             (
-                await s.CreateAsync(
+                await s.Lessons.CreateAsync(
                     w.Practical(first.AddDays(2)),
                     LessonKind.Practical,
                     Guid.NewGuid(),
@@ -81,8 +81,8 @@ public sealed class PostgresTests
     {
         var w = new TestWorld();
         var user = Guid.NewGuid();
-        var lesson = await pg.Service(w)
-            .CreateAsync(
+        var lesson = await pg.Services(w)
+            .Lessons.CreateAsync(
                 w.Practical(DateTimeOffset.Parse("2030-01-15T08:00:00Z")),
                 LessonKind.Practical,
                 Guid.NewGuid(),
@@ -90,7 +90,7 @@ public sealed class PostgresTests
                 default
             );
         w.Profiles = new(user, "Inactive", 2, null, w.Teacher, null);
-        var reviews = pg.Create<LessonReviewService>(w, pg.Reader, w.Clock);
+        var reviews = pg.Create(w, pg.Reader, w.Clock).Reviews;
         var message = new UserDeactivatedEvent(Guid.NewGuid(), user, 2, w.Clock.Now, new string('c', 64));
         Assert.That(
             await reviews.ConsumeUserDeactivatedAsync(message, default),
@@ -177,10 +177,10 @@ public sealed class PostgresTests
     {
         const string reason = "Additional lesson: outstanding parking requirement";
         var w = new TestWorld();
-        var s = pg.Service(w);
+        var s = pg.Services(w);
         var op = Guid.NewGuid();
         var start = DateTimeOffset.Parse("2030-01-16T08:00:00Z");
-        var created = await s.CreateAsync(
+        var created = await s.Lessons.CreateAsync(
             w.Practical(start) with
             {
                 Reason = " " + reason + " ",
@@ -193,7 +193,7 @@ public sealed class PostgresTests
         Assert.That(created.Reason, Is.EqualTo(reason));
         // Exact retry replays the retained receipt from PostgreSQL; changed reason under the same operation is changed intent.
         Assert.That(
-            await s.CreateAsync(
+            await s.Lessons.CreateAsync(
                 w.Practical(start) with
                 {
                     Reason = reason,
@@ -208,7 +208,7 @@ public sealed class PostgresTests
         Assert.That(
             Business
                 .ThrowsBusinessAsync(async () =>
-                    await s.CreateAsync(
+                    await s.Lessons.CreateAsync(
                         w.Practical(start) with
                         {
                             Reason = "Changed",
@@ -225,12 +225,15 @@ public sealed class PostgresTests
         Assert.That(
             Business
                 .ThrowsBusinessAsync(async () =>
-                    await s.CreateAsync(w.Practical(start), LessonKind.Practical, op, w.Actor, default)
+                    await s.Lessons.CreateAsync(w.Practical(start), LessonKind.Practical, op, w.Actor, default)
                 )!
                 .Reason.Code,
             Is.EqualTo("IDEMPOTENCY_KEY_REUSED")
         );
-        Assert.That((await s.GetAsync(w.School, created.LessonId, w.Actor, default)).Reason, Is.EqualTo(reason));
+        Assert.That(
+            (await s.Lessons.GetAsync(w.School, created.LessonId, w.Actor, default)).Reason,
+            Is.EqualTo(reason)
+        );
         Assert.That(
             await PostgresFixture.Scalar(
                 pg.Owner,
@@ -247,7 +250,7 @@ public sealed class PostgresTests
         Assert.That(
             Business
                 .ThrowsBusinessAsync(async () =>
-                    await s.CreateAsync(
+                    await s.Lessons.CreateAsync(
                         w.Practical(start) with
                         {
                             Reason = reason,
@@ -285,7 +288,7 @@ public sealed class PostgresTests
             await PostgresFixture.Sql(pg.Owner, $"UPDATE lesson SET reason=' padded' WHERE id='{created.LessonId}'")
         );
         // AC-024: an additional theory lesson carries its reason as well.
-        var theory = await s.CreateAsync(
+        var theory = await s.Lessons.CreateAsync(
             w.Theory(start.AddHours(3)) with
             {
                 Reason = "Repeat of the road signs topic",
@@ -306,14 +309,14 @@ public sealed class PostgresTests
     {
         var first = new TestWorld();
         var second = new TestWorld();
-        var a = pg.Service(first);
-        var b = pg.Service(second);
+        var a = pg.Services(first);
+        var b = pg.Services(second);
         var input = second.Practical() with { StudentId = first.Student };
-        async Task<bool> Attempt(SchedulingService service, CreateLessonRequest request, TestWorld w)
+        async Task<bool> Attempt(SchedulingServices service, CreateLessonRequest request, TestWorld w)
         {
             try
             {
-                await service.CreateAsync(request, LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
+                await service.Lessons.CreateAsync(request, LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
                 return true;
             }
             catch (ConflictException)
@@ -350,7 +353,9 @@ public sealed class PostgresTests
         var values = await Task.WhenAll(
             Enumerable
                 .Range(0, 6)
-                .Select(_ => pg.Service(w).CreateAsync(w.Practical(), LessonKind.Practical, op, w.Actor, default))
+                .Select(_ =>
+                    pg.Services(w).Lessons.CreateAsync(w.Practical(), LessonKind.Practical, op, w.Actor, default)
+                )
         );
         Assert.That(values.Select(x => x.LessonId).Distinct().Count(), Is.EqualTo(1));
         await using var db = pg.OwnerDb();
@@ -362,9 +367,9 @@ public sealed class PostgresTests
     public async Task Completed_source_correction_is_atomic_with_old_actuals_and_outbox()
     {
         var w = new TestWorld();
-        var s = pg.Service(w);
-        var lesson = await s.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
-        await s.CompleteAsync(
+        var s = pg.Services(w);
+        var lesson = await s.Lessons.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
+        await s.Lessons.CompleteAsync(
             w.School,
             lesson.LessonId,
             new(1, lesson.StartsAt, lesson.EndsAt),
@@ -372,7 +377,7 @@ public sealed class PostgresTests
             w.Actor,
             default
         );
-        var result = await s.CorrectAsync(
+        var result = await s.Lessons.CorrectAsync(
             w.School,
             lesson.LessonId,
             new(2, lesson.StartsAt.AddMinutes(1), lesson.EndsAt.AddMinutes(1), "Verified correction"),
@@ -380,7 +385,7 @@ public sealed class PostgresTests
             w.Actor,
             default
         );
-        var source = await s.TrainingSourceAsync(w.School, lesson.LessonId, default);
+        var source = await s.Lessons.GetTrainingSourceAsync(w.School, lesson.LessonId, default);
         Assert.That(source.LessonRevision, Is.EqualTo(3));
         Assert.That(source.ActualStart, Is.EqualTo(result.ActualStart));
         await using var db = pg.OwnerDb();
@@ -399,14 +404,14 @@ public sealed class PostgresTests
     public async Task Failed_batch_confirmation_creates_no_partial_lessons_or_claims()
     {
         var w = new TestWorld();
-        var s = pg.Service(w);
-        var d = await s.DraftAsync(null, w.Inputs, Guid.NewGuid(), w.Actor, default);
-        await s.SubmitAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default);
-        var p = await s.GenerateAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default);
+        var s = pg.Services(w);
+        var d = await s.Requests.DraftAsync(null, w.Inputs, Guid.NewGuid(), w.Actor, default);
+        await s.Requests.SubmitAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default);
+        var p = await s.Requests.GenerateAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default);
         var chosen = p.Lessons.Single();
         var competitor = new TestWorld();
-        await pg.Service(competitor)
-            .CreateAsync(
+        await pg.Services(competitor)
+            .Lessons.CreateAsync(
                 competitor.Practical(chosen.StartsAt) with
                 {
                     StudentId = w.Student,
@@ -417,7 +422,7 @@ public sealed class PostgresTests
                 default
             );
         Business.ThrowsBusinessAsync(async () =>
-            await s.ConfirmAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
+            await s.Requests.ConfirmAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
         );
         await using var db = pg.OwnerDb();
         Assert.That(await db.Set<Lesson>().CountAsync(x => x.SchoolId == w.School), Is.Zero);
@@ -428,8 +433,8 @@ public sealed class PostgresTests
     public async Task Roster_prepare_protects_new_student_before_finalize_and_recovers_after_lost_ack()
     {
         var w = new TestWorld();
-        var s = pg.Service(w);
-        var lesson = await s.CreateAsync(
+        var s = pg.Services(w);
+        var lesson = await s.Lessons.CreateAsync(
             w.Theory(w.Clock.Now.AddDays(1)),
             LessonKind.Theory,
             Guid.NewGuid(),
@@ -451,13 +456,13 @@ public sealed class PostgresTests
             null,
             [new(lesson.LessonId, 1, 2, [p])]
         );
-        var gate = pg.Gates(w);
-        await gate.PrepareAsync(r, default);
-        Assert.That((await gate.PrepareAsync(r, default)).Status, Is.EqualTo("Prepared"));
-        w.Decision = new(w.School, r.OperationId, 1, 2, GateService.Hash(r), true, "LocalApplied");
-        await gate.TransitionAsync(w.School, r.OperationId, "commit", default);
+        var gate = pg.Services(w);
+        await gate.Transitions.PrepareAsync(r, default);
+        Assert.That((await gate.Transitions.PrepareAsync(r, default)).Status, Is.EqualTo("Prepared"));
+        w.Decision = new(w.School, r.OperationId, 1, 2, Wire.Hash(r), true, "LocalApplied");
+        await gate.Transitions.TransitionAsync(w.School, r.OperationId, "commit", default);
         Assert.That(
-            (await gate.TransitionAsync(w.School, r.OperationId, "commit", default)).Status,
+            (await gate.Transitions.TransitionAsync(w.School, r.OperationId, "commit", default)).Status,
             Is.EqualTo("Committed")
         );
         await using var db = pg.OwnerDb();
@@ -471,7 +476,7 @@ public sealed class PostgresTests
     public async Task Outbox_leases_are_exclusive_and_wrong_acknowledgement_cannot_publish()
     {
         var w = new TestWorld();
-        await pg.Service(w).CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
+        await pg.Services(w).Lessons.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
         await PostgresFixture.Sql(
             pg.Owner,
             "UPDATE outbox_message SET available_at='2040-01-01T00:00:00Z' WHERE published_at IS NULL"
@@ -501,7 +506,7 @@ public sealed class PostgresTests
     public async Task Outbox_failure_backs_off_and_expired_lease_is_recoverable()
     {
         var w = new TestWorld();
-        await pg.Service(w).CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
+        await pg.Services(w).Lessons.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
         await PostgresFixture.Sql(
             pg.Owner,
             "UPDATE outbox_message SET available_at='2040-01-01T00:00:00Z' WHERE published_at IS NULL"

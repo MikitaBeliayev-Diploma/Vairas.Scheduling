@@ -53,10 +53,11 @@ internal sealed class TestDatabase
         SetUpOutboxMessageRepository();
     }
 
-    /// <summary>Builds a service on these doubles; whatever else it needs is passed in.</summary>
-    public TService Create<TService>(params object[] dependencies)
+    /// <summary>Builds the services on these doubles; whatever else they need is passed in.</summary>
+    public SchedulingServices Create(params object[] dependencies)
     {
         var services = new ServiceCollection();
+        services.AddBusiness();
         services.AddSingleton(unitOfWork.Object);
         services.AddSingleton(lessonRepository.Object);
         services.AddSingleton(assessmentAppointmentRepository.Object);
@@ -72,7 +73,7 @@ internal sealed class TestDatabase
         services.AddSingleton(integrationInboxRepository.Object);
         services.AddSingleton(outboxMessageRepository.Object);
         AddDependencies(services, dependencies);
-        return ActivatorUtilities.CreateInstance<TService>(services.BuildServiceProvider());
+        return new SchedulingServices(services.BuildServiceProvider().CreateScope().ServiceProvider);
     }
 
     /// <summary>

@@ -1,10 +1,10 @@
-namespace Vairas.Scheduling.Business;
+namespace Vairas.Scheduling.Business.Services;
 
-public sealed class LearningSchedulingReads(
+public sealed class LearningIntegrationService(
     IUnitOfWork unitOfWork,
     ILessonRepository lessonRepository,
     IAssessmentAppointmentRepository assessmentAppointmentRepository
-) : ILearningSchedulingReads
+) : ILearningIntegrationService
 {
     public async Task<LearningAllocationsResponse> AllocationsAsync(
         LearningAllocationsRequest request,

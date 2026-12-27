@@ -5,7 +5,7 @@ using Vairas.Scheduling.Business;
 namespace Vairas.Scheduling.Controllers;
 
 [Route("internal/v1/learning"), Authorize(Policy = "scheduling.source.read")]
-public sealed class LearningIntegrationController(ILearningSchedulingReads reads) : BaseApiController
+public sealed class LearningIntegrationController(ILearningIntegrationService reads) : BaseApiController
 {
     /// <summary>Return existing curriculum allocations without treating planned time as learning credit.</summary>
     [HttpPost("allocations", Name = "getLearningAllocations")]

@@ -15,16 +15,29 @@ public sealed class ClockRegressionTests
     public async Task A_release_after_the_clock_stepped_back_is_not_recorded_before_the_claim(string command)
     {
         var w = new TestWorld();
-        var service = w.Service;
-        var lesson = await service.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
+        var service = w.Services;
+        var lesson = await service.Lessons.CreateAsync(
+            w.Practical(),
+            LessonKind.Practical,
+            Guid.NewGuid(),
+            w.Actor,
+            default
+        );
         w.Clock.Now = w.Clock.Now.AddSeconds(-2);
         if (command == "cancel")
         {
-            await service.CancelAsync(w.School, lesson.LessonId, new(1, "Cancelled"), Guid.NewGuid(), w.Actor, default);
+            await service.Lessons.CancelAsync(
+                w.School,
+                lesson.LessonId,
+                new(1, "Cancelled"),
+                Guid.NewGuid(),
+                w.Actor,
+                default
+            );
         }
         else
         {
-            await service.RescheduleAsync(
+            await service.Lessons.RescheduleAsync(
                 w.School,
                 lesson.LessonId,
                 new(1, lesson.StartsAt.AddHours(2), lesson.EndsAt.AddHours(2), "Moved"),
@@ -51,16 +64,22 @@ public sealed class LessonHistoryTests
     public async Task A_moved_and_cancelled_lesson_shows_what_it_was_before_each_change()
     {
         var w = new TestWorld();
-        var service = w.Service;
-        var lesson = await service.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
+        var service = w.Services;
+        var lesson = await service.Lessons.CreateAsync(
+            w.Practical(),
+            LessonKind.Practical,
+            Guid.NewGuid(),
+            w.Actor,
+            default
+        );
         Assert.That(w.LastAllocating, Is.True, "a booking is a new allocation: an identity hold applies to it");
-        Assert.That(await service.ChangesAsync(w.School, lesson.LessonId, w.Actor, default), Is.Empty);
+        Assert.That(await service.Lessons.ListChangesAsync(w.School, lesson.LessonId, w.Actor, default), Is.Empty);
         // Reading as a participant asks School without the allocation flag, so an identity hold does not hide an existing lesson.
         w.Admin = false;
-        await service.GetAsync(w.School, lesson.LessonId, w.Actor, default);
+        await service.Lessons.GetAsync(w.School, lesson.LessonId, w.Actor, default);
         Assert.That(w.LastAllocating, Is.False);
         w.Admin = true;
-        await service.RescheduleAsync(
+        await service.Lessons.RescheduleAsync(
             w.School,
             lesson.LessonId,
             new(1, lesson.StartsAt.AddHours(2), lesson.EndsAt.AddHours(2), "Moved"),
@@ -68,8 +87,15 @@ public sealed class LessonHistoryTests
             w.Actor,
             default
         );
-        await service.CancelAsync(w.School, lesson.LessonId, new(2, "Cancelled"), Guid.NewGuid(), w.Actor, default);
-        var history = await service.ChangesAsync(w.School, lesson.LessonId, w.Actor, default);
+        await service.Lessons.CancelAsync(
+            w.School,
+            lesson.LessonId,
+            new(2, "Cancelled"),
+            Guid.NewGuid(),
+            w.Actor,
+            default
+        );
+        var history = await service.Lessons.ListChangesAsync(w.School, lesson.LessonId, w.Actor, default);
         Assert.That(history.Select(x => x.Revision), Is.Ordered.Ascending);
         Assert.That(history, Has.Count.EqualTo(2));
         Assert.That(history[0].PreviousStartsAt, Is.EqualTo(lesson.StartsAt));

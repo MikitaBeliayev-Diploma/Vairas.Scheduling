@@ -1,4 +1,4 @@
-namespace Vairas.Scheduling.Business;
+namespace Vairas.Scheduling.Business.Interfaces;
 
 public interface INotificationSourceService
 {

@@ -6,7 +6,12 @@ using Vairas.Scheduling.Integrations;
 namespace Vairas.Scheduling.Controllers;
 
 [Authorize(Policy = "SchedulingEntry")]
-public sealed class PlanningController(ISchedulingService service, ISchedulingActorFactory actors) : BaseApiController
+public sealed class PlanningController(
+    ISchedulingRequestService requestService,
+    ISchedulingRuleService ruleService,
+    IAssessmentAppointmentService assessmentAppointmentService,
+    ISchedulingActorFactory actors
+) : BaseApiController
 {
     /// <summary>List the latest authorized school scheduling requests without browser identifier tracking.</summary>
     [HttpGet("api/v1/scheduling-requests", Name = "listSchedulingRequests")]
@@ -15,7 +20,7 @@ public sealed class PlanningController(ISchedulingService service, ISchedulingAc
         CancellationToken ct,
         int offset = 0,
         int limit = 20
-    ) => Ok(await service.RequestsAsync(schoolId, offset, limit, await actors.CreateAsync(HttpContext, ct), ct));
+    ) => Ok(await requestService.ListAsync(schoolId, offset, limit, await actors.CreateAsync(HttpContext, ct), ct));
 
     /// <summary>Read an existing generated proposal without rerunning the solver.</summary>
     [HttpGet("api/v1/scheduling-requests/{requestId:guid}/proposals/{revision:int}", Name = "getScheduleProposal")]
@@ -24,7 +29,16 @@ public sealed class PlanningController(ISchedulingService service, ISchedulingAc
         Guid requestId,
         int revision,
         CancellationToken ct
-    ) => Ok(await service.ProposalAsync(schoolId, requestId, revision, await actors.CreateAsync(HttpContext, ct), ct));
+    ) =>
+        Ok(
+            await requestService.GetProposalAsync(
+                schoolId,
+                requestId,
+                revision,
+                await actors.CreateAsync(HttpContext, ct),
+                ct
+            )
+        );
 
     /// <summary>Save an incomplete school-scoped draft without proposing or reserving lessons.</summary>
     [HttpPost("api/v1/scheduling-requests", Name = "createSchedulingDraft")]
@@ -35,7 +49,13 @@ public sealed class PlanningController(ISchedulingService service, ISchedulingAc
         CancellationToken ct
     )
     {
-        var value = await service.DraftAsync(null, request, operation, await actors.CreateAsync(HttpContext, ct), ct);
+        var value = await requestService.DraftAsync(
+            null,
+            request,
+            operation,
+            await actors.CreateAsync(HttpContext, ct),
+            ct
+        );
         return Created($"/api/v1/scheduling-requests/{value.RequestId}?schoolId={value.SchoolId}", value);
     }
 
@@ -46,17 +66,26 @@ public sealed class PlanningController(ISchedulingService service, ISchedulingAc
         DraftInputs request,
         [FromHeader(Name = "Idempotency-Key")] Guid operation,
         CancellationToken ct
-    ) => Ok(await service.DraftAsync(requestId, request, operation, await actors.CreateAsync(HttpContext, ct), ct));
+    ) =>
+        Ok(
+            await requestService.DraftAsync(
+                requestId,
+                request,
+                operation,
+                await actors.CreateAsync(HttpContext, ct),
+                ct
+            )
+        );
 
     /// <summary>Read the latest authorized revision with safe missing-input categories.</summary>
     [HttpGet("api/v1/scheduling-requests/{requestId:guid}", Name = "getSchedulingRequest")]
     public async Task<ActionResult<RequestResponse>> Get(Guid requestId, Guid schoolId, CancellationToken ct) =>
-        Ok(await service.RequestAsync(schoolId, requestId, await actors.CreateAsync(HttpContext, ct), ct));
+        Ok(await requestService.GetAsync(schoolId, requestId, await actors.CreateAsync(HttpContext, ct), ct));
 
     /// <summary>Read the persisted inputs of the latest authorized request revision without making it editable.</summary>
     [HttpGet("api/v1/scheduling-requests/{requestId:guid}/inputs", Name = "getSchedulingRequestInputs")]
     public async Task<ActionResult<DraftInputs>> Inputs(Guid requestId, Guid schoolId, CancellationToken ct) =>
-        Ok(await service.RequestInputsAsync(schoolId, requestId, await actors.CreateAsync(HttpContext, ct), ct));
+        Ok(await requestService.GetInputsAsync(schoolId, requestId, await actors.CreateAsync(HttpContext, ct), ct));
 
     /// <summary>Validate authoritative inputs and freeze the exact request revision.</summary>
     [HttpPost("api/v1/scheduling-requests/{requestId:guid}/submissions", Name = "submitSchedulingRequest")]
@@ -68,7 +97,7 @@ public sealed class PlanningController(ISchedulingService service, ISchedulingAc
         CancellationToken ct
     ) =>
         Ok(
-            await service.SubmitAsync(
+            await requestService.SubmitAsync(
                 schoolId,
                 requestId,
                 request,
@@ -88,7 +117,7 @@ public sealed class PlanningController(ISchedulingService service, ISchedulingAc
         CancellationToken ct
     ) =>
         Ok(
-            await service.GenerateAsync(
+            await requestService.GenerateAsync(
                 schoolId,
                 requestId,
                 request,
@@ -108,7 +137,7 @@ public sealed class PlanningController(ISchedulingService service, ISchedulingAc
         CancellationToken ct
     ) =>
         Ok(
-            await service.ConfirmAsync(
+            await requestService.ConfirmAsync(
                 schoolId,
                 requestId,
                 request,
@@ -133,7 +162,7 @@ public sealed class PlanningController(ISchedulingService service, ISchedulingAc
             throw new BadRequestException(FailureReasons.ValidationFailed);
         }
 
-        var value = await service.PublishRuleAsync(request, operation, await actors.CreateAsync(HttpContext, ct), ct);
+        var value = await ruleService.PublishAsync(request, operation, await actors.CreateAsync(HttpContext, ct), ct);
         return Created($"/api/v1/schools/{schoolId}/scheduling-rule-versions/{value.RuleVersionId}", value);
     }
 
@@ -147,7 +176,7 @@ public sealed class PlanningController(ISchedulingService service, ISchedulingAc
         int limit = 100
     ) =>
         Ok(
-            await service.RuleVersionsAsync(
+            await ruleService.ListVersionsAsync(
                 schoolId,
                 ruleId,
                 effectiveOnly,
@@ -166,7 +195,7 @@ public sealed class PlanningController(ISchedulingService service, ISchedulingAc
         Guid schoolId,
         Guid ruleVersionId,
         CancellationToken ct
-    ) => Ok(await service.RuleAsync(schoolId, ruleVersionId, await actors.CreateAsync(HttpContext, ct), ct));
+    ) => Ok(await ruleService.GetAsync(schoolId, ruleVersionId, await actors.CreateAsync(HttpContext, ct), ct));
 
     /// <summary>Schedule an appointment from current authoritative assessment/readiness evidence.</summary>
     [HttpPost("api/v1/assessment-appointments", Name = "scheduleAssessmentAppointment")]
@@ -177,7 +206,12 @@ public sealed class PlanningController(ISchedulingService service, ISchedulingAc
         CancellationToken ct
     )
     {
-        var value = await service.AssessmentAsync(request, operation, await actors.CreateAsync(HttpContext, ct), ct);
+        var value = await assessmentAppointmentService.CreateAsync(
+            request,
+            operation,
+            await actors.CreateAsync(HttpContext, ct),
+            ct
+        );
         return Created($"/api/v1/assessment-appointments/{value.AppointmentId}?schoolId={value.SchoolId}", value);
     }
 
@@ -189,7 +223,7 @@ public sealed class PlanningController(ISchedulingService service, ISchedulingAc
         CancellationToken ct
     ) =>
         Ok(
-            await service.AssessmentAppointmentsAsync(
+            await assessmentAppointmentService.ListAsync(
                 schoolId,
                 enrollmentId,
                 await actors.CreateAsync(HttpContext, ct),
@@ -203,7 +237,15 @@ public sealed class PlanningController(ISchedulingService service, ISchedulingAc
         Guid appointmentId,
         Guid schoolId,
         CancellationToken ct
-    ) => Ok(await service.GetAssessmentAsync(schoolId, appointmentId, await actors.CreateAsync(HttpContext, ct), ct));
+    ) =>
+        Ok(
+            await assessmentAppointmentService.GetAsync(
+                schoolId,
+                appointmentId,
+                await actors.CreateAsync(HttpContext, ct),
+                ct
+            )
+        );
 
     /// <summary>Cancel an appointment without changing Learning readiness or results.</summary>
     [HttpPost("api/v1/assessment-appointments/{appointmentId:guid}/cancellation", Name = "cancelAssessmentAppointment")]
@@ -215,7 +257,7 @@ public sealed class PlanningController(ISchedulingService service, ISchedulingAc
         CancellationToken ct
     ) =>
         Ok(
-            await service.CancelAssessmentAsync(
+            await assessmentAppointmentService.CancelAsync(
                 schoolId,
                 appointmentId,
                 request,

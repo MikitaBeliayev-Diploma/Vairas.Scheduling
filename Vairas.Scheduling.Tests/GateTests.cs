@@ -17,21 +17,24 @@ public sealed class GateTests
             "Maintenance",
             "RejectIfFutureBookings"
         );
-        var blocked = await w.Gates.BlockAsync(request, "vehicle-management", default);
+        var blocked = await w.Services.Blocks.BlockAsync(request, "vehicle-management", default);
         Assert.That(blocked.Status, Is.EqualTo("Active"));
         Assert.That(
-            await w.Gates.BlockAsync(request, "vehicle-management", default),
+            await w.Services.Blocks.BlockAsync(request, "vehicle-management", default),
             Is.EqualTo(blocked with { Replayed = true })
         );
-        Assert.That(await w.Gates.BlockOutcomeAsync(w.School, request.OperationId, default), Is.EqualTo(blocked));
+        Assert.That(
+            await w.Services.Blocks.GetOutcomeAsync(w.School, request.OperationId, default),
+            Is.EqualTo(blocked)
+        );
         Business.ThrowsBusinessAsync(async () =>
-            await w.Gates.BlockAsync(request with { Reason = "Deactivation" }, "vehicle-management", default)
+            await w.Services.Blocks.BlockAsync(request with { Reason = "Deactivation" }, "vehicle-management", default)
         );
         var release = new ReleaseBlockRequest(w.School, request.OperationId, Guid.NewGuid(), "Reactivated");
-        var done = await w.Gates.ReleaseAsync(blocked.BlockId!.Value, release, "vehicle-management", default);
+        var done = await w.Services.Blocks.ReleaseAsync(blocked.BlockId!.Value, release, "vehicle-management", default);
         Assert.That(done.Status, Is.EqualTo("Released"));
         Assert.That(
-            await w.Gates.ReleaseAsync(blocked.BlockId.Value, release, "vehicle-management", default),
+            await w.Services.Blocks.ReleaseAsync(blocked.BlockId.Value, release, "vehicle-management", default),
             Is.EqualTo(done with { Replayed = true })
         );
     }
@@ -41,15 +44,15 @@ public sealed class GateTests
     {
         // The lesson ended, then the vehicle was deactivated before the teacher recorded the fact.
         var w = new TestWorld();
-        var s = w.Service;
-        var x = await s.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
-        var blocked = await w.Gates.BlockAsync(
+        var s = w.Services;
+        var x = await s.Lessons.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
+        var blocked = await w.Services.Blocks.BlockAsync(
             new(w.School, Guid.NewGuid(), w.Vehicle, "Deactivation", "RejectIfFutureBookings"),
             "vehicle-management",
             default
         );
         Assert.That(blocked.Status, Is.EqualTo("Active"));
-        var completed = await s.CompleteAsync(
+        var completed = await s.Lessons.CompleteAsync(
             w.School,
             x.LessonId,
             new(1, x.StartsAt, x.EndsAt),
@@ -58,7 +61,7 @@ public sealed class GateTests
             default
         );
         Assert.That(completed.Status, Is.EqualTo(LessonStatus.Completed));
-        var corrected = await s.CorrectAsync(
+        var corrected = await s.Lessons.CorrectAsync(
             w.School,
             x.LessonId,
             new(2, x.StartsAt.AddMinutes(1), x.EndsAt.AddMinutes(1), "Verified evidence"),
@@ -69,7 +72,7 @@ public sealed class GateTests
         Assert.That(corrected.Version, Is.EqualTo(3));
         // The block still refuses every new reservation of the vehicle.
         var error = Business.ThrowsBusinessAsync(async () =>
-            await s.CreateAsync(
+            await s.Lessons.CreateAsync(
                 w.Practical(DateTimeOffset.Parse("2030-01-14T08:00:00Z")),
                 LessonKind.Practical,
                 Guid.NewGuid(),
@@ -84,7 +87,7 @@ public sealed class GateTests
     public async Task Future_booking_rejects_block_under_stable_original_outcome()
     {
         var w = new TestWorld();
-        await w.Service.CreateAsync(
+        await w.Services.Lessons.CreateAsync(
             w.Practical(w.Clock.Now.AddDays(1)),
             LessonKind.Practical,
             Guid.NewGuid(),
@@ -98,10 +101,10 @@ public sealed class GateTests
             "Maintenance",
             "RejectIfFutureBookings"
         );
-        var result = await w.Gates.BlockAsync(request, "vehicle-management", default);
+        var result = await w.Services.Blocks.BlockAsync(request, "vehicle-management", default);
         Assert.That(result.ErrorCode, Is.EqualTo("FUTURE_LESSONS_EXIST"));
         Assert.That(
-            await w.Gates.BlockAsync(request, "vehicle-management", default),
+            await w.Services.Blocks.BlockAsync(request, "vehicle-management", default),
             Is.EqualTo(result with { Replayed = true })
         );
         Assert.That(w.Store.Rows.OfType<VehicleBlock>(), Is.Empty);
@@ -113,7 +116,7 @@ public sealed class GateTests
         // AC-087: an enrollment's trusted person binding is never silently replaced or merged; a roster that names a different
         // person for an existing enrollment is refused and the booked participant and reservation stay as they were.
         var w = new TestWorld();
-        var lesson = await w.Service.CreateAsync(
+        var lesson = await w.Services.Lessons.CreateAsync(
             w.Theory(w.Clock.Now.AddDays(1)),
             LessonKind.Theory,
             Guid.NewGuid(),
@@ -136,10 +139,10 @@ public sealed class GateTests
             null,
             [new(lesson.LessonId, 1, 2, [impostor])]
         );
-        Assert.That((await w.Gates.PrepareAsync(request, default)).Status, Is.EqualTo("Prepared"));
-        w.Decision = new(w.School, op, 1, 2, GateService.Hash(request), true, "LocalApplied");
+        Assert.That((await w.Services.Transitions.PrepareAsync(request, default)).Status, Is.EqualTo("Prepared"));
+        w.Decision = new(w.School, op, 1, 2, Wire.Hash(request), true, "LocalApplied");
         var error = Business.ThrowsBusinessAsync(async () =>
-            await w.Gates.TransitionAsync(w.School, op, "commit", default)
+            await w.Services.Transitions.TransitionAsync(w.School, op, "commit", default)
         );
         Assert.That(error.Reason.Code, Is.EqualTo("IDENTITY_CHANGED"));
         Assert.That(error.HttpStatus(), Is.EqualTo(409));
@@ -154,7 +157,7 @@ public sealed class GateTests
     public async Task Roster_addition_protects_both_bases_until_authoritative_School_commit()
     {
         var w = new TestWorld();
-        var lesson = await w.Service.CreateAsync(
+        var lesson = await w.Services.Lessons.CreateAsync(
             w.Theory(w.Clock.Now.AddDays(1)),
             LessonKind.Theory,
             Guid.NewGuid(),
@@ -177,15 +180,18 @@ public sealed class GateTests
             null,
             [new(lesson.LessonId, 1, 2, [replacement])]
         );
-        Assert.That((await w.Gates.PrepareAsync(request, default)).Status, Is.EqualTo("Prepared"));
-        Assert.That((await w.Gates.TransitionOutcomeAsync(w.School, op, default)).Status, Is.EqualTo("Prepared"));
+        Assert.That((await w.Services.Transitions.PrepareAsync(request, default)).Status, Is.EqualTo("Prepared"));
+        Assert.That(
+            (await w.Services.Transitions.GetOutcomeAsync(w.School, op, default)).Status,
+            Is.EqualTo("Prepared")
+        );
         Assert.That(
             w.Store.Rows.OfType<ReservationClaim>()
                 .Count(x => x.ResourceKind == "Student" && x.Status == ReservationStatus.Active),
             Is.EqualTo(2)
         );
         Business.ThrowsBusinessAsync(async () =>
-            await w.Service.CreateAsync(
+            await w.Services.Lessons.CreateAsync(
                 w.Practical(w.Clock.Now.AddDays(2)),
                 LessonKind.Practical,
                 Guid.NewGuid(),
@@ -193,10 +199,13 @@ public sealed class GateTests
                 default
             )
         );
-        w.Decision = new(w.School, op, 1, 2, GateService.Hash(request), true, "LocalApplied");
-        var completed = await w.Gates.TransitionAsync(w.School, op, "commit", default);
+        w.Decision = new(w.School, op, 1, 2, Wire.Hash(request), true, "LocalApplied");
+        var completed = await w.Services.Transitions.TransitionAsync(w.School, op, "commit", default);
         Assert.That(completed.Status, Is.EqualTo("Committed"));
-        Assert.That((await w.Gates.TransitionAsync(w.School, op, "commit", default)).Status, Is.EqualTo("Committed"));
+        Assert.That(
+            (await w.Services.Transitions.TransitionAsync(w.School, op, "commit", default)).Status,
+            Is.EqualTo("Committed")
+        );
         Assert.That(
             w.Store.Rows.OfType<LessonParticipant>().Single(x => x.IsActive).StudentId,
             Is.EqualTo(replacement.StudentId)
@@ -228,14 +237,14 @@ public sealed class GateTests
             null,
             []
         );
-        await w.Gates.PrepareAsync(request, default);
+        await w.Services.Transitions.PrepareAsync(request, default);
         Business.ThrowsBusinessAsync(async () =>
-            await w.Gates.TransitionAsync(w.School, request.OperationId, "abort", default)
+            await w.Services.Transitions.TransitionAsync(w.School, request.OperationId, "abort", default)
         );
         Assert.That(w.Store.Rows.OfType<SchoolBarrier>().Single().PendingOperationId, Is.EqualTo(request.OperationId));
-        w.Decision = new(w.School, request.OperationId, 1, 2, GateService.Hash(request), false, "Aborted");
+        w.Decision = new(w.School, request.OperationId, 1, 2, Wire.Hash(request), false, "Aborted");
         Assert.That(
-            (await w.Gates.TransitionAsync(w.School, request.OperationId, "abort", default)).Status,
+            (await w.Services.Transitions.TransitionAsync(w.School, request.OperationId, "abort", default)).Status,
             Is.EqualTo("Aborted")
         );
         Assert.That(w.Store.Rows.OfType<SchoolBarrier>().Single().RevisionFloor, Is.EqualTo(1));
@@ -259,12 +268,12 @@ public sealed class GateTests
             null,
             []
         );
-        w.Decision = new(w.School, r.OperationId, 1, 2, GateService.Hash(r), false, "Aborted");
+        w.Decision = new(w.School, r.OperationId, 1, 2, Wire.Hash(r), false, "Aborted");
         Assert.That(
-            (await w.Gates.TransitionAsync(w.School, r.OperationId, "abort", default)).Status,
+            (await w.Services.Transitions.TransitionAsync(w.School, r.OperationId, "abort", default)).Status,
             Is.EqualTo("Aborted")
         );
-        Assert.That((await w.Gates.PrepareAsync(r, default)).Status, Is.EqualTo("Aborted"));
+        Assert.That((await w.Services.Transitions.PrepareAsync(r, default)).Status, Is.EqualTo("Aborted"));
         Assert.That(w.Store.Rows.OfType<SchoolBarrier>(), Is.Empty);
     }
 
@@ -272,7 +281,7 @@ public sealed class GateTests
     public async Task Future_allocations_block_eligibility_reduction()
     {
         var w = new TestWorld();
-        await w.Service.CreateAsync(
+        await w.Services.Lessons.CreateAsync(
             w.Practical(w.Clock.Now.AddDays(1)),
             LessonKind.Practical,
             Guid.NewGuid(),
@@ -280,7 +289,7 @@ public sealed class GateTests
             default
         );
         Assert.That(
-            (await w.Gates.ImpactsAsync(w.School, "School", w.School, w.Clock.Now, default)).Count,
+            (await w.Services.Transitions.ListImpactsAsync(w.School, "School", w.School, w.Clock.Now, default)).Count,
             Is.EqualTo(1)
         );
         var transition = new SchoolTransitionRequest(
@@ -297,7 +306,7 @@ public sealed class GateTests
             null,
             []
         );
-        Business.ThrowsBusinessAsync(async () => await w.Gates.PrepareAsync(transition, default));
+        Business.ThrowsBusinessAsync(async () => await w.Services.Transitions.PrepareAsync(transition, default));
         Assert.That(w.Store.Rows.OfType<SchoolBarrier>(), Is.Empty);
     }
 
@@ -306,19 +315,19 @@ public sealed class GateTests
     {
         var w = new TestWorld();
         w.PlanComplete = false;
-        var d = await w.Service.DraftAsync(null, w.Inputs, Guid.NewGuid(), w.Actor, default);
+        var d = await w.Services.Requests.DraftAsync(null, w.Inputs, Guid.NewGuid(), w.Actor, default);
         Business.ThrowsBusinessAsync(async () =>
-            await w.Service.SubmitAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
+            await w.Services.Requests.SubmitAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
         );
         w.PlanComplete = true;
-        await w.Service.SubmitAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default);
+        await w.Services.Requests.SubmitAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default);
         w.PlanVersion = "2";
         Business.ThrowsBusinessAsync(async () =>
-            await w.Service.GenerateAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
+            await w.Services.Requests.GenerateAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
         );
         w.PlanOverride = new(w.School, w.Programme, "1", true, []);
         Business.ThrowsBusinessAsync(async () =>
-            await w.Service.SubmitAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
+            await w.Services.Requests.SubmitAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
         );
     }
 

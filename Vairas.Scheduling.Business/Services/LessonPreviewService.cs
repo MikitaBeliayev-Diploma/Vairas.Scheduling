@@ -1,26 +1,29 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Vairas.ConfirmedActions;
 
-namespace Vairas.Scheduling.Business;
+namespace Vairas.Scheduling.Business.Services;
 
-public sealed partial class SchedulingService : ISchedulingPreviewService
+/// <summary>
+/// What booking or moving a lesson would do, shown to the user of the assistant before they confirm it.
+/// </summary>
+public sealed class LessonPreviewService(
+    IUnitOfWork unitOfWork,
+    ILessonRepository lessonRepository,
+    ISchedulingRuleVersionRepository schedulingRuleVersionRepository,
+    IVehicleBlockRepository vehicleBlockRepository,
+    ISchedulingAccessService accessService,
+    ILessonPlacementService placementService,
+    IOwners owners,
+    IReservationAuthority authority,
+    TimeProvider clock
+) : ILessonPreviewService
 {
-    /// <summary>A practical lesson names one learner and a vehicle; a theory lesson names the group instead (US-019 covers both).</summary>
-    private static LessonKind KindOf(CreateLessonRequest request) =>
-        request.GroupId is null ? LessonKind.Practical : LessonKind.Theory;
-
     public Task<LessonPreviewResponse> BookingPreviewAsync(
         CreateLessonRequest request,
         SchedulingActor actor,
         CancellationToken ct
     ) => BookingPreview(request, actor, false, ct);
-
-    private Task<LessonPreviewResponse> BookingPreview(
-        CreateLessonRequest request,
-        SchedulingActor actor,
-        bool insideTransaction,
-        CancellationToken ct
-    ) => PreviewAsync(SchedulingRules.LessonReason(request, KindOf(request)), null, null, actor, ct, insideTransaction);
 
     public Task<LessonPreviewResponse> ReschedulingPreviewAsync(
         Guid school,
@@ -29,6 +32,48 @@ public sealed partial class SchedulingService : ISchedulingPreviewService
         SchedulingActor actor,
         CancellationToken ct
     ) => ReschedulingPreview(school, lesson, request, actor, false, ct);
+
+    /// <summary>
+    /// Builds the preview again under the writing transaction of the command, reading through it, and refuses the
+    /// command when it is no longer the preview the user confirmed.
+    /// </summary>
+    public async Task VerifyConfirmedAsync(LessonAction action, SchedulingActor actor, CancellationToken ct)
+    {
+        var current =
+            action.Binding.Kind == "Booking"
+                ? await BookingPreview(LessonActionMappings.ToCreateLessonRequest(action), actor, true, ct)
+                : await ReschedulingPreview(
+                    action.Binding.SchoolId,
+                    action.Arguments.GetProperty("lessonId").GetGuid(),
+                    LessonActionMappings.ToRescheduleLessonRequest(action),
+                    actor,
+                    true,
+                    ct
+                );
+        if (
+            current.Kind != action.Binding.Kind
+            || LessonActions.Hash(current.Arguments) != LessonActions.Hash(action.Arguments)
+            || LessonActions.Hash(current.SourceRevisions) != LessonActions.Hash(action.SourceRevisions)
+        )
+        {
+            throw new ConflictException(FailureReasons.PreviewStale);
+        }
+    }
+
+    private Task<LessonPreviewResponse> BookingPreview(
+        CreateLessonRequest request,
+        SchedulingActor actor,
+        bool insideTransaction,
+        CancellationToken ct
+    ) =>
+        PreviewAsync(
+            SchedulingRules.LessonReason(request, LessonMappings.KindOf(request)),
+            null,
+            null,
+            actor,
+            ct,
+            insideTransaction
+        );
 
     private async Task<LessonPreviewResponse> ReschedulingPreview(
         Guid school,
@@ -41,7 +86,7 @@ public sealed partial class SchedulingService : ISchedulingPreviewService
     {
         SchedulingRules.Revision(request.ExpectedVersion);
         SchedulingRules.Reason(request.Reason);
-        var original = await Read(school, lesson, ct, actor, insideTransaction);
+        var original = await placementService.ReadAsync(school, lesson, ct, actor, insideTransaction);
         if (original.Status != LessonStatus.Scheduled || original.Revision != request.ExpectedVersion)
         {
             throw new ConflictException(FailureReasons.RevisionConflict);
@@ -70,8 +115,8 @@ public sealed partial class SchedulingService : ISchedulingPreviewService
         bool insideTransaction = false
     )
     {
-        var kind = KindOf(input);
-        var snapshot = await Authorize(input, kind, actor, ct, false);
+        var kind = LessonMappings.KindOf(input);
+        var snapshot = await accessService.AuthorizeLessonAsync(input, kind, actor, ct, false);
         if (!snapshot.Administrator)
         {
             throw new ForbiddenException(FailureReasons.AccessDenied);
@@ -100,8 +145,11 @@ public sealed partial class SchedulingService : ISchedulingPreviewService
                 throw new ConflictException(FailureReasons.ResourceUnavailable);
             }
         }
-        await using var transaction = await ReadingTransaction(input.SchoolId, insideTransaction, ct);
-        await Barrier(snapshot, ct);
+        // A command that already runs in its writing transaction reads through it: only one is open at a time.
+        await using var transaction = insideTransaction
+            ? null
+            : await unitOfWork.BeginTransactionAsync(input.SchoolId, false, ct);
+        await accessService.RequireNoBarrierAsync(snapshot, ct);
         if (original is not null)
         {
             var current = await lessonRepository.FindAsync(input.SchoolId, original.Id, ct)
@@ -115,8 +163,8 @@ public sealed partial class SchedulingService : ISchedulingPreviewService
             .OrderBy(r => r.Id)
             .Select(SchedulingRules.Rule)
             .ToArray();
-        var lesson = Build(input, kind, snapshot, clock.GetUtcNow());
-        var proposed = SchedulingRules.Session(lesson, Students(lesson, snapshot));
+        var lesson = LessonMappings.ToLesson(input, kind, snapshot, clock.GetUtcNow());
+        var proposed = SchedulingRules.Session(lesson, LessonMappings.StudentIds(lesson, snapshot));
         var range = SchedulingRules.AccountingWindow([proposed], rules);
         var rows = await authority.ReadAsync(
             input.SchoolId,

@@ -10,8 +10,8 @@ public sealed class RuleEvidenceTests
     public async Task Operation_evidence_excludes_rule_versions_for_an_unrelated_learner()
     {
         var w = new TestWorld();
-        var s = w.Service;
-        var rule = await s.PublishRuleAsync(
+        var s = w.Services;
+        var rule = await s.Rules.PublishAsync(
             new(
                 w.School,
                 RuleCodes.SchoolMaxLessonsPerDay,
@@ -28,9 +28,9 @@ public sealed class RuleEvidenceTests
             w.Actor,
             default
         );
-        Assert.That((await s.RuleAsync(w.School, rule.RuleVersionId, w.Actor, default)).Revision, Is.EqualTo(1));
+        Assert.That((await s.Rules.GetAsync(w.School, rule.RuleVersionId, w.Actor, default)).Revision, Is.EqualTo(1));
         var operation = Guid.NewGuid();
-        await s.CreateAsync(w.Practical(), LessonKind.Practical, operation, w.Actor, default);
+        await s.Lessons.CreateAsync(w.Practical(), LessonKind.Practical, operation, w.Actor, default);
         var evidence = w.Store.Rows.OfType<SchedulingOperationRule>().Where(x => x.OperationId == operation).ToArray();
         Assert.That(evidence.Any(x => x.RuleVersionId == rule.RuleVersionId), Is.False);
         Assert.That(evidence.Length, Is.EqualTo(RuleCodes.MandatoryLegal.Count));

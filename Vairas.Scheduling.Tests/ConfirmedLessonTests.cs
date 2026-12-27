@@ -30,13 +30,8 @@ public sealed class ConfirmedLessonTests
         await pg.DisposeAsync();
     }
 
-    private SchedulingService Service(TestWorld w, ConfirmedOwners owners) =>
-        pg.Create<SchedulingService>(
-            owners,
-            pg.Reader,
-            w.Clock,
-            new SchedulingOptions { ConfirmedLessonActionsEnabled = true }
-        );
+    private SchedulingServices Service(TestWorld w, ConfirmedOwners owners) =>
+        pg.Create(owners, pg.Reader, w.Clock, new SchedulingOptions { ConfirmedLessonActionsEnabled = true });
 
     private static LessonAction Action(LessonPreviewResponse preview, TestWorld w)
     {
@@ -70,7 +65,7 @@ public sealed class ConfirmedLessonTests
         var w = new TestWorld();
         var service = Service(w, new(w));
         var input = w.Theory(DateTimeOffset.Parse("2030-02-04T09:00:00Z"));
-        var preview = await service.BookingPreviewAsync(input, w.Actor, default);
+        var preview = await service.Previews.BookingPreviewAsync(input, w.Actor, default);
         Assert.That(preview.Kind, Is.EqualTo("Booking"));
         Assert.That(preview.Display.GetProperty("lessonKind").GetString(), Is.EqualTo("Theory"));
         Assert.That(preview.Arguments.GetProperty("groupId").GetGuid(), Is.EqualTo(w.Group));
@@ -78,23 +73,26 @@ public sealed class ConfirmedLessonTests
         // A theory preview does not depend on vehicle eligibility at all.
         w.VehicleEligible = false;
         Assert.That(
-            (await service.BookingPreviewAsync(input, w.Actor, default))
+            (await service.Previews.BookingPreviewAsync(input, w.Actor, default))
                 .SourceRevisions.GetProperty("basis")
                 .GetString(),
             Is.EqualTo(preview.SourceRevisions.GetProperty("basis").GetString())
         );
         var booking = Action(preview, w);
-        var created = await service.ExecuteConfirmedAsync(booking, Actor(w, booking), default);
+        var created = await service.Confirmed.ExecuteConfirmedAsync(booking, Actor(w, booking), default);
         Assert.That(created.Status, Is.EqualTo("Committed"));
         Assert.That(created.HttpStatus, Is.EqualTo(201));
-        Assert.That(await service.ExecuteConfirmedAsync(booking, Actor(w, booking), default), Is.EqualTo(created));
+        Assert.That(
+            await service.Confirmed.ExecuteConfirmedAsync(booking, Actor(w, booking), default),
+            Is.EqualTo(created)
+        );
         var request = new RescheduleLessonRequest(
             1,
             input.StartsAt.AddHours(2),
             input.EndsAt.AddHours(2),
             "Agreed with the group"
         );
-        var movePreview = await service.ReschedulingPreviewAsync(
+        var movePreview = await service.Previews.ReschedulingPreviewAsync(
             w.School,
             created.LessonId!.Value,
             request,
@@ -103,7 +101,7 @@ public sealed class ConfirmedLessonTests
         );
         Assert.That(movePreview.Arguments.GetProperty("groupId").GetGuid(), Is.EqualTo(w.Group));
         var move = Action(movePreview, w);
-        var moved = await service.ExecuteConfirmedAsync(move, Actor(w, move), default);
+        var moved = await service.Confirmed.ExecuteConfirmedAsync(move, Actor(w, move), default);
         Assert.That(moved.Status, Is.EqualTo("Committed"));
         Assert.That(moved.Version, Is.EqualTo(2));
         await using var db = pg.OwnerDb();
@@ -124,12 +122,16 @@ public sealed class ConfirmedLessonTests
         );
         // Mixing the two shapes is refused: a group lesson cannot also name a vehicle.
         Business.ThrowsBusinessAsync(async () =>
-            await service.BookingPreviewAsync(input with { VehicleId = w.Vehicle }, w.Actor, default)
+            await service.Previews.BookingPreviewAsync(input with { VehicleId = w.Vehicle }, w.Actor, default)
         );
         // A non-administrator cannot preview a theory lesson either.
         w.Admin = false;
         Business.ThrowsBusinessAsync(async () =>
-            await service.BookingPreviewAsync(w.Theory(DateTimeOffset.Parse("2030-02-05T09:00:00Z")), w.Actor, default)
+            await service.Previews.BookingPreviewAsync(
+                w.Theory(DateTimeOffset.Parse("2030-02-05T09:00:00Z")),
+                w.Actor,
+                default
+            )
         );
     }
 
@@ -138,11 +140,14 @@ public sealed class ConfirmedLessonTests
     {
         var w = new TestWorld();
         var service = Service(w, new(w));
-        var booking = Action(await service.BookingPreviewAsync(w.Practical(), w.Actor, default), w);
-        var created = await service.ExecuteConfirmedAsync(booking, Actor(w, booking), default);
+        var booking = Action(await service.Previews.BookingPreviewAsync(w.Practical(), w.Actor, default), w);
+        var created = await service.Confirmed.ExecuteConfirmedAsync(booking, Actor(w, booking), default);
         Assert.That(created.Status, Is.EqualTo("Committed"));
         Assert.That(created.HttpStatus, Is.EqualTo(201));
-        Assert.That(await service.ExecuteConfirmedAsync(booking, Actor(w, booking), default), Is.EqualTo(created));
+        Assert.That(
+            await service.Confirmed.ExecuteConfirmedAsync(booking, Actor(w, booking), default),
+            Is.EqualTo(created)
+        );
         var request = new RescheduleLessonRequest(
             1,
             w.Practical().StartsAt.AddHours(3),
@@ -150,14 +155,20 @@ public sealed class ConfirmedLessonTests
             "Точное согласие на перенос"
         );
         var move = Action(
-            await service.ReschedulingPreviewAsync(w.School, created.LessonId!.Value, request, w.Actor, default),
+            await service.Previews.ReschedulingPreviewAsync(
+                w.School,
+                created.LessonId!.Value,
+                request,
+                w.Actor,
+                default
+            ),
             w
         );
-        var moved = await service.ExecuteConfirmedAsync(move, Actor(w, move), default);
+        var moved = await service.Confirmed.ExecuteConfirmedAsync(move, Actor(w, move), default);
         Assert.That(moved.Status, Is.EqualTo("Committed"));
         Assert.That(moved.Version, Is.EqualTo(2));
-        Assert.That(await service.ExecuteConfirmedAsync(move, Actor(w, move), default), Is.EqualTo(moved));
-        Assert.That(await service.ResolveConfirmedAsync(move, default), Is.EqualTo(moved));
+        Assert.That(await service.Confirmed.ExecuteConfirmedAsync(move, Actor(w, move), default), Is.EqualTo(moved));
+        Assert.That(await service.Confirmed.ResolveConfirmedAsync(move, default), Is.EqualTo(moved));
         await using var db = pg.OwnerDb();
         Assert.That(await db.Set<Lesson>().CountAsync(l => l.SchoolId == w.School), Is.EqualTo(1));
         Assert.That(
@@ -181,7 +192,7 @@ public sealed class ConfirmedLessonTests
         var w = new TestWorld();
         var service = Service(w, new(w));
         var booking = Action(
-            await service.BookingPreviewAsync(
+            await service.Previews.BookingPreviewAsync(
                 w.Practical() with
                 {
                     Reason = " Repeated assessment preparation ",
@@ -192,11 +203,11 @@ public sealed class ConfirmedLessonTests
             w
         );
         Assert.That(booking.Arguments.GetProperty("reason").GetString(), Is.EqualTo("Repeated assessment preparation"));
-        var created = await service.ExecuteConfirmedAsync(booking, Actor(w, booking), default);
+        var created = await service.Confirmed.ExecuteConfirmedAsync(booking, Actor(w, booking), default);
         Assert.That(created.Status, Is.EqualTo("Committed"));
-        Assert.That(await service.ResolveConfirmedAsync(booking, default), Is.EqualTo(created));
+        Assert.That(await service.Confirmed.ResolveConfirmedAsync(booking, default), Is.EqualTo(created));
         Assert.That(
-            (await service.GetAsync(w.School, created.LessonId!.Value, w.Actor, default)).Reason,
+            (await service.Lessons.GetAsync(w.School, created.LessonId!.Value, w.Actor, default)).Reason,
             Is.EqualTo("Repeated assessment preparation")
         );
     }
@@ -206,11 +217,14 @@ public sealed class ConfirmedLessonTests
     {
         var w = new TestWorld();
         var service = Service(w, new(w));
-        var action = Action(await service.BookingPreviewAsync(w.Practical(), w.Actor, default), w);
-        var fenced = await service.ResolveConfirmedAsync(action, default);
+        var action = Action(await service.Previews.BookingPreviewAsync(w.Practical(), w.Actor, default), w);
+        var fenced = await service.Confirmed.ResolveConfirmedAsync(action, default);
         Assert.That(fenced.Status, Is.EqualTo("Rejected"));
         Assert.That(fenced.Code, Is.EqualTo("NOT_EXECUTED"));
-        Assert.That(await service.ExecuteConfirmedAsync(action, Actor(w, action), default), Is.EqualTo(fenced));
+        Assert.That(
+            await service.Confirmed.ExecuteConfirmedAsync(action, Actor(w, action), default),
+            Is.EqualTo(fenced)
+        );
         await using var db = pg.OwnerDb();
         Assert.That(await db.Set<Lesson>().CountAsync(l => l.SchoolId == w.School), Is.Zero);
     }
@@ -224,7 +238,7 @@ public sealed class ConfirmedLessonTests
         var w = new TestWorld();
         var owners = new ConfirmedOwners(w);
         var service = Service(w, owners);
-        var action = Action(await service.BookingPreviewAsync(w.Practical(), w.Actor, default), w);
+        var action = Action(await service.Previews.BookingPreviewAsync(w.Practical(), w.Actor, default), w);
         switch (variant)
         {
             case "role":
@@ -243,13 +257,13 @@ public sealed class ConfirmedLessonTests
         if (variant == "confirmation")
         {
             Business.ThrowsBusinessAsync(async () =>
-                await service.ExecuteConfirmedAsync(action, Actor(w, action), default)
+                await service.Confirmed.ExecuteConfirmedAsync(action, Actor(w, action), default)
             );
         }
         else
         {
             Assert.That(
-                (await service.ExecuteConfirmedAsync(action, Actor(w, action), default)).Status,
+                (await service.Confirmed.ExecuteConfirmedAsync(action, Actor(w, action), default)).Status,
                 Is.EqualTo("Rejected")
             );
         }
@@ -263,7 +277,13 @@ public sealed class ConfirmedLessonTests
     {
         var w = new TestWorld();
         var service = Service(w, new(w));
-        var created = await service.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
+        var created = await service.Lessons.CreateAsync(
+            w.Practical(),
+            LessonKind.Practical,
+            Guid.NewGuid(),
+            w.Actor,
+            default
+        );
         var request = new RescheduleLessonRequest(
             1,
             created.StartsAt.AddHours(3),
@@ -271,10 +291,10 @@ public sealed class ConfirmedLessonTests
             "Preview move"
         );
         var action = Action(
-            await service.ReschedulingPreviewAsync(w.School, created.LessonId, request, w.Actor, default),
+            await service.Previews.ReschedulingPreviewAsync(w.School, created.LessonId, request, w.Actor, default),
             w
         );
-        var native = await service.RescheduleAsync(
+        var native = await service.Lessons.RescheduleAsync(
             w.School,
             created.LessonId,
             request with
@@ -286,10 +306,10 @@ public sealed class ConfirmedLessonTests
             w.Actor,
             default
         );
-        var receipt = await service.ExecuteConfirmedAsync(action, Actor(w, action), default);
+        var receipt = await service.Confirmed.ExecuteConfirmedAsync(action, Actor(w, action), default);
         Assert.That(receipt.Status, Is.EqualTo("Rejected"));
         Assert.That(
-            (await service.GetAsync(w.School, created.LessonId, w.Actor, default)).StartsAt,
+            (await service.Lessons.GetAsync(w.School, created.LessonId, w.Actor, default)).StartsAt,
             Is.EqualTo(native.StartsAt)
         );
     }
@@ -301,9 +321,9 @@ public sealed class ConfirmedLessonTests
         // Two requests arrive at the same time, each with a service and a database context of its own.
         var owners = new ConfirmedOwners(w);
         var service = Service(w, owners);
-        var action = Action(await service.BookingPreviewAsync(w.Practical(), w.Actor, default), w);
-        var execution = service.ExecuteConfirmedAsync(action, Actor(w, action), default);
-        var recovery = Service(w, owners).ResolveConfirmedAsync(action, default);
+        var action = Action(await service.Previews.BookingPreviewAsync(w.Practical(), w.Actor, default), w);
+        var execution = service.Confirmed.ExecuteConfirmedAsync(action, Actor(w, action), default);
+        var recovery = Service(w, owners).Confirmed.ResolveConfirmedAsync(action, default);
         var results = await Task.WhenAll(execution, recovery);
         Assert.That(results[0], Is.EqualTo(results[1]));
         await using var db = pg.OwnerDb();

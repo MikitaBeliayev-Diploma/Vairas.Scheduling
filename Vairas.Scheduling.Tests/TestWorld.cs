@@ -44,8 +44,7 @@ internal sealed class TestWorld : IOwners, IReservationAuthority, ISchoolTransit
         SeedRules();
     }
 
-    public SchedulingService Service => Store.Create<SchedulingService>(this, Clock, new SchedulingOptions());
-    public GateService Gates => Store.Create<GateService>(this, Clock);
+    public SchedulingServices Services => Store.Create(this, Clock, new SchedulingOptions());
 
     public CreateLessonRequest Practical(DateTimeOffset? start = null) =>
         new(
@@ -249,7 +248,7 @@ internal sealed class TestWorld : IOwners, IReservationAuthority, ISchoolTransit
     public Task<UserRoleProfiles> UserProfilesAsync(Guid user, CancellationToken ct) =>
         Task.FromResult(Profiles ?? throw new NotFoundException(FailureReasons.NotFound));
 
-    public LessonReviewService Reviews => Store.Create<LessonReviewService>(this, Clock);
+    public ILessonReviewService Reviews => Services.Reviews;
 
     public Task RequireOwnershipAsync(Guid school, Guid vehicle, CancellationToken ct) => Task.CompletedTask;
 

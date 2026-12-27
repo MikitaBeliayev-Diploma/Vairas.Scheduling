@@ -59,14 +59,14 @@ public sealed class SideChannelTimingTests
     public async Task Foreign_and_own_learner_conflicts_have_equivalent_latency_on_PostgreSQL()
     {
         var w = new TestWorld();
-        var s = pg.Service(w);
+        var s = pg.Services(w);
         var other = new TestWorld();
         // Different ISO weeks, so each accounting window holds exactly one occupied session and identical rule work.
         var foreignSlot = DateTimeOffset.Parse("2030-02-05T08:00:00Z");
         var ownSlot = DateTimeOffset.Parse("2030-02-19T08:00:00Z");
         var freeSlot = DateTimeOffset.Parse("2030-03-05T08:00:00Z");
-        await pg.Service(other)
-            .CreateAsync(
+        await pg.Services(other)
+            .Lessons.CreateAsync(
                 other.Practical(foreignSlot) with
                 {
                     StudentId = w.Student,
@@ -76,7 +76,7 @@ public sealed class SideChannelTimingTests
                 other.Actor,
                 default
             );
-        await s.CreateAsync(
+        await s.Lessons.CreateAsync(
             w.Practical(ownSlot) with
             {
                 TeacherId = Guid.NewGuid(),
@@ -92,7 +92,7 @@ public sealed class SideChannelTimingTests
         {
             try
             {
-                await s.CreateAsync(w.Practical(slot), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
+                await s.Lessons.CreateAsync(w.Practical(slot), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
             }
             catch (VairasBaseException e) when (e.Reason.Code == "RESOURCE_UNAVAILABLE")
             {
@@ -102,7 +102,7 @@ public sealed class SideChannelTimingTests
         }
         async Task Query(DateTimeOffset slot, int expected)
         {
-            var result = await s.AvailabilityAsync(w.Practical(slot), slot, slot.AddMinutes(45), w.Actor, default);
+            var result = await s.Availability.GetAsync(w.Practical(slot), slot, slot.AddMinutes(45), w.Actor, default);
             if (result.Slots.Count != expected)
             {
                 Assert.Fail("Unexpected availability result.");

@@ -120,23 +120,21 @@ internal sealed class PostgresFixture : IAsyncDisposable
     public ReservationAuthority Reader => new(Authority);
 
     /// <summary>
-    /// Builds a service on the real repositories with a database context of its own, as one request of the service
-    /// has it. Whatever else it needs is passed in.
+    /// Builds the services on the real repositories with a database context of their own, as one request of the
+    /// application has them. Whatever else they need is passed in.
     /// </summary>
-    public TService Create<TService>(params object[] dependencies)
+    public SchedulingServices Create(params object[] dependencies)
     {
         var services = new ServiceCollection();
+        services.AddBusiness();
         services.AddPersistence(_ => Runtime);
         TestDatabase.AddDependencies(services, dependencies);
         var provider = services.BuildServiceProvider();
         providers.Add(provider);
-        return ActivatorUtilities.CreateInstance<TService>(provider);
+        return new SchedulingServices(provider.CreateScope().ServiceProvider);
     }
 
-    public SchedulingService Service(TestWorld w) =>
-        Create<SchedulingService>(w, Reader, w.Clock, new SchedulingOptions());
-
-    public GateService Gates(TestWorld w) => Create<GateService>(w, Reader, w.Clock);
+    public SchedulingServices Services(TestWorld w) => Create(w, Reader, w.Clock, new SchedulingOptions());
 
     public static async Task Sql(string connection, string sql)
     {

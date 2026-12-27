@@ -44,8 +44,14 @@ internal sealed class SideChannelHost : WebApplicationFactory<SchedulingProgram>
         );
         builder.ConfigureTestServices(services =>
         {
-            services.AddScoped<ISchedulingService>(_ => World.Service);
-            services.AddScoped<ISchedulingPreviewService>(_ => World.Service);
+            services.AddScoped(_ => World.Services);
+            services.AddScoped(provider => provider.GetRequiredService<SchedulingServices>().Lessons);
+            services.AddScoped(provider => provider.GetRequiredService<SchedulingServices>().Operations);
+            services.AddScoped(provider => provider.GetRequiredService<SchedulingServices>().Requests);
+            services.AddScoped(provider => provider.GetRequiredService<SchedulingServices>().Rules);
+            services.AddScoped(provider => provider.GetRequiredService<SchedulingServices>().Assessments);
+            services.AddScoped(provider => provider.GetRequiredService<SchedulingServices>().Availability);
+            services.AddScoped(provider => provider.GetRequiredService<SchedulingServices>().Previews);
             services.AddScoped<ISchedulingActorFactory>(_ => new ClaimActors(this));
             services.AddSingleton<ILoggerProvider>(Audit);
             services.PostConfigure<JwtBearerOptions>("User", o =>

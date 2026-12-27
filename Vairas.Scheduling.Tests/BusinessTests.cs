@@ -10,17 +10,23 @@ public sealed class BusinessTests
     public async Task Practical_lifecycle_retains_history_claims_outbox_and_exact_retry()
     {
         var w = new TestWorld();
-        var service = w.Service;
+        var service = w.Services;
         var operation = Guid.NewGuid();
-        var lesson = await service.CreateAsync(w.Practical(), LessonKind.Practical, operation, w.Actor, default);
+        var lesson = await service.Lessons.CreateAsync(
+            w.Practical(),
+            LessonKind.Practical,
+            operation,
+            w.Actor,
+            default
+        );
         Assert.That(
-            await service.CreateAsync(w.Practical(), LessonKind.Practical, operation, w.Actor, default),
+            await service.Lessons.CreateAsync(w.Practical(), LessonKind.Practical, operation, w.Actor, default),
             Is.EqualTo(lesson)
         );
         Assert.That(w.Store.Rows.OfType<Lesson>().Count(), Is.EqualTo(1));
         Assert.That(w.Store.Rows.OfType<ReservationClaim>().Count(), Is.EqualTo(3));
         var error = Business.ThrowsBusinessAsync(async () =>
-            await service.CreateAsync(
+            await service.Lessons.CreateAsync(
                 w.Practical() with
                 {
                     EndsAt = w.Practical().EndsAt.AddMinutes(45),
@@ -32,9 +38,9 @@ public sealed class BusinessTests
             )
         );
         Assert.That(error!.Reason.Code, Is.EqualTo("IDEMPOTENCY_KEY_REUSED"));
-        var get = await service.GetAsync(w.School, lesson.LessonId, w.Actor, default);
+        var get = await service.Lessons.GetAsync(w.School, lesson.LessonId, w.Actor, default);
         Assert.That(get, Is.EqualTo(lesson));
-        var moved = await service.RescheduleAsync(
+        var moved = await service.Lessons.RescheduleAsync(
             w.School,
             lesson.LessonId,
             new(1, lesson.StartsAt.AddHours(2), lesson.EndsAt.AddHours(2), "Moved"),
@@ -43,7 +49,7 @@ public sealed class BusinessTests
             default
         );
         Assert.That(moved.Version, Is.EqualTo(2));
-        var canceled = await service.CancelAsync(
+        var canceled = await service.Lessons.CancelAsync(
             w.School,
             lesson.LessonId,
             new(2, "Cancelled"),
@@ -59,7 +65,7 @@ public sealed class BusinessTests
             Is.EqualTo(new[] { "LessonScheduled", "LessonRescheduled", "LessonCancelled" })
         );
         Assert.That(
-            (await service.OperationAsync(w.School, operation, w.Actor, default)).Status,
+            (await service.Operations.GetAsync(w.School, operation, w.Actor, default)).Status,
             Is.EqualTo(OperationStatus.Committed)
         );
     }
@@ -68,9 +74,9 @@ public sealed class BusinessTests
     public async Task Rejected_reschedule_preserves_original_and_records_stable_rejection()
     {
         var w = new TestWorld();
-        var s = w.Service;
-        var first = await s.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
-        var second = await s.CreateAsync(
+        var s = w.Services;
+        var first = await s.Lessons.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
+        var second = await s.Lessons.CreateAsync(
             w.Practical(first.StartsAt.AddHours(2)),
             LessonKind.Practical,
             Guid.NewGuid(),
@@ -80,18 +86,18 @@ public sealed class BusinessTests
         var op = Guid.NewGuid();
         var change = new RescheduleLessonRequest(1, first.StartsAt, first.EndsAt, "conflict");
         Business.ThrowsBusinessAsync(async () =>
-            await s.RescheduleAsync(w.School, second.LessonId, change, op, w.Actor, default)
+            await s.Lessons.RescheduleAsync(w.School, second.LessonId, change, op, w.Actor, default)
         );
         Business.ThrowsBusinessAsync(async () =>
-            await s.RescheduleAsync(w.School, second.LessonId, change, op, w.Actor, default)
+            await s.Lessons.RescheduleAsync(w.School, second.LessonId, change, op, w.Actor, default)
         );
         Assert.That(
-            (await s.GetAsync(w.School, second.LessonId, w.Actor, default)).StartsAt,
+            (await s.Lessons.GetAsync(w.School, second.LessonId, w.Actor, default)).StartsAt,
             Is.EqualTo(second.StartsAt)
         );
         Assert.That(w.Store.Rows.OfType<LessonChange>(), Is.Empty);
         Assert.That(
-            (await s.OperationAsync(w.School, op, w.Actor, default)).Status,
+            (await s.Operations.GetAsync(w.School, op, w.Actor, default)).Status,
             Is.EqualTo(OperationStatus.Rejected)
         );
     }
@@ -101,7 +107,7 @@ public sealed class BusinessTests
     {
         // US-025 / AC-070: school rules are limited to school-only codes and are evaluated in addition to the locked legal layer.
         var w = new TestWorld();
-        var s = w.Service;
+        var s = w.Services;
         var legal = w
             .Store.Rows.OfType<SchedulingRuleVersion>()
             .Where(x => x.SourceKind == "Legal")
@@ -112,7 +118,7 @@ public sealed class BusinessTests
         foreach (var code in legal.Select(x => x.RuleCode).Distinct())
         {
             var error = Business.ThrowsBusinessAsync(async () =>
-                await s.PublishRuleAsync(
+                await s.Rules.PublishAsync(
                     new(
                         w.School,
                         code,
@@ -144,9 +150,9 @@ public sealed class BusinessTests
     {
         // US-017 / AC-044: a lesson whose state does not permit completion is shown as is and the completion is refused.
         var w = new TestWorld();
-        var s = w.Service;
-        var x = await s.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
-        var cancelled = await s.CancelAsync(
+        var s = w.Services;
+        var x = await s.Lessons.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
+        var cancelled = await s.Lessons.CancelAsync(
             w.School,
             x.LessonId,
             new(1, "Cancelled by the school"),
@@ -157,7 +163,7 @@ public sealed class BusinessTests
         foreach (var version in new[] { 1, cancelled.Version })
         {
             var error = Business.ThrowsBusinessAsync(async () =>
-                await s.CompleteAsync(
+                await s.Lessons.CompleteAsync(
                     w.School,
                     x.LessonId,
                     new(version, x.StartsAt, x.EndsAt),
@@ -169,7 +175,7 @@ public sealed class BusinessTests
             Assert.That(error.HttpStatus(), Is.EqualTo(409));
         }
         Assert.That(
-            (await s.GetAsync(w.School, x.LessonId, w.Actor, default)).Status,
+            (await s.Lessons.GetAsync(w.School, x.LessonId, w.Actor, default)).Status,
             Is.EqualTo(LessonStatus.Cancelled)
         );
         Assert.That(w.Store.Rows.OfType<OutboxMessage>().Any(m => m.EventType == "LessonCompleted"), Is.False);
@@ -179,9 +185,9 @@ public sealed class BusinessTests
     public async Task Physical_completion_and_correction_emit_new_revisions_without_teaching_credit()
     {
         var w = new TestWorld();
-        var s = w.Service;
-        var x = await s.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
-        var completed = await s.CompleteAsync(
+        var s = w.Services;
+        var x = await s.Lessons.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
+        var completed = await s.Lessons.CompleteAsync(
             w.School,
             x.LessonId,
             new(1, x.StartsAt, x.EndsAt),
@@ -190,7 +196,7 @@ public sealed class BusinessTests
             default
         );
         Assert.That(completed.Status, Is.EqualTo(LessonStatus.Completed));
-        var corrected = await s.CorrectAsync(
+        var corrected = await s.Lessons.CorrectAsync(
             w.School,
             x.LessonId,
             new(2, x.StartsAt.AddMinutes(1), x.EndsAt.AddMinutes(1), "Verified evidence"),
@@ -198,7 +204,7 @@ public sealed class BusinessTests
             w.Actor,
             default
         );
-        var source = await s.TrainingSourceAsync(w.School, x.LessonId, default);
+        var source = await s.Lessons.GetTrainingSourceAsync(w.School, x.LessonId, default);
         Assert.Multiple(() =>
         {
             Assert.That(source.SourceValid, Is.True);
@@ -211,19 +217,19 @@ public sealed class BusinessTests
         var legacy = w.Store.Rows.OfType<Lesson>().Single();
         legacy.ActualStart = null;
         legacy.ActualEnd = null;
-        Assert.That((await s.TrainingSourceAsync(w.School, x.LessonId, default)).SourceValid, Is.False);
+        Assert.That((await s.Lessons.GetTrainingSourceAsync(w.School, x.LessonId, default)).SourceValid, Is.False);
     }
 
     [Test]
     public async Task Theory_snapshot_changes_are_not_silently_applied_during_reschedule()
     {
         var w = new TestWorld();
-        var s = w.Service;
-        var x = await s.CreateAsync(w.Theory(), LessonKind.Theory, Guid.NewGuid(), w.Actor, default);
+        var s = w.Services;
+        var x = await s.Lessons.CreateAsync(w.Theory(), LessonKind.Theory, Guid.NewGuid(), w.Actor, default);
         Assert.That(w.Store.Rows.OfType<LessonParticipant>().Count(), Is.EqualTo(1));
         w.MembershipRevision++;
         var error = Business.ThrowsBusinessAsync(async () =>
-            await s.RescheduleAsync(
+            await s.Lessons.RescheduleAsync(
                 w.School,
                 x.LessonId,
                 new(1, x.StartsAt.AddHours(2), x.EndsAt.AddHours(2), "move"),
@@ -239,51 +245,65 @@ public sealed class BusinessTests
     public async Task Draft_submission_generation_confirmation_is_atomic_and_immutable()
     {
         var w = new TestWorld();
-        var s = w.Service;
-        var draft = await s.DraftAsync(null, w.Inputs, Guid.NewGuid(), w.Actor, default);
+        var s = w.Services;
+        var draft = await s.Requests.DraftAsync(null, w.Inputs, Guid.NewGuid(), w.Actor, default);
         Assert.That(
-            (await s.RequestAsync(w.School, draft.RequestId, w.Actor, default)).Status,
+            (await s.Requests.GetAsync(w.School, draft.RequestId, w.Actor, default)).Status,
             Is.EqualTo(RequestStatus.Draft)
         );
         // AC-088: an unsubmitted draft is told apart from stale or infeasible outcomes and never yields a proposal or lessons.
         var unsubmitted = Business.ThrowsBusinessAsync(async () =>
-            await s.GenerateAsync(w.School, draft.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
+            await s.Requests.GenerateAsync(w.School, draft.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
         );
         Assert.That(unsubmitted.Reason.Code, Is.EqualTo("REQUEST_NOT_SUBMITTED"));
         Assert.That(unsubmitted.HttpStatus(), Is.EqualTo(409));
         Assert.That(
             Business
                 .ThrowsBusinessAsync(async () =>
-                    await s.ConfirmAsync(w.School, draft.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
+                    await s.Requests.ConfirmAsync(w.School, draft.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
                 )
                 .Reason.Code,
             Is.EqualTo("REQUEST_NOT_SUBMITTED")
         );
         Assert.That(w.Store.Rows.OfType<CandidateLesson>(), Is.Empty);
         Assert.That(w.Store.Rows.OfType<Lesson>(), Is.Empty);
-        var submitted = await s.SubmitAsync(w.School, draft.RequestId, new(1), Guid.NewGuid(), w.Actor, default);
+        var submitted = await s.Requests.SubmitAsync(
+            w.School,
+            draft.RequestId,
+            new(1),
+            Guid.NewGuid(),
+            w.Actor,
+            default
+        );
         Assert.That(submitted.Status, Is.EqualTo(RequestStatus.Submitted));
-        var proposal = await s.GenerateAsync(w.School, draft.RequestId, new(1), Guid.NewGuid(), w.Actor, default);
+        var proposal = await s.Requests.GenerateAsync(
+            w.School,
+            draft.RequestId,
+            new(1),
+            Guid.NewGuid(),
+            w.Actor,
+            default
+        );
         Assert.Multiple(() =>
         {
             Assert.That(proposal.Status, Is.EqualTo(RequestStatus.Ready));
             Assert.That(w.Store.Rows.OfType<Lesson>(), Is.Empty);
         });
-        var page = await s.RequestsAsync(w.School, 0, 20, w.Actor, default);
+        var page = await s.Requests.ListAsync(w.School, 0, 20, w.Actor, default);
         Assert.That(page.Items.Single().Request.RequestId, Is.EqualTo(draft.RequestId));
         Assert.That(page.Items.Single().HasProposal, Is.True);
-        var retained = await s.ProposalAsync(w.School, draft.RequestId, 1, w.Actor, default);
+        var retained = await s.Requests.GetProposalAsync(w.School, draft.RequestId, 1, w.Actor, default);
         Assert.That(retained.Lessons, Has.Count.EqualTo(proposal.Lessons.Count));
         Assert.That(retained.TheoryLessons, Has.Count.EqualTo(proposal.TheoryLessons.Count));
         Assert.That(w.Store.Rows.OfType<Lesson>(), Is.Empty, "Reading a proposal must not reserve lessons.");
-        var result = await s.ConfirmAsync(w.School, draft.RequestId, new(1), Guid.NewGuid(), w.Actor, default);
+        var result = await s.Requests.ConfirmAsync(w.School, draft.RequestId, new(1), Guid.NewGuid(), w.Actor, default);
         Assert.That(result.LessonIds.Count, Is.EqualTo(2));
         Assert.That(
-            (await s.RequestAsync(w.School, draft.RequestId, w.Actor, default)).Status,
+            (await s.Requests.GetAsync(w.School, draft.RequestId, w.Actor, default)).Status,
             Is.EqualTo(RequestStatus.Confirmed)
         );
         Business.ThrowsBusinessAsync(async () =>
-            await s.DraftAsync(
+            await s.Requests.DraftAsync(
                 draft.RequestId,
                 w.Inputs with
                 {
@@ -300,11 +320,11 @@ public sealed class BusinessTests
     public async Task Draft_revision_supersedes_frozen_source_and_rejects_stale_confirmation()
     {
         var w = new TestWorld();
-        var s = w.Service;
-        var d = await s.DraftAsync(null, w.Inputs, Guid.NewGuid(), w.Actor, default);
-        await s.SubmitAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default);
-        await s.GenerateAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default);
-        var revised = await s.DraftAsync(
+        var s = w.Services;
+        var d = await s.Requests.DraftAsync(null, w.Inputs, Guid.NewGuid(), w.Actor, default);
+        await s.Requests.SubmitAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default);
+        await s.Requests.GenerateAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default);
+        var revised = await s.Requests.DraftAsync(
             d.RequestId,
             w.Inputs with
             {
@@ -320,7 +340,7 @@ public sealed class BusinessTests
             Is.EqualTo(RequestStatus.Stale)
         );
         Business.ThrowsBusinessAsync(async () =>
-            await s.ConfirmAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
+            await s.Requests.ConfirmAsync(w.School, d.RequestId, new(1), Guid.NewGuid(), w.Actor, default)
         );
     }
 
@@ -328,7 +348,7 @@ public sealed class BusinessTests
     public async Task Rule_publication_is_versioned_and_requires_explicit_permission()
     {
         var w = new TestWorld();
-        var s = w.Service;
+        var s = w.Services;
         var request = new SchoolRuleRequest(
             w.School,
             RuleCodes.SchoolMaxPracticalLessonsPerWeek,
@@ -340,8 +360,8 @@ public sealed class BusinessTests
             "Synthetic policy",
             Reason: "School decision"
         );
-        var one = await s.PublishRuleAsync(request, Guid.NewGuid(), w.Actor, default);
-        var two = await s.PublishRuleAsync(
+        var one = await s.Rules.PublishAsync(request, Guid.NewGuid(), w.Actor, default);
+        var two = await s.Rules.PublishAsync(
             request with
             {
                 RuleId = one.RuleId,
@@ -354,14 +374,14 @@ public sealed class BusinessTests
         );
         Assert.That(two.Revision, Is.EqualTo(2));
         w.RuleOwner = false;
-        Business.ThrowsBusinessAsync(async () => await s.PublishRuleAsync(request, Guid.NewGuid(), w.Actor, default));
+        Business.ThrowsBusinessAsync(async () => await s.Rules.PublishAsync(request, Guid.NewGuid(), w.Actor, default));
     }
 
     [Test]
     public async Task Rule_history_lists_superseded_versions_and_effective_only_returns_the_revision_in_force()
     {
         var w = new TestWorld();
-        var s = w.Service;
+        var s = w.Services;
         var request = new SchoolRuleRequest(
             w.School,
             RuleCodes.SchoolMaxPracticalLessonsPerWeek,
@@ -373,8 +393,8 @@ public sealed class BusinessTests
             "Synthetic policy",
             Reason: "School decision"
         );
-        var one = await s.PublishRuleAsync(request, Guid.NewGuid(), w.Actor, default);
-        var two = await s.PublishRuleAsync(
+        var one = await s.Rules.PublishAsync(request, Guid.NewGuid(), w.Actor, default);
+        var two = await s.Rules.PublishAsync(
             request with
             {
                 RuleId = one.RuleId,
@@ -385,8 +405,8 @@ public sealed class BusinessTests
             w.Actor,
             default
         );
-        var all = await s.RuleVersionsAsync(w.School, one.RuleId, false, 100, w.Actor, default);
-        var effective = await s.RuleVersionsAsync(w.School, null, true, 100, w.Actor, default);
+        var all = await s.Rules.ListVersionsAsync(w.School, one.RuleId, false, 100, w.Actor, default);
+        var effective = await s.Rules.ListVersionsAsync(w.School, null, true, 100, w.Actor, default);
         Assert.That(all.Select(x => x.Revision), Is.EquivalentTo(new[] { 1, 2 }));
         Assert.That(all.Single(x => x.Revision == 1).Superseded, Is.True);
         Assert.That(
@@ -394,14 +414,16 @@ public sealed class BusinessTests
             Is.EqualTo(new[] { two.RuleVersionId })
         );
         Assert.That(effective.Single(x => x.RuleVersionId == two.RuleVersionId).Value, Is.EqualTo(3m));
-        Business.ThrowsBusinessAsync(async () => await s.RuleVersionsAsync(w.School, null, false, 0, w.Actor, default));
+        Business.ThrowsBusinessAsync(async () =>
+            await s.Rules.ListVersionsAsync(w.School, null, false, 0, w.Actor, default)
+        );
     }
 
     [Test]
     public async Task Assessment_allocation_and_cancellation_do_not_mutate_readiness()
     {
         var w = new TestWorld();
-        var s = w.Service;
+        var s = w.Services;
         var input = new AssessmentRequest(
             w.School,
             w.Enrollment,
@@ -414,19 +436,19 @@ public sealed class BusinessTests
             "Repeated assessment",
             w.Vehicle
         );
-        var result = await s.AssessmentAsync(input, Guid.NewGuid(), w.Actor, default);
+        var result = await s.Assessments.CreateAsync(input, Guid.NewGuid(), w.Actor, default);
         Assert.That(
-            (await s.GetAssessmentAsync(w.School, result.AppointmentId, w.Actor, default)).Status,
+            (await s.Assessments.GetAsync(w.School, result.AppointmentId, w.Actor, default)).Status,
             Is.EqualTo(LessonStatus.Scheduled)
         );
-        var appointments = await s.AssessmentAppointmentsAsync(w.School, input.EnrollmentId, w.Actor, default);
+        var appointments = await s.Assessments.ListAsync(w.School, input.EnrollmentId, w.Actor, default);
         Assert.That(appointments.Select(x => x.AppointmentId), Does.Contain(result.AppointmentId));
         Assert.That(
             appointments.Single(x => x.AppointmentId == result.AppointmentId).AssessmentDefinitionVersionId,
             Is.EqualTo(input.AssessmentDefinitionVersionId)
         );
-        Assert.That(await s.AssessmentAppointmentsAsync(w.School, Guid.NewGuid(), w.Actor, default), Is.Empty);
-        var cancelled = await s.CancelAssessmentAsync(
+        Assert.That(await s.Assessments.ListAsync(w.School, Guid.NewGuid(), w.Actor, default), Is.Empty);
+        var cancelled = await s.Assessments.CancelAsync(
             w.School,
             result.AppointmentId,
             new(1, "cancel"),
@@ -436,19 +458,21 @@ public sealed class BusinessTests
         );
         Assert.That(cancelled.Version, Is.EqualTo(2));
         w.AssessmentAllowed = false;
-        Business.ThrowsBusinessAsync(async () => await s.AssessmentAsync(input, Guid.NewGuid(), w.Actor, default));
+        Business.ThrowsBusinessAsync(async () =>
+            await s.Assessments.CreateAsync(input, Guid.NewGuid(), w.Actor, default)
+        );
     }
 
     [Test]
     public async Task Personal_calendar_and_provisional_availability_do_not_reserve()
     {
         var w = new TestWorld();
-        var s = w.Service;
+        var s = w.Services;
         var input = w.Practical();
-        await s.CreateAsync(input, LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
+        await s.Lessons.CreateAsync(input, LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
         Assert.That(
             (
-                await s.MyLessonsAsync(
+                await s.Lessons.ListMineAsync(
                     w.School,
                     input.StartsAt.AddHours(-1),
                     input.EndsAt.AddHours(1),
@@ -458,7 +482,13 @@ public sealed class BusinessTests
             ).Count,
             Is.EqualTo(1)
         );
-        var available = await s.AvailabilityAsync(input, input.StartsAt, input.EndsAt.AddMinutes(45), w.Actor, default);
+        var available = await s.Availability.GetAsync(
+            input,
+            input.StartsAt,
+            input.EndsAt.AddMinutes(45),
+            w.Actor,
+            default
+        );
         Assert.That(available.Slots.Count, Is.EqualTo(1));
         Assert.That(w.Store.Rows.OfType<Lesson>().Count(), Is.EqualTo(1));
     }
@@ -467,26 +497,29 @@ public sealed class BusinessTests
     public async Task Administrator_lists_every_lesson_of_the_school_and_nobody_else_can()
     {
         var w = new TestWorld();
-        var s = w.Service;
+        var s = w.Services;
         var first = w.Practical();
         var second = w.Theory(first.StartsAt.AddDays(1));
-        await s.CreateAsync(first, LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
-        await s.CreateAsync(second, LessonKind.Theory, Guid.NewGuid(), w.Actor, default);
+        await s.Lessons.CreateAsync(first, LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
+        await s.Lessons.CreateAsync(second, LessonKind.Theory, Guid.NewGuid(), w.Actor, default);
         // The administrator is neither the teacher nor a learner of these lessons.
         w.Actor = w.Actor with { TeacherId = null, StudentId = null };
         var from = first.StartsAt.AddHours(-1);
         var to = second.EndsAt.AddHours(1);
-        Assert.That(await s.MyLessonsAsync(w.School, from, to, w.Actor, default), Is.Empty);
-        var all = await s.SchoolLessonsAsync(w.School, from, to, w.Actor, default);
+        Assert.That(await s.Lessons.ListMineAsync(w.School, from, to, w.Actor, default), Is.Empty);
+        var all = await s.Lessons.ListOfSchoolAsync(w.School, from, to, w.Actor, default);
         Assert.That(all.Select(x => x.StartsAt), Is.EqualTo(new[] { first.StartsAt, second.StartsAt }));
-        Assert.That((await s.SchoolLessonsAsync(w.School, from, first.EndsAt, w.Actor, default)).Count, Is.EqualTo(1));
-        Assert.That(await s.SchoolLessonsAsync(Guid.NewGuid(), from, to, w.Actor, default), Is.Empty);
+        Assert.That(
+            (await s.Lessons.ListOfSchoolAsync(w.School, from, first.EndsAt, w.Actor, default)).Count,
+            Is.EqualTo(1)
+        );
+        Assert.That(await s.Lessons.ListOfSchoolAsync(Guid.NewGuid(), from, to, w.Actor, default), Is.Empty);
         Assert.ThrowsAsync<BadRequestException>(async () =>
-            await s.SchoolLessonsAsync(w.School, from, from.AddDays(32), w.Actor, default)
+            await s.Lessons.ListOfSchoolAsync(w.School, from, from.AddDays(32), w.Actor, default)
         );
         w.Admin = false;
         Assert.ThrowsAsync<ForbiddenException>(async () =>
-            await s.SchoolLessonsAsync(w.School, from, to, w.Actor, default)
+            await s.Lessons.ListOfSchoolAsync(w.School, from, to, w.Actor, default)
         );
     }
 
@@ -494,15 +527,15 @@ public sealed class BusinessTests
     public async Task Events_carry_the_correlation_id_of_the_request_that_caused_them()
     {
         var w = new TestWorld();
-        var s = w.Service;
+        var s = w.Services;
         using (CorrelationScope.Begin("corr-2030-01-07-001"))
         {
-            await s.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
+            await s.Lessons.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
         }
 
         Assert.That(CorrelationScope.Current, Is.Null);
         // Work that no request or message caused has no correlation to copy; the sender then falls back to the event ID.
-        await s.CreateAsync(
+        await s.Lessons.CreateAsync(
             w.Practical(DateTimeOffset.Parse("2030-01-08T08:00:00Z")),
             LessonKind.Practical,
             Guid.NewGuid(),
@@ -522,9 +555,9 @@ public sealed class BusinessTests
     {
         // AC-018/AC-083/AC-099: no configuration switch exists; default options check the learner across all schools before committing.
         var w = new TestWorld();
-        var service = w.Store.Create<SchedulingService>(w, w.Clock, new SchedulingOptions());
+        var service = w.Store.Create(w, w.Clock, new SchedulingOptions());
         Assert.DoesNotThrowAsync(async () =>
-            await service.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default)
+            await service.Lessons.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default)
         );
         Assert.That(w.Reads, Is.GreaterThan(0), "The global availability lookup ran.");
         Assert.That(w.Store.Rows.OfType<Lesson>(), Has.Exactly(1).Items);
@@ -574,7 +607,7 @@ public sealed class BusinessTests
                 break;
         }
         Business.ThrowsBusinessAsync(async () =>
-            await w.Service.CreateAsync(input, kind, Guid.NewGuid(), w.Actor, default)
+            await w.Services.Lessons.CreateAsync(input, kind, Guid.NewGuid(), w.Actor, default)
         );
         Assert.That(w.Reads, Is.Zero);
         Assert.That(w.Store.Rows.OfType<Lesson>(), Is.Empty);
@@ -586,22 +619,28 @@ public sealed class BusinessTests
         var w = new TestWorld();
         w.Actor = w.Actor with { Channel = "MCP", Workload = "mcp-adapter", ConfirmationId = Guid.NewGuid() };
         var operation = Guid.NewGuid();
-        var original = await w.Service.CreateAsync(w.Practical(), LessonKind.Practical, operation, w.Actor, default);
+        var original = await w.Services.Lessons.CreateAsync(
+            w.Practical(),
+            LessonKind.Practical,
+            operation,
+            w.Actor,
+            default
+        );
         Assert.That(w.Confirms, Is.EqualTo(1));
         w.VehicleEligible = false;
         Assert.That(
-            await w.Service.CreateAsync(w.Practical(), LessonKind.Practical, operation, w.Actor, default),
+            await w.Services.Lessons.CreateAsync(w.Practical(), LessonKind.Practical, operation, w.Actor, default),
             Is.EqualTo(original)
         );
         Assert.That(w.Confirms, Is.EqualTo(1));
         w.Admin = false;
         Business.ThrowsBusinessAsync(async () =>
-            await w.Service.CreateAsync(w.Practical(), LessonKind.Practical, operation, w.Actor, default)
+            await w.Services.Lessons.CreateAsync(w.Practical(), LessonKind.Practical, operation, w.Actor, default)
         );
         w.Admin = true;
         w.Actor = w.Actor with { ConfirmationId = null };
         Business.ThrowsBusinessAsync(async () =>
-            await w.Service.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default)
+            await w.Services.Lessons.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default)
         );
     }
 
@@ -652,15 +691,15 @@ public sealed class BusinessTests
     public async Task Typed_preferences_rank_feasible_options_and_search_limit_is_not_infeasibility()
     {
         var w = new TestWorld();
-        var s = w.Service;
-        await s.CreateAsync(
+        var s = w.Services;
+        await s.Lessons.CreateAsync(
             w.Practical(w.Practical().StartsAt.AddHours(2)),
             LessonKind.Practical,
             Guid.NewGuid(),
             w.Actor,
             default
         );
-        await s.PublishRuleAsync(
+        await s.Rules.PublishAsync(
             new(
                 w.School,
                 RuleCodes.SchoolMaxLessonsPerDay,
@@ -677,9 +716,16 @@ public sealed class BusinessTests
             w.Actor,
             default
         );
-        var draft = await s.DraftAsync(null, w.Inputs, Guid.NewGuid(), w.Actor, default);
-        await s.SubmitAsync(w.School, draft.RequestId, new(1), Guid.NewGuid(), w.Actor, default);
-        var proposal = await s.GenerateAsync(w.School, draft.RequestId, new(1), Guid.NewGuid(), w.Actor, default);
+        var draft = await s.Requests.DraftAsync(null, w.Inputs, Guid.NewGuid(), w.Actor, default);
+        await s.Requests.SubmitAsync(w.School, draft.RequestId, new(1), Guid.NewGuid(), w.Actor, default);
+        var proposal = await s.Requests.GenerateAsync(
+            w.School,
+            draft.RequestId,
+            new(1),
+            Guid.NewGuid(),
+            w.Actor,
+            default
+        );
         Assert.That(proposal.Lessons.Single().StartsAt.Day, Is.EqualTo(8));
         Assert.That(proposal.Issues, Is.Empty);
         Assert.That(

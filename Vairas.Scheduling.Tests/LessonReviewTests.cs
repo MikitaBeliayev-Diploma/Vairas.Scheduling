@@ -15,7 +15,7 @@ public sealed class LessonReviewTests
     private static async Task<(TestWorld World, LessonResponse Lesson, Guid User)> WorldWithFutureLesson()
     {
         var w = new TestWorld();
-        var lesson = await w.Service.CreateAsync(
+        var lesson = await w.Services.Lessons.CreateAsync(
             w.Practical(Future),
             LessonKind.Practical,
             Guid.NewGuid(),
@@ -75,7 +75,14 @@ public sealed class LessonReviewTests
     public async Task Cancelled_and_past_bookings_and_unrelated_or_active_users_raise_nothing()
     {
         var (w, lesson, user) = await WorldWithFutureLesson();
-        await w.Service.CancelAsync(w.School, lesson.LessonId, new(1, "Cancelled"), Guid.NewGuid(), w.Actor, default);
+        await w.Services.Lessons.CancelAsync(
+            w.School,
+            lesson.LessonId,
+            new(1, "Cancelled"),
+            Guid.NewGuid(),
+            w.Actor,
+            default
+        );
         Assert.That(
             (await w.Reviews.ConsumeUserDeactivatedAsync(Event(user), default)).Outcome,
             Is.EqualTo("NoFutureBookings")
@@ -183,10 +190,10 @@ public sealed class LessonReviewTests
         var (w, lesson, _) = await WorldWithFutureLesson();
         w.ParticipantsEligible = false; // e.g. the student was deactivated after booking
         Assert.That(
-            (await w.Service.GetAsync(w.School, lesson.LessonId, w.Actor, default)).LessonId,
+            (await w.Services.Lessons.GetAsync(w.School, lesson.LessonId, w.Actor, default)).LessonId,
             Is.EqualTo(lesson.LessonId)
         );
-        var cancelled = await w.Service.CancelAsync(
+        var cancelled = await w.Services.Lessons.CancelAsync(
             w.School,
             lesson.LessonId,
             new(1, "Student account deactivated"),
@@ -196,7 +203,7 @@ public sealed class LessonReviewTests
         );
         Assert.That(cancelled.Status, Is.EqualTo(LessonStatus.Cancelled));
         var moved = Business.ThrowsBusinessAsync(async () =>
-            await w.Service.RescheduleAsync(
+            await w.Services.Lessons.RescheduleAsync(
                 w.School,
                 lesson.LessonId,
                 new(2, Future.AddDays(1), Future.AddDays(1).AddMinutes(45), "Move"),
@@ -214,13 +221,15 @@ public sealed class LessonReviewTests
         var (w, lesson, _) = await WorldWithFutureLesson();
         w.Admin = false;
         Assert.That(
-            (await w.Service.GetAsync(w.School, lesson.LessonId, w.Actor, default)).LessonId,
+            (await w.Services.Lessons.GetAsync(w.School, lesson.LessonId, w.Actor, default)).LessonId,
             Is.EqualTo(lesson.LessonId)
         );
         w.ParticipantsEligible = false;
         Assert.That(
             Business
-                .ThrowsBusinessAsync(async () => await w.Service.GetAsync(w.School, lesson.LessonId, w.Actor, default))
+                .ThrowsBusinessAsync(async () =>
+                    await w.Services.Lessons.GetAsync(w.School, lesson.LessonId, w.Actor, default)
+                )
                 .HttpStatus(),
             Is.EqualTo(404),
             "AC-045: a lesson the caller is not part of is not disclosed"
@@ -228,7 +237,7 @@ public sealed class LessonReviewTests
         Assert.That(
             Business
                 .ThrowsBusinessAsync(async () =>
-                    await w.Service.CancelAsync(
+                    await w.Services.Lessons.CancelAsync(
                         w.School,
                         lesson.LessonId,
                         new(1, "x"),

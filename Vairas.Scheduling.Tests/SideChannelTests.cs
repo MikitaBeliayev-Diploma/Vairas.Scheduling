@@ -109,13 +109,13 @@ public sealed class SideChannelTests
     {
         var w = new TestWorld();
         async Task Own(CreateLessonRequest r) =>
-            await w.Service.CreateAsync(r, LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
+            await w.Services.Lessons.CreateAsync(r, LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
         async Task Foreign(params DateTimeOffset[] starts)
         {
             var f = new TestWorld();
             foreach (var start in starts)
             {
-                await f.Service.CreateAsync(
+                await f.Services.Lessons.CreateAsync(
                     f.Practical(start) with
                     {
                         StudentId = w.Student,
@@ -236,7 +236,7 @@ public sealed class SideChannelTests
         {
             host.World = await Case(name);
             var w = host.World;
-            var original = await w.Service.CreateAsync(
+            var original = await w.Services.Lessons.CreateAsync(
                 w.Practical(Slot.AddHours(4)),
                 LessonKind.Practical,
                 Guid.NewGuid(),

@@ -52,7 +52,7 @@ public sealed class StoredFormatTests
     {
         var w = new TestWorld();
         var operation = Guid.NewGuid();
-        var lesson = await w.Service.CreateAsync(
+        var lesson = await w.Services.Lessons.CreateAsync(
             w.Practical() with
             {
                 Reason = "  Extra practice  ",
@@ -112,7 +112,7 @@ public sealed class StoredFormatTests
     {
         var w = new TestWorld();
         var operation = Guid.NewGuid();
-        var lesson = await w.Service.CreateAsync(
+        var lesson = await w.Services.Lessons.CreateAsync(
             w.Theory(DateTimeOffset.Parse("2030-01-08T08:00:00Z")),
             LessonKind.Theory,
             operation,
@@ -150,7 +150,13 @@ public sealed class StoredFormatTests
     public async Task Moving_completing_and_correcting_a_lesson_are_fingerprinted_and_stored_in_these_forms()
     {
         var w = new TestWorld();
-        var lesson = await w.Service.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
+        var lesson = await w.Services.Lessons.CreateAsync(
+            w.Practical(),
+            LessonKind.Practical,
+            Guid.NewGuid(),
+            w.Actor,
+            default
+        );
         var id = lesson.LessonId;
         var move = Guid.NewGuid();
         var moved = new RescheduleLessonRequest(
@@ -159,11 +165,18 @@ public sealed class StoredFormatTests
             lesson.EndsAt.AddHours(2),
             "Teacher asked"
         );
-        await w.Service.RescheduleAsync(w.School, id, moved, move, w.Actor, default);
+        await w.Services.Lessons.RescheduleAsync(w.School, id, moved, move, w.Actor, default);
         var complete = Guid.NewGuid();
-        await w.Service.CompleteAsync(w.School, id, new(2, moved.StartsAt, moved.EndsAt), complete, w.Actor, default);
+        await w.Services.Lessons.CompleteAsync(
+            w.School,
+            id,
+            new(2, moved.StartsAt, moved.EndsAt),
+            complete,
+            w.Actor,
+            default
+        );
         var correct = Guid.NewGuid();
-        await w.Service.CorrectAsync(
+        await w.Services.Lessons.CorrectAsync(
             w.School,
             id,
             new(3, moved.StartsAt.AddMinutes(1), moved.EndsAt.AddMinutes(1), "Verified evidence"),
@@ -296,7 +309,7 @@ public sealed class StoredFormatTests
     public async Task Cancelling_a_lesson_is_fingerprinted_by_the_expected_version_and_the_reason()
     {
         var w = new TestWorld();
-        var lesson = await w.Service.CreateAsync(
+        var lesson = await w.Services.Lessons.CreateAsync(
             w.Theory(DateTimeOffset.Parse("2030-01-08T08:00:00Z")),
             LessonKind.Theory,
             Guid.NewGuid(),
@@ -304,7 +317,14 @@ public sealed class StoredFormatTests
             default
         );
         var operation = Guid.NewGuid();
-        await w.Service.CancelAsync(w.School, lesson.LessonId, new(1, "Group is away"), operation, w.Actor, default);
+        await w.Services.Lessons.CancelAsync(
+            w.School,
+            lesson.LessonId,
+            new(1, "Group is away"),
+            operation,
+            w.Actor,
+            default
+        );
         var stored = Operation(w, operation);
         Assert.Multiple(() =>
         {
@@ -335,14 +355,34 @@ public sealed class StoredFormatTests
     public async Task A_refused_command_is_stored_with_its_code_and_status_and_is_refused_the_same_way_again()
     {
         var w = new TestWorld();
-        var lesson = await w.Service.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
+        var lesson = await w.Services.Lessons.CreateAsync(
+            w.Practical(),
+            LessonKind.Practical,
+            Guid.NewGuid(),
+            w.Actor,
+            default
+        );
         var operation = Guid.NewGuid();
         var first = Business.ThrowsBusinessAsync(async () =>
-            await w.Service.CancelAsync(w.School, lesson.LessonId, new(7, "Stale"), operation, w.Actor, default)
+            await w.Services.Lessons.CancelAsync(
+                w.School,
+                lesson.LessonId,
+                new(7, "Stale"),
+                operation,
+                w.Actor,
+                default
+            )
         );
         var stored = Operation(w, operation);
         var again = Business.ThrowsBusinessAsync(async () =>
-            await w.Service.CancelAsync(w.School, lesson.LessonId, new(7, "Stale"), operation, w.Actor, default)
+            await w.Services.Lessons.CancelAsync(
+                w.School,
+                lesson.LessonId,
+                new(7, "Stale"),
+                operation,
+                w.Actor,
+                default
+            )
         );
         Assert.Multiple(() =>
         {
@@ -367,18 +407,18 @@ public sealed class StoredFormatTests
     public async Task A_scheduling_request_keeps_its_inputs_its_frozen_basis_and_the_answers_of_its_commands()
     {
         var w = new TestWorld();
-        var s = w.Service;
+        var s = w.Services;
         var createDraft = Guid.NewGuid();
-        var draft = await s.DraftAsync(null, w.Inputs, createDraft, w.Actor, default);
+        var draft = await s.Requests.DraftAsync(null, w.Inputs, createDraft, w.Actor, default);
         var request = draft.RequestId;
         var reviseDraft = Guid.NewGuid();
-        await s.DraftAsync(request, w.Inputs with { ExpectedRevision = 1 }, reviseDraft, w.Actor, default);
+        await s.Requests.DraftAsync(request, w.Inputs with { ExpectedRevision = 1 }, reviseDraft, w.Actor, default);
         var submit = Guid.NewGuid();
-        await s.SubmitAsync(w.School, request, new(2), submit, w.Actor, default);
+        await s.Requests.SubmitAsync(w.School, request, new(2), submit, w.Actor, default);
         var generate = Guid.NewGuid();
-        await s.GenerateAsync(w.School, request, new(2), generate, w.Actor, default);
+        await s.Requests.GenerateAsync(w.School, request, new(2), generate, w.Actor, default);
         var confirm = Guid.NewGuid();
-        var confirmed = await s.ConfirmAsync(w.School, request, new(2), confirm, w.Actor, default);
+        var confirmed = await s.Requests.ConfirmAsync(w.School, request, new(2), confirm, w.Actor, default);
 
         string Inputs(string expectedRevision) =>
             $$"""{"enrollmentIds":["{{w.Enrollment}}"],"expectedRevision":{{expectedRevision}},"groupIds":["{{w.Group}}"],"planningEnd":"2030-01-09","planningStart":"2030-01-07","programVersionId":"{{w.Programme}}","recurrences":null,"ruleVersionIds":null,"schoolId":"{{w.School}}","teacherIds":["{{w.Teacher}}"],"vehicleIds":["{{w.Vehicle}}"],"windows":[{"endsAt":"2030-01-10T00:00:00\u002B00:00","startsAt":"2030-01-07T00:00:00\u002B00:00"}]}""";
@@ -477,7 +517,7 @@ public sealed class StoredFormatTests
     {
         var w = new TestWorld();
         var operation = Guid.NewGuid();
-        var rule = await w.Service.PublishRuleAsync(
+        var rule = await w.Services.Rules.PublishAsync(
             new SchoolRuleRequest(
                 w.School,
                 RuleCodes.SchoolMaxPracticalLessonsPerWeek,
@@ -526,7 +566,7 @@ public sealed class StoredFormatTests
         var definition = Guid.NewGuid();
         var readiness = Guid.NewGuid();
         var create = Guid.NewGuid();
-        var appointment = await w.Service.AssessmentAsync(
+        var appointment = await w.Services.Assessments.CreateAsync(
             new AssessmentRequest(
                 w.School,
                 w.Enrollment,
@@ -544,7 +584,7 @@ public sealed class StoredFormatTests
             default
         );
         var cancel = Guid.NewGuid();
-        await w.Service.CancelAssessmentAsync(
+        await w.Services.Assessments.CancelAsync(
             w.School,
             appointment.AppointmentId,
             new(1, "Learner is ill"),
@@ -603,9 +643,9 @@ public sealed class StoredFormatTests
             "Maintenance",
             "RejectIfFutureBookings"
         );
-        var blocked = await w.Gates.BlockAsync(block, "vehicle-management", default);
+        var blocked = await w.Services.Blocks.BlockAsync(block, "vehicle-management", default);
         var release = new ReleaseBlockRequest(w.School, block.OperationId, Guid.NewGuid(), "Reactivated");
-        await w.Gates.ReleaseAsync(blocked.BlockId!.Value, release, "vehicle-management", default);
+        await w.Services.Blocks.ReleaseAsync(blocked.BlockId!.Value, release, "vehicle-management", default);
         var commands = w.Store.Rows.OfType<GateCommand>().ToDictionary(x => x.Id);
         string Answer(string status) =>
             $$"""{"operationId":"{{block.OperationId}}","vehicleId":"{{w.Vehicle}}","status":"{{status}}","updatedAt":"2030-01-10T14:00:00+00:00","blockId":"{{blocked.BlockId}}","errorCode":null}""";
@@ -644,7 +684,7 @@ public sealed class StoredFormatTests
     public async Task A_school_transition_keeps_its_request_as_this_json_and_is_fingerprinted_by_it()
     {
         var w = new TestWorld();
-        var lesson = await w.Service.CreateAsync(
+        var lesson = await w.Services.Lessons.CreateAsync(
             w.Theory(w.Clock.Now.AddDays(1)),
             LessonKind.Theory,
             Guid.NewGuid(),
@@ -667,9 +707,9 @@ public sealed class StoredFormatTests
             null,
             [new(lesson.LessonId, 1, 2, [replacement])]
         );
-        await w.Gates.PrepareAsync(request, default);
-        w.Decision = new(w.School, operation, 1, 2, GateService.Hash(request), true, "LocalApplied");
-        await w.Gates.TransitionAsync(w.School, operation, "commit", default);
+        await w.Services.Transitions.PrepareAsync(request, default);
+        w.Decision = new(w.School, operation, 1, 2, Wire.Hash(request), true, "LocalApplied");
+        await w.Services.Transitions.TransitionAsync(w.School, operation, "commit", default);
         var stored = w.Store.Rows.OfType<SchoolTransition>().Single();
         var payload =
             $$"""{"schoolId":"{{w.School}}","operationId":"{{operation}}","actorUserId":"{{w.Actor.UserId}}","beforeRevision":1,"afterRevision":2,"targetKind":"Group","targetId":"{{w.Group}}","effectiveFrom":"2030-01-10T14:00:00+00:00","reducesEligibility":false,"resourceKind":null,"resourceId":null,"rosters":[{"lessonId":"{{lesson.LessonId}}","expectedRevision":1,"membershipRevision":2,"participants":[{"enrollmentId":"{{replacement.EnrollmentId}}","studentId":"{{replacement.StudentId}}"}]}]}""";
@@ -677,7 +717,7 @@ public sealed class StoredFormatTests
         {
             Assert.That(stored.PayloadJson, Is.EqualTo(payload));
             Assert.That(stored.Fingerprint, Is.EqualTo(Hash(payload)));
-            Assert.That(stored.Fingerprint, Is.EqualTo(GateService.Hash(request)));
+            Assert.That(stored.Fingerprint, Is.EqualTo(Wire.Hash(request)));
             Assert.That(
                 (stored.Status, stored.BeforeRevision, stored.AfterRevision),
                 Is.EqualTo(("Committed", 1L, 2L))

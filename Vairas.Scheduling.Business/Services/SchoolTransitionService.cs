@@ -1,200 +1,22 @@
-namespace Vairas.Scheduling.Business;
+namespace Vairas.Scheduling.Business.Services;
 
-public sealed class GateService(
+/// <summary>
+/// Changes in a school that touch its schedule, agreed with the service that owns schools in two steps.
+/// </summary>
+public sealed class SchoolTransitionService(
     IUnitOfWork unitOfWork,
     ILessonRepository lessonRepository,
     IReservationClaimRepository reservationClaimRepository,
     ISchedulingOperationRepository schedulingOperationRepository,
     ISchedulingRequestRepository schedulingRequestRepository,
     ISchedulingRuleVersionRepository schedulingRuleVersionRepository,
-    IVehicleBlockRepository vehicleBlockRepository,
-    IGateCommandRepository gateCommandRepository,
     ISchoolTransitionRepository schoolTransitionRepository,
     IOutboxMessageRepository outboxMessageRepository,
     ISchoolTransitionAuthority schoolAuthority,
     IReservationAuthority reservationAuthority,
-    TimeProvider clock,
-    IVehicleGateAuthority vehicleAuthority
-) : IGateService
+    TimeProvider clock
+) : ISchoolTransitionService
 {
-    public static string Hash<T>(T value) =>
-        Convert.ToHexStringLower(
-            System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Wire.Save(value)))
-        );
-
-    public async Task<BlockOutcome> BlockAsync(CreateBlockRequest r, string workload, CancellationToken ct)
-    {
-        SchedulingRules.Id(r.SchoolId);
-        SchedulingRules.Id(r.OperationId);
-        SchedulingRules.Id(r.VehicleId);
-        if (r.Reason is not ("Maintenance" or "Deactivation") || r.ConflictPolicy != "RejectIfFutureBookings")
-        {
-            throw new BadRequestException(FailureReasons.ValidationFailed);
-        }
-
-        var fingerprint = Hash(new { workload, r });
-        await using (await unitOfWork.BeginTransactionAsync(r.SchoolId, false, ct))
-        {
-            var saved = await gateCommandRepository.FindAsync(r.OperationId, ct);
-            if (saved is not null)
-            {
-                return BlockReplay(saved, fingerprint);
-            }
-        }
-        await vehicleAuthority.RequireOwnershipAsync(r.SchoolId, r.VehicleId, ct);
-        await using var transaction = await unitOfWork.BeginTransactionAsync(r.SchoolId, true, ct);
-        var prior = await gateCommandRepository.FindAsync(r.OperationId, ct);
-        if (prior is not null)
-        {
-            return BlockReplay(prior, fingerprint);
-        }
-
-        if (!await vehicleBlockRepository.LockVehicleAsync(r.SchoolId, r.VehicleId, ct))
-        {
-            throw new ConflictException(FailureReasons.ResourceUnavailable);
-        }
-
-        var now = clock.GetUtcNow();
-        var blocked = await vehicleBlockRepository.HasActiveAsync(r.VehicleId, ct);
-        var future =
-            (await reservationClaimRepository.ListActiveOfVehicleEndingAfterAsync(r.VehicleId, now, ct)).Count > 0;
-        var result =
-            blocked || future
-                ? new BlockOutcome(
-                    r.OperationId,
-                    r.VehicleId,
-                    "Rejected",
-                    now,
-                    null,
-                    blocked ? "VEHICLE_ALREADY_BLOCKED" : "FUTURE_LESSONS_EXIST"
-                )
-                : new BlockOutcome(r.OperationId, r.VehicleId, "Active", now, Guid.NewGuid());
-        if (result.BlockId is Guid id)
-        {
-            vehicleBlockRepository.Add(
-                new VehicleBlock
-                {
-                    Id = id,
-                    SchoolId = r.SchoolId,
-                    VehicleId = r.VehicleId,
-                    OperationId = r.OperationId,
-                    Reason = r.Reason,
-                    CreatedAt = now,
-                }
-            );
-        }
-
-        gateCommandRepository.Add(
-            new GateCommand
-            {
-                Id = r.OperationId,
-                SchoolId = r.SchoolId,
-                Kind = "Block",
-                Fingerprint = fingerprint,
-                ResultJson = Wire.Save(result),
-                HttpStatus = result.Status == "Rejected" ? 409 : 201,
-            }
-        );
-        await transaction.CommitAsync(ct);
-        return result;
-    }
-
-    private static BlockOutcome BlockReplay(GateCommand prior, string fingerprint)
-    {
-        if (prior.Fingerprint != fingerprint)
-        {
-            throw new ConflictException(FailureReasons.CommandPayloadMismatch);
-        }
-
-        return Wire.Read<BlockOutcome>(prior.ResultJson) with
-        {
-            Replayed = true,
-        };
-    }
-
-    public async Task<BlockOutcome> BlockOutcomeAsync(Guid school, Guid operation, CancellationToken ct)
-    {
-        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
-        var row = await gateCommandRepository.FindAsync(school, operation, ct)
-            ?? throw new NotFoundException(FailureReasons.NotFound);
-        return Wire.Read<BlockOutcome>(row.ResultJson);
-    }
-
-    public async Task<BlockOutcome> ReleaseAsync(
-        Guid block,
-        ReleaseBlockRequest r,
-        string workload,
-        CancellationToken ct
-    )
-    {
-        SchedulingRules.Id(r.ReleaseOperationId);
-        if (r.ReleaseOperationId == r.OperationId || r.Reason is not ("Reactivated" or "CompensateFailedTransition"))
-        {
-            throw new BadRequestException(FailureReasons.ValidationFailed);
-        }
-
-        var fingerprint = Hash(
-            new
-            {
-                workload,
-                block,
-                r,
-            }
-        );
-        await using var transaction = await unitOfWork.BeginTransactionAsync(r.SchoolId, true, ct);
-        var prior = await gateCommandRepository.FindAsync(r.ReleaseOperationId, ct);
-        if (prior is not null)
-        {
-            return BlockReplay(prior, fingerprint);
-        }
-
-        var row = await vehicleBlockRepository.FindAsync(r.SchoolId, block, r.OperationId, ct)
-            ?? throw new NotFoundException(FailureReasons.NotFound);
-        if (!await vehicleBlockRepository.LockVehicleAsync(r.SchoolId, row.VehicleId, ct))
-        {
-            throw new ConflictException(FailureReasons.ResourceUnavailable);
-        }
-
-        row.Status = "Released";
-        var result = new BlockOutcome(r.OperationId, row.VehicleId, "Released", clock.GetUtcNow(), row.Id);
-        gateCommandRepository.Add(
-            new GateCommand
-            {
-                Id = r.ReleaseOperationId,
-                SchoolId = r.SchoolId,
-                Kind = "Release",
-                Fingerprint = fingerprint,
-                ResultJson = Wire.Save(result),
-                HttpStatus = 200,
-            }
-        );
-        await transaction.CommitAsync(ct);
-        return result;
-    }
-
-    private static TransitionOutcome Outcome(SchoolTransition t) => new(t.Id, t.SchoolId, t.Status, t.AfterRevision);
-
-    public async Task<IReadOnlyList<LessonResponse>> ImpactsAsync(
-        Guid school,
-        string kind,
-        Guid target,
-        DateTimeOffset from,
-        CancellationToken ct
-    )
-    {
-        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
-        var rows = await lessonRepository.ListScheduledEndingAfterAsync(school, from, ct);
-        return rows.Where(x =>
-                kind == "School"
-                || kind == "Group" && x.GroupId == target
-                || kind == "Teacher" && x.TeacherId == target
-                || kind == "Branch" && x.BranchId == target
-                || kind == "Enrollment" && x.EnrollmentId == target
-            )
-            .Select(SchedulingRules.LessonDto)
-            .ToArray();
-    }
-
     public async Task<TransitionOutcome> PrepareAsync(SchoolTransitionRequest r, CancellationToken ct)
     {
         SchedulingRules.Id(r.SchoolId);
@@ -211,7 +33,7 @@ public sealed class GateService(
             throw new BadRequestException(FailureReasons.ValidationFailed);
         }
 
-        var hash = Hash(r);
+        var hash = Wire.Hash(r);
         await using var transaction = await unitOfWork.BeginTransactionAsync(r.SchoolId, true, ct);
         var prior = await schoolTransitionRepository.FindAsync(r.OperationId, ct);
         if (prior is not null)
@@ -518,7 +340,7 @@ public sealed class GateService(
         return Outcome(row);
     }
 
-    public async Task<TransitionOutcome> TransitionOutcomeAsync(Guid school, Guid operation, CancellationToken ct)
+    public async Task<TransitionOutcome> GetOutcomeAsync(Guid school, Guid operation, CancellationToken ct)
     {
         await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
         return Outcome(
@@ -526,4 +348,27 @@ public sealed class GateService(
                 ?? throw new NotFoundException(FailureReasons.NotFound)
         );
     }
+
+    public async Task<IReadOnlyList<LessonResponse>> ListImpactsAsync(
+        Guid school,
+        string kind,
+        Guid target,
+        DateTimeOffset from,
+        CancellationToken ct
+    )
+    {
+        await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
+        var rows = await lessonRepository.ListScheduledEndingAfterAsync(school, from, ct);
+        return rows.Where(x =>
+                kind == "School"
+                || kind == "Group" && x.GroupId == target
+                || kind == "Teacher" && x.TeacherId == target
+                || kind == "Branch" && x.BranchId == target
+                || kind == "Enrollment" && x.EnrollmentId == target
+            )
+            .Select(SchedulingRules.LessonDto)
+            .ToArray();
+    }
+
+    private static TransitionOutcome Outcome(SchoolTransition t) => new(t.Id, t.SchoolId, t.Status, t.AfterRevision);
 }

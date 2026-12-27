@@ -13,9 +13,9 @@ public sealed class LessonReasonTests
     public async Task Reason_is_trimmed_persisted_with_the_enrollment_returned_on_reads_and_audited()
     {
         var w = new TestWorld();
-        var s = w.Service;
+        var s = w.Services;
         var operation = Guid.NewGuid();
-        var created = await s.CreateAsync(
+        var created = await s.Lessons.CreateAsync(
             w.Practical() with
             {
                 Reason = "  " + Reason + "\n",
@@ -39,9 +39,12 @@ public sealed class LessonReasonTests
             // The School snapshot request never carries Scheduling-owned free text.
             Assert.That(w.LastSchoolRequest!.Reason, Is.Null);
         });
-        Assert.That((await s.GetAsync(w.School, created.LessonId, w.Actor, default)).Reason, Is.EqualTo(Reason));
+        Assert.That(
+            (await s.Lessons.GetAsync(w.School, created.LessonId, w.Actor, default)).Reason,
+            Is.EqualTo(Reason)
+        );
         // Later lifecycle revisions keep the immutable creation reason.
-        var moved = await s.RescheduleAsync(
+        var moved = await s.Lessons.RescheduleAsync(
             w.School,
             created.LessonId,
             new(1, created.StartsAt.AddHours(2), created.EndsAt.AddHours(2), "Moved"),
@@ -52,7 +55,7 @@ public sealed class LessonReasonTests
         Assert.That(moved.Reason, Is.EqualTo(Reason));
         Assert.That(
             (
-                await s.MyLessonsAsync(
+                await s.Lessons.ListMineAsync(
                     w.School,
                     created.StartsAt.AddDays(-1),
                     created.EndsAt.AddDays(1),
@@ -70,9 +73,9 @@ public sealed class LessonReasonTests
     public async Task Same_operation_replays_only_the_same_reason_and_rejects_changed_intent()
     {
         var w = new TestWorld();
-        var s = w.Service;
+        var s = w.Services;
         var operation = Guid.NewGuid();
-        var created = await s.CreateAsync(
+        var created = await s.Lessons.CreateAsync(
             w.Practical() with
             {
                 Reason = Reason,
@@ -83,7 +86,7 @@ public sealed class LessonReasonTests
             default
         );
         Assert.That(
-            await s.CreateAsync(
+            await s.Lessons.CreateAsync(
                 w.Practical() with
                 {
                     Reason = " " + Reason + " ",
@@ -98,7 +101,7 @@ public sealed class LessonReasonTests
         foreach (var changed in new string?[] { "Repeated assessment preparation", null, "   " })
         {
             var error = Business.ThrowsBusinessAsync(async () =>
-                await s.CreateAsync(
+                await s.Lessons.CreateAsync(
                     w.Practical() with
                     {
                         Reason = changed,
@@ -112,7 +115,7 @@ public sealed class LessonReasonTests
             Assert.That(error!.Reason.Code, Is.EqualTo("IDEMPOTENCY_KEY_REUSED"));
         }
         var plain = Guid.NewGuid();
-        var other = await s.CreateAsync(
+        var other = await s.Lessons.CreateAsync(
             w.Practical(created.StartsAt.AddHours(3)),
             LessonKind.Practical,
             plain,
@@ -121,7 +124,7 @@ public sealed class LessonReasonTests
         );
         Assert.That(other.Reason, Is.Null);
         var reused = Business.ThrowsBusinessAsync(async () =>
-            await s.CreateAsync(
+            await s.Lessons.CreateAsync(
                 w.Practical(created.StartsAt.AddHours(3)) with
                 {
                     Reason = Reason,
@@ -200,7 +203,7 @@ public sealed class LessonReasonTests
     public async Task Invalid_reasons_are_rejected_before_any_write()
     {
         var w = new TestWorld();
-        var s = w.Service;
+        var s = w.Services;
         foreach (
             var (request, kind) in new[]
             {
@@ -222,7 +225,7 @@ public sealed class LessonReasonTests
         )
         {
             var error = Business.ThrowsBusinessAsync(async () =>
-                await s.CreateAsync(request, kind, Guid.NewGuid(), w.Actor, default)
+                await s.Lessons.CreateAsync(request, kind, Guid.NewGuid(), w.Actor, default)
             );
             Assert.That((error.HttpStatus(), error.Reason.Code), Is.EqualTo((400, "VALIDATION_FAILED")));
         }
@@ -230,7 +233,7 @@ public sealed class LessonReasonTests
         Assert.That(w.Store.Rows.OfType<SchedulingOperation>(), Is.Empty);
         Assert.That(
             (
-                await s.CreateAsync(
+                await s.Lessons.CreateAsync(
                     w.Practical() with
                     {
                         Reason = new string('r', SchedulingRules.MaximumReasonLength),
@@ -247,7 +250,7 @@ public sealed class LessonReasonTests
         );
         Assert.That(
             (
-                await s.CreateAsync(
+                await s.Lessons.CreateAsync(
                     w.Theory(DateTimeOffset.Parse("2030-01-08T08:00:00Z")) with
                     {
                         Reason = " ",
@@ -264,7 +267,7 @@ public sealed class LessonReasonTests
         var checks = w.RequirementChecks;
         Assert.That(
             (
-                await s.CreateAsync(
+                await s.Lessons.CreateAsync(
                     w.Theory(DateTimeOffset.Parse("2030-01-09T08:00:00Z")) with
                     {
                         Reason = Reason,
@@ -282,7 +285,7 @@ public sealed class LessonReasonTests
         Assert.That(
             Business
                 .ThrowsBusinessAsync(async () =>
-                    await s.CreateAsync(
+                    await s.Lessons.CreateAsync(
                         w.Theory(DateTimeOffset.Parse("2030-01-10T08:00:00Z")) with
                         {
                             Reason = Reason,
@@ -302,10 +305,10 @@ public sealed class LessonReasonTests
     public async Task Inactive_enrollment_and_resource_conflict_reject_without_linking_a_lesson()
     {
         var w = new TestWorld();
-        var s = w.Service;
+        var s = w.Services;
         w.ParticipantsEligible = false;
         var inactive = Business.ThrowsBusinessAsync(async () =>
-            await s.CreateAsync(
+            await s.Lessons.CreateAsync(
                 w.Practical() with
                 {
                     Reason = Reason,
@@ -321,7 +324,7 @@ public sealed class LessonReasonTests
         w.ParticipantsEligible = true;
         w.VehicleEligible = false;
         var vehicle = Business.ThrowsBusinessAsync(async () =>
-            await s.CreateAsync(
+            await s.Lessons.CreateAsync(
                 w.Practical() with
                 {
                     Reason = Reason,
@@ -335,10 +338,16 @@ public sealed class LessonReasonTests
         Assert.That(vehicle!.Reason.Code, Is.EqualTo("RESOURCE_UNAVAILABLE"));
         Assert.That(w.Store.Rows.OfType<Lesson>(), Is.Empty);
         w.VehicleEligible = true;
-        var existing = await s.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
+        var existing = await s.Lessons.CreateAsync(
+            w.Practical(),
+            LessonKind.Practical,
+            Guid.NewGuid(),
+            w.Actor,
+            default
+        );
         var operation = Guid.NewGuid();
         var conflict = Business.ThrowsBusinessAsync(async () =>
-            await s.CreateAsync(
+            await s.Lessons.CreateAsync(
                 w.Practical() with
                 {
                     Reason = Reason,
@@ -358,7 +367,7 @@ public sealed class LessonReasonTests
         Assert.That(
             Business
                 .ThrowsBusinessAsync(async () =>
-                    await s.CreateAsync(
+                    await s.Lessons.CreateAsync(
                         w.Practical() with
                         {
                             Reason = Reason,
@@ -375,7 +384,7 @@ public sealed class LessonReasonTests
         Assert.That(
             Business
                 .ThrowsBusinessAsync(async () =>
-                    await s.CreateAsync(
+                    await s.Lessons.CreateAsync(
                         w.Practical() with
                         {
                             Reason = "Other",
@@ -395,8 +404,8 @@ public sealed class LessonReasonTests
     public async Task Foreign_tenant_and_missing_permission_are_denied_without_exposing_the_reason()
     {
         var w = new TestWorld();
-        var s = w.Service;
-        var created = await s.CreateAsync(
+        var s = w.Services;
+        var created = await s.Lessons.CreateAsync(
             w.Practical() with
             {
                 Reason = Reason,
@@ -409,7 +418,9 @@ public sealed class LessonReasonTests
         var foreign = new TestWorld();
         Assert.That(
             Business
-                .ThrowsBusinessAsync(async () => await s.GetAsync(foreign.School, created.LessonId, w.Actor, default))
+                .ThrowsBusinessAsync(async () =>
+                    await s.Lessons.GetAsync(foreign.School, created.LessonId, w.Actor, default)
+                )
                 .HttpStatus(),
             Is.EqualTo(404)
         );
@@ -417,7 +428,7 @@ public sealed class LessonReasonTests
         Assert.That(
             Business
                 .ThrowsBusinessAsync(async () =>
-                    await s.CreateAsync(
+                    await s.Lessons.CreateAsync(
                         w.Practical(created.StartsAt.AddHours(3)) with
                         {
                             Reason = Reason,
@@ -434,7 +445,7 @@ public sealed class LessonReasonTests
         w.Admin = true;
         w.Allowed = false;
         var denied = Business.ThrowsBusinessAsync(async () =>
-            await s.GetAsync(w.School, created.LessonId, w.Actor, default)
+            await s.Lessons.GetAsync(w.School, created.LessonId, w.Actor, default)
         );
         Assert.That(denied.HttpStatus(), Is.EqualTo(404));
         Assert.That(denied.Message, Does.Not.Contain(Reason));
@@ -445,10 +456,10 @@ public sealed class LessonReasonTests
     public async Task Additional_lesson_requires_an_outstanding_requirement_of_the_exact_enrollment()
     {
         var w = new TestWorld();
-        var s = w.Service;
+        var s = w.Services;
         w.RequirementOutstanding = false;
         var rejected = Business.ThrowsBusinessAsync(async () =>
-            await s.CreateAsync(
+            await s.Lessons.CreateAsync(
                 w.Practical() with
                 {
                     Reason = Reason,
@@ -463,7 +474,7 @@ public sealed class LessonReasonTests
         Assert.That(w.Store.Rows.OfType<Lesson>(), Is.Empty);
         Assert.That(w.Store.Rows.OfType<SchedulingOperation>(), Is.Empty);
         w.RequirementOutstanding = true;
-        var created = await s.CreateAsync(
+        var created = await s.Lessons.CreateAsync(
             w.Practical() with
             {
                 Reason = Reason,
@@ -482,7 +493,7 @@ public sealed class LessonReasonTests
     {
         var w = new TestWorld();
         w.RequirementOutstanding = false;
-        await w.Service.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
+        await w.Services.Lessons.CreateAsync(w.Practical(), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
         Assert.That(w.RequirementChecks, Is.Zero);
         Assert.That(w.Store.Rows.OfType<Lesson>().Count(), Is.EqualTo(1));
     }
@@ -492,7 +503,7 @@ public sealed class LessonReasonTests
     {
         var w = new TestWorld();
         var operation = Guid.NewGuid();
-        var created = await w.Service.CreateAsync(
+        var created = await w.Services.Lessons.CreateAsync(
             w.Practical() with
             {
                 Reason = Reason,
@@ -504,7 +515,7 @@ public sealed class LessonReasonTests
         );
         w.RequirementOutstanding = false;
         Assert.That(
-            await w.Service.CreateAsync(
+            await w.Services.Lessons.CreateAsync(
                 w.Practical() with
                 {
                     Reason = Reason,
@@ -523,9 +534,9 @@ public sealed class LessonReasonTests
     public async Task Booking_preview_carries_the_trimmed_reason_only_when_supplied()
     {
         var w = new TestWorld();
-        var plain = await w.Service.BookingPreviewAsync(w.Practical(), w.Actor, default);
+        var plain = await w.Services.Previews.BookingPreviewAsync(w.Practical(), w.Actor, default);
         Assert.That(plain.Arguments.TryGetProperty("reason", out _), Is.False);
-        var withReason = await w.Service.BookingPreviewAsync(
+        var withReason = await w.Services.Previews.BookingPreviewAsync(
             w.Practical() with
             {
                 Reason = " " + Reason + " ",
@@ -536,7 +547,14 @@ public sealed class LessonReasonTests
         Assert.That(withReason.Arguments.GetProperty("reason").GetString(), Is.EqualTo(Reason));
         Assert.That(withReason.Display.GetRawText(), Is.EqualTo(plain.Display.GetRawText()));
         Business.ThrowsBusinessAsync(() =>
-            w.Service.BookingPreviewAsync(w.Practical() with { Reason = new string('r', 501) }, w.Actor, default)
+            w.Services.Previews.BookingPreviewAsync(
+                w.Practical() with
+                {
+                    Reason = new string('r', 501),
+                },
+                w.Actor,
+                default
+            )
         );
     }
 }
