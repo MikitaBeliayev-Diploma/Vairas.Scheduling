@@ -4,10 +4,10 @@ namespace Vairas.Scheduling.Domain.Entities;
 
 public sealed class SchedulingRequestGroup
 {
-    public Guid RequestId { get; set; }
+    public required Guid RequestId { get; set; }
     public int RequestRevision { get; set; }
     public Guid? TrainingProgramVersionId { get; set; }
     public string? CategoryCode { get; set; }
-    public Guid GroupId { get; set; }
+    public required Guid GroupId { get; set; }
     public long? MembershipRevision { get; set; }
 }

@@ -32,7 +32,7 @@ public sealed class SchedulingRequestService(
         var prior = await operationService.FindRecordedAsync<SchedulingRequestDto>(
             request.SchoolId,
             operation,
-            id is null ? "CreateDraft" : "ReviseDraft",
+            id is null ? OperationActions.CreateDraft : OperationActions.ReviseDraft,
             id,
             request,
             actor,
@@ -66,7 +66,7 @@ public sealed class SchedulingRequestService(
         var early = new List<string>();
         if (TooLong(request))
         {
-            early.Add("Planning:PLANNING_HORIZON_EXCEEDED");
+            early.Add(PlanningIssues.HorizonExceeded);
         }
         // AC-010: a foreign or unknown enrollment, group, teacher, vehicle or rule is denied when the draft is saved, not later.
         // An own teacher who cannot be planned now (AC-009) is named instead.
@@ -95,7 +95,7 @@ public sealed class SchedulingRequestService(
         return await operationService.RunAsync(
             request.SchoolId,
             operation,
-            id is null ? "CreateDraft" : "ReviseDraft",
+            id is null ? OperationActions.CreateDraft : OperationActions.ReviseDraft,
             id,
             request,
             actor,
@@ -179,8 +179,8 @@ public sealed class SchedulingRequestService(
 
                 foreach (
                     var item in (request.TeacherIds ?? [])
-                        .Select(x => (Kind: "Instructor", Id: x))
-                        .Concat((request.VehicleIds ?? []).Select(x => (Kind: "Vehicle", Id: x)))
+                        .Select(x => (Kind: ResourceKinds.Instructor, Id: x))
+                        .Concat((request.VehicleIds ?? []).Select(x => (Kind: ResourceKinds.Vehicle, Id: x)))
                         .Distinct()
                 )
                 {
@@ -273,7 +273,7 @@ public sealed class SchedulingRequestService(
         var prior = await operationService.FindRecordedAsync<SchedulingRequestDto>(
             school,
             operation,
-            "SubmitRequest",
+            OperationActions.SubmitRequest,
             id,
             request,
             actor,
@@ -290,7 +290,7 @@ public sealed class SchedulingRequestService(
         return await operationService.RunAsync(
             school,
             operation,
-            "SubmitRequest",
+            OperationActions.SubmitRequest,
             id,
             request,
             actor,
@@ -404,7 +404,7 @@ public sealed class SchedulingRequestService(
         var prior = await operationService.FindRecordedAsync<ScheduleProposalDto>(
             school,
             operation,
-            "GenerateProposal",
+            OperationActions.GenerateProposal,
             id,
             request,
             actor,
@@ -513,7 +513,7 @@ public sealed class SchedulingRequestService(
         return await operationService.RunAsync(
             school,
             operation,
-            "GenerateProposal",
+            OperationActions.GenerateProposal,
             id,
             request,
             actor,
@@ -651,7 +651,12 @@ public sealed class SchedulingRequestService(
         if (row.Status == RequestStatus.Infeasible)
         {
             var generated = (
-                await schedulingOperationRepository.ListCommittedOfRequestAsync(school, id, "GenerateProposal", ct)
+                await schedulingOperationRepository.ListCommittedOfRequestAsync(
+                    school,
+                    id,
+                    OperationActions.GenerateProposal,
+                    ct
+                )
             )
                 .OrderByDescending(x => x.FinishedAt)
                 .FirstOrDefault(x => x.ResultJson.Length > 0);
@@ -696,7 +701,7 @@ public sealed class SchedulingRequestService(
         var prior = await operationService.FindRecordedAsync<SchedulingOperationDto>(
             school,
             operation,
-            "ConfirmSchedule",
+            OperationActions.ConfirmSchedule,
             id,
             request,
             actor,
@@ -766,7 +771,7 @@ public sealed class SchedulingRequestService(
         return await operationService.RunAsync(
             school,
             operation,
-            "ConfirmSchedule",
+            OperationActions.ConfirmSchedule,
             id,
             request,
             actor,
@@ -886,7 +891,7 @@ public sealed class SchedulingRequestService(
             var plan = await learningTrackingClient.PlanAsync(draft, actor, ct);
             if (!plan.Complete || plan.ProgramVersionId != draft.ProgramVersionId)
             {
-                return ["Planning:PLANNING_INPUTS_INCOMPLETE"];
+                return [PlanningIssues.InputsIncomplete];
             }
             // AC-009: an ineligible vehicle (category, instructor assignment, status) is named at draft time, as the
             // submission would refuse it. Each vehicle/instructor/branch/category combination is asked once.
@@ -908,7 +913,7 @@ public sealed class SchedulingRequestService(
                 }
                 catch (ForbiddenException)
                 {
-                    issues.Add("Planning:VEHICLE_NOT_ELIGIBLE");
+                    issues.Add(PlanningIssues.VehicleNotEligible);
                     continue;
                 }
                 if (
@@ -919,7 +924,7 @@ public sealed class SchedulingRequestService(
                     || !vehicle.GateSupported
                 )
                 {
-                    issues.Add("Planning:CHECK_UNAVAILABLE");
+                    issues.Add(PlanningIssues.CheckUnavailable);
                 }
                 else if (
                     !vehicle.Eligible
@@ -928,32 +933,32 @@ public sealed class SchedulingRequestService(
                     || vehicle.Category != option.Category
                 )
                 {
-                    issues.Add("Planning:VEHICLE_NOT_ELIGIBLE");
+                    issues.Add(PlanningIssues.VehicleNotEligible);
                 }
             }
             return issues.Count > 0 ? issues.Distinct().ToArray() : null;
         }
         catch (UnprocessableEntityException e)
         {
-            return ["Planning:" + e.Reason.Code];
+            return [PlanningIssues.Prefix + e.Reason.Code];
         }
         catch (ConflictException e)
         {
-            return ["Planning:" + e.Reason.Code];
+            return [PlanningIssues.Prefix + e.Reason.Code];
         }
         catch (NotFoundException)
         {
-            return ["Planning:PROGRAMME_OR_TRAINING_NOT_FOUND"];
+            return [PlanningIssues.ProgrammeOrTrainingNotFound];
         }
         // References were confirmed as this school's when the draft was saved; an owner refusing one now means it cannot be
         // planned (for example an enrollment without an active group association), which the draft names (AC-009).
         catch (ForbiddenException)
         {
-            return ["Planning:ENROLLMENT_NOT_ELIGIBLE"];
+            return [PlanningIssues.EnrollmentNotEligible];
         }
         catch (ServiceUnavailableException)
         {
-            return ["Planning:CHECK_UNAVAILABLE"];
+            return [PlanningIssues.CheckUnavailable];
         }
     }
 

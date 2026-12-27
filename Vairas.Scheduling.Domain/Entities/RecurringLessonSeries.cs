@@ -4,8 +4,8 @@ namespace Vairas.Scheduling.Domain.Entities;
 
 public sealed class RecurringLessonSeries
 {
-    public Guid Id { get; set; }
-    public Guid SchoolId { get; set; }
+    public required Guid Id { get; set; }
+    public required Guid SchoolId { get; set; }
     public LessonKind Kind { get; set; }
     public RecurrenceFrequency Frequency { get; set; }
     public int RecurrenceInterval { get; set; }

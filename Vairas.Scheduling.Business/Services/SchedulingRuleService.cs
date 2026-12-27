@@ -92,7 +92,7 @@ public sealed class SchedulingRuleService(
         var prior = await operationService.FindRecordedAsync<SchedulingRuleDto>(
             request.SchoolId,
             operation,
-            "PublishRule",
+            OperationActions.PublishRule,
             request.RuleId,
             request,
             actor,
@@ -124,8 +124,16 @@ public sealed class SchedulingRuleService(
             || request.Value <= 0
             || request.Value > 10000
             || request.Severity is not ("Hard" or "Preference")
-            || request.ScopeKind is not ("School" or "Student" or "Group" or "Instructor" or "Vehicle" or "Branch")
-            || (request.ScopeKind == "School") != (request.ScopeResourceId is null)
+            || request.ScopeKind
+                is not (
+                    RuleScopeKinds.School
+                    or RuleScopeKinds.Student
+                    or RuleScopeKinds.Group
+                    or RuleScopeKinds.Instructor
+                    or RuleScopeKinds.Vehicle
+                    or RuleScopeKinds.Branch
+                )
+            || (request.ScopeKind == RuleScopeKinds.School) != (request.ScopeResourceId is null)
             || request.EffectiveTo <= request.EffectiveFrom
             || request.ExpectedRevision < 0
             || (request.RuleId is null) != (request.ExpectedRevision == 0)
@@ -137,7 +145,7 @@ public sealed class SchedulingRuleService(
         if (request.ScopeResourceId is not null)
         {
             await (
-                request.ScopeKind == "Vehicle"
+                request.ScopeKind == RuleScopeKinds.Vehicle
                     ? vehicleManagementClient.ConfirmRuleScopeAsync(request, actor, ct)
                     : schoolManagementClient.ConfirmRuleScopeAsync(request, actor, ct)
             );
@@ -146,7 +154,7 @@ public sealed class SchedulingRuleService(
         return await operationService.RunAsync(
             request.SchoolId,
             operation,
-            "PublishRule",
+            OperationActions.PublishRule,
             request.RuleId,
             request,
             actor,
@@ -157,7 +165,10 @@ public sealed class SchedulingRuleService(
                 var previous = (await schedulingRuleVersionRepository.ListRevisionsAsync(ruleId, ct))
                     .OrderByDescending(x => x.Revision)
                     .FirstOrDefault();
-                if (previous is not null && (previous.SchoolId != request.SchoolId || previous.SourceKind != "School"))
+                if (
+                    previous is not null
+                    && (previous.SchoolId != request.SchoolId || previous.SourceKind != RuleSourceKinds.School)
+                )
                 {
                     throw new NotFoundException(FailureReasons.NotFound);
                 }
@@ -172,7 +183,7 @@ public sealed class SchedulingRuleService(
                     Id = Guid.NewGuid(),
                     RuleId = ruleId,
                     Revision = request.ExpectedRevision + 1,
-                    SourceKind = "School",
+                    SourceKind = RuleSourceKinds.School,
                     SchoolId = request.SchoolId,
                     RuleCode = request.RuleType,
                     Severity = request.Severity,

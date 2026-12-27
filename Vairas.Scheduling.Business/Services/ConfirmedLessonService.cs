@@ -28,8 +28,8 @@ public sealed class ConfirmedLessonService(
         if (
             actor.IdentityId != b.IdentityId
             || actor.UserId != b.UserId
-            || actor.Channel != "MCP"
-            || actor.Workload != "mcp-server"
+            || actor.Channel != Channels.Mcp
+            || actor.Workload != Channels.McpServerWorkload
             || actor.ConfirmationId != b.PreviewId
             || action.Arguments.GetProperty("schoolId").GetGuid() != b.SchoolId
         )
@@ -94,8 +94,8 @@ public sealed class ConfirmedLessonService(
             b.UserId,
             null,
             null,
-            "MCP",
-            "mcp-server",
+            Channels.Mcp,
+            Channels.McpServerWorkload,
             clock.GetUtcNow().AddSeconds(30),
             b.PreviewId
         );
@@ -147,7 +147,7 @@ public sealed class ConfirmedLessonService(
                 SchoolId = b.SchoolId,
                 ActionType = command.Action,
                 ActorUserId = b.UserId,
-                Channel = "MCP",
+                Channel = Channels.Mcp,
                 Fingerprint = fingerprint,
                 TargetLessonId = command.Target,
                 ExpectedLessonRevision = move?.ExpectedVersion,
@@ -169,7 +169,7 @@ public sealed class ConfirmedLessonService(
     private static (string Action, Guid? Target, object Payload) OwnerCommand(LessonAction action) =>
         action.Binding.Kind == "Booking"
             ? (
-                "CreateLesson",
+                OperationActions.CreateLesson,
                 null,
                 new
                 {
@@ -178,7 +178,7 @@ public sealed class ConfirmedLessonService(
                 }
             )
             : (
-                "Reschedule",
+                OperationActions.Reschedule,
                 action.Arguments.GetProperty("lessonId").GetGuid(),
                 LessonActionMappings.ToRescheduleLessonRequest(action)
             );

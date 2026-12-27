@@ -27,7 +27,15 @@ public sealed class SchoolTransitionService(
             r.BeforeRevision < 1
             || r.AfterRevision != r.BeforeRevision + 1
             || r.Rosters.Select(x => x.LessonId).Distinct().Count() != r.Rosters.Length
-            || r.TargetKind is not ("School" or "Branch" or "Group" or "Enrollment" or "Membership" or "Teacher")
+            || r.TargetKind
+                is not (
+                    TransitionTargetKinds.School
+                    or TransitionTargetKinds.Branch
+                    or TransitionTargetKinds.Group
+                    or TransitionTargetKinds.Enrollment
+                    or TransitionTargetKinds.Membership
+                    or TransitionTargetKinds.Teacher
+                )
         )
         {
             throw new BadRequestException(FailureReasons.ValidationFailed);
@@ -56,9 +64,9 @@ public sealed class SchoolTransitionService(
         {
             var claims = await reservationClaimRepository.ListActiveEndingAfterAsync(r.SchoolId, r.EffectiveFrom, ct);
             if (
-                r.TargetKind == "School" && claims.Count > 0
-                || r.TargetKind == "Branch" && lessons.Any(x => x.BranchId == r.TargetId)
-                || r.TargetKind == "Group" && lessons.Any(x => x.GroupId == r.TargetId)
+                r.TargetKind == TransitionTargetKinds.School && claims.Count > 0
+                || r.TargetKind == TransitionTargetKinds.Branch && lessons.Any(x => x.BranchId == r.TargetId)
+                || r.TargetKind == TransitionTargetKinds.Group && lessons.Any(x => x.GroupId == r.TargetId)
                 || r.ResourceId is Guid resource
                     && claims.Any(x => x.ResourceKey == resource && x.ResourceKind == r.ResourceKind)
             )
@@ -70,7 +78,7 @@ public sealed class SchoolTransitionService(
         {
             var affected = lessons.Where(x => x.GroupId == r.TargetId).ToArray();
             if (
-                r.TargetKind != "Group"
+                r.TargetKind != TransitionTargetKinds.Group
                 || !affected.Select(x => x.Id).Order().SequenceEqual(r.Rosters.Select(x => x.LessonId).Order())
                 || affected.Any(x => x.StartsAt < r.EffectiveFrom)
             )
@@ -118,9 +126,9 @@ public sealed class SchoolTransitionService(
             {
                 Id = r.OperationId,
                 SchoolId = r.SchoolId,
-                ActionType = "ChangeGroup",
+                ActionType = OperationActions.ChangeGroup,
                 ActorUserId = r.ActorUserId,
-                Channel = "Internal",
+                Channel = Channels.Internal,
                 Fingerprint = hash,
                 StartedAt = clock.GetUtcNow(),
                 Status = OperationStatus.Pending,
@@ -142,7 +150,7 @@ public sealed class SchoolTransitionService(
                         SchoolId = r.SchoolId,
                         OperationId = r.OperationId,
                         LessonId = lesson.Id,
-                        ResourceKind = "Student",
+                        ResourceKind = ResourceKinds.Student,
                         ResourceKey = student,
                         StartsAt = lesson.StartsAt,
                         EndsAt = lesson.EndsAt,
@@ -257,9 +265,7 @@ public sealed class SchoolTransitionService(
                 ?? throw new NotFoundException(FailureReasons.NotFound);
             if (decision == "commit")
             {
-                lessonRepository.AddChange(
-                    LessonRevisionPolicy.BeginMaterialChange(lesson, delta.ExpectedRevision, operation, now)
-                );
+                lessonRepository.AddChange(lesson.BeginMaterialChange(delta.ExpectedRevision, operation, now));
                 lesson.GroupMembershipRevision = delta.MembershipRevision;
                 var participants = await lessonRepository.ListParticipantsAsync(lesson.Id, ct);
                 foreach (var p in participants)
@@ -302,7 +308,9 @@ public sealed class SchoolTransitionService(
                     }
                 }
 
-                outboxMessageRepository.Add(SchedulingEvents.Create(lesson, "LessonParticipantsChanged", now));
+                outboxMessageRepository.Add(
+                    SchedulingEvents.Create(lesson, SchedulingEventTypes.LessonParticipantsChanged, now)
+                );
             }
             else
             {
@@ -360,11 +368,11 @@ public sealed class SchoolTransitionService(
         await using var transaction = await unitOfWork.BeginTransactionAsync(school, false, ct);
         var rows = await lessonRepository.ListScheduledEndingAfterAsync(school, from, ct);
         return rows.Where(x =>
-                kind == "School"
-                || kind == "Group" && x.GroupId == target
-                || kind == "Teacher" && x.TeacherId == target
-                || kind == "Branch" && x.BranchId == target
-                || kind == "Enrollment" && x.EnrollmentId == target
+                kind == TransitionTargetKinds.School
+                || kind == TransitionTargetKinds.Group && x.GroupId == target
+                || kind == TransitionTargetKinds.Teacher && x.TeacherId == target
+                || kind == TransitionTargetKinds.Branch && x.BranchId == target
+                || kind == TransitionTargetKinds.Enrollment && x.EnrollmentId == target
             )
             .Select(LessonMappings.ToDto)
             .ToArray();

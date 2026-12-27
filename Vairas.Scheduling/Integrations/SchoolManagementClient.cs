@@ -77,7 +77,7 @@ public sealed class SchoolManagementClient(IDependencyClient dependencies, IOpti
             throw new ServiceUnavailableException(FailureReasons.InvalidReferenceBasis);
         }
 
-        return ["Planning:TEACHER_NOT_CURRENT"];
+        return [PlanningIssues.TeacherNotCurrent];
     }
 
     public async Task ConfirmRuleScopeAsync(

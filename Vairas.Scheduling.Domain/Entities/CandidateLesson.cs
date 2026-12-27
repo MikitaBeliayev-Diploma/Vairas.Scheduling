@@ -4,16 +4,16 @@ namespace Vairas.Scheduling.Domain.Entities;
 
 public sealed class CandidateLesson
 {
-    public Guid Id { get; set; }
-    public Guid RequestId { get; set; }
+    public required Guid Id { get; set; }
+    public required Guid RequestId { get; set; }
     public int RequestRevision { get; set; }
     public LessonKind Kind { get; set; }
     public Guid? StudentId { get; set; }
     public Guid? EnrollmentId { get; set; }
     public Guid? GroupId { get; set; }
-    public Guid TeacherId { get; set; }
+    public required Guid TeacherId { get; set; }
     public Guid? VehicleId { get; set; }
-    public Guid BranchId { get; set; }
+    public required Guid BranchId { get; set; }
     public Guid? SeriesId { get; set; }
     public DateTimeOffset StartsAt { get; set; }
     public DateTimeOffset EndsAt { get; set; }

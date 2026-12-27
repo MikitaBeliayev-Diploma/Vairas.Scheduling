@@ -4,12 +4,12 @@ namespace Vairas.Scheduling.Domain.Entities;
 
 public sealed class SchedulingOperation
 {
-    public Guid Id { get; set; }
-    public Guid SchoolId { get; set; }
+    public required Guid Id { get; set; }
+    public required Guid SchoolId { get; set; }
     public string ActionType { get; set; } = null!;
     public Guid? RequestId { get; set; }
     public int? RequestRevision { get; set; }
-    public Guid ActorUserId { get; set; }
+    public required Guid ActorUserId { get; set; }
     public string Channel { get; set; } = null!;
     public string? Reason { get; set; }
     public OperationStatus Status { get; set; }

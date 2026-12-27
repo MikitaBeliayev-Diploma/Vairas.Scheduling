@@ -7,18 +7,18 @@ namespace Vairas.Scheduling.Domain.Entities;
 /// </summary>
 public sealed class LessonReview
 {
-    public Guid Id { get; set; }
-    public Guid SchoolId { get; set; }
+    public required Guid Id { get; set; }
+    public required Guid SchoolId { get; set; }
 
     /// <summary>Lesson or AssessmentAppointment.</summary>
     public string TargetKind { get; set; } = "";
-    public Guid TargetId { get; set; }
+    public required Guid TargetId { get; set; }
     public string ReasonCode { get; set; } = "";
 
     /// <summary>Teacher or Student: the deactivated user's role in the booking.</summary>
     public string SubjectRole { get; set; } = "";
-    public Guid SubjectUserId { get; set; }
-    public Guid SourceEventId { get; set; }
+    public required Guid SubjectUserId { get; set; }
+    public required Guid SourceEventId { get; set; }
     public DateTimeOffset RaisedAt { get; set; }
     public DateTimeOffset? ResolvedAt { get; set; }
     public Guid? ResolvedByUserId { get; set; }

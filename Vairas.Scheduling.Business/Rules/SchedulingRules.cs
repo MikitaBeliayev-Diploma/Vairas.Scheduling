@@ -117,12 +117,15 @@ public static class SchedulingRules
             throw new ServiceUnavailableException(FailureReasons.AuthorizationExpired);
         }
 
-        if (actor.Channel is not ("Web" or "MCP"))
+        if (actor.Channel is not (Channels.Web or Channels.Mcp))
         {
             throw new ForbiddenException(FailureReasons.AccessDenied);
         }
 
-        if (actor.Channel == "MCP" && (string.IsNullOrWhiteSpace(actor.Workload) || actor.ConfirmationId is null))
+        if (
+            actor.Channel == Channels.Mcp
+            && (string.IsNullOrWhiteSpace(actor.Workload) || actor.ConfirmationId is null)
+        )
         {
             throw new UnprocessableEntityException(FailureReasons.ConfirmationRequired);
         }

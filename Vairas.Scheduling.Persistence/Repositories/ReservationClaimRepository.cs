@@ -10,7 +10,7 @@ public sealed class ReservationClaimRepository(SchedulingDbContext db) : IReserv
     {
         return await db
             .ReservationClaims.Where(x =>
-                x.ResourceKind == "Vehicle"
+                x.ResourceKind == ResourceKinds.Vehicle
                 && x.ResourceKey == vehicleId
                 && x.Status == ReservationStatus.Active
                 && x.EndsAt > moment
@@ -45,7 +45,9 @@ public sealed class ReservationClaimRepository(SchedulingDbContext db) : IReserv
     {
         return await db
             .ReservationClaims.Where(x =>
-                x.LessonId == lessonId && x.ResourceKind == "Student" && x.Status == ReservationStatus.Active
+                x.LessonId == lessonId
+                && x.ResourceKind == ResourceKinds.Student
+                && x.Status == ReservationStatus.Active
             )
             .ToArrayAsync(ct);
     }

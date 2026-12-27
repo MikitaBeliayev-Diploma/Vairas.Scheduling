@@ -4,8 +4,8 @@ namespace Vairas.Scheduling.Domain.Entities;
 
 public sealed class SchedulingRuleVersion
 {
-    public Guid Id { get; set; }
-    public Guid RuleId { get; set; }
+    public required Guid Id { get; set; }
+    public required Guid RuleId { get; set; }
     public int Revision { get; set; }
     public string SourceKind { get; set; } = null!;
     public Guid? SchoolId { get; set; }
@@ -23,7 +23,7 @@ public sealed class SchedulingRuleVersion
     public string SourceReference { get; set; } = null!;
     public string VerificationStatus { get; set; } = null!;
     public DateTimeOffset? DecidedAt { get; set; }
-    public Guid CreatedByUserId { get; set; }
+    public required Guid CreatedByUserId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public Guid? DecidedByUserId { get; set; }
 }

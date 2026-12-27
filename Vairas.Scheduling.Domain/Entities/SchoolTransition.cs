@@ -2,8 +2,8 @@ namespace Vairas.Scheduling.Domain.Entities;
 
 public sealed class SchoolTransition
 {
-    public Guid Id { get; set; }
-    public Guid SchoolId { get; set; }
+    public required Guid Id { get; set; }
+    public required Guid SchoolId { get; set; }
     public long BeforeRevision { get; set; }
     public long AfterRevision { get; set; }
     public string Fingerprint { get; set; } = "";

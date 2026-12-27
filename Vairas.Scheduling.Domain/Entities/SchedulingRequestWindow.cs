@@ -4,8 +4,8 @@ namespace Vairas.Scheduling.Domain.Entities;
 
 public sealed class SchedulingRequestWindow
 {
-    public Guid Id { get; set; }
-    public Guid RequestId { get; set; }
+    public required Guid Id { get; set; }
+    public required Guid RequestId { get; set; }
     public int RequestRevision { get; set; }
     public DateTimeOffset StartsAt { get; set; }
     public DateTimeOffset EndsAt { get; set; }

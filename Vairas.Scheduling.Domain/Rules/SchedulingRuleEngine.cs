@@ -112,7 +112,11 @@ public sealed class SchedulingRuleEngine
             foreach (var code in RuleCodes.MandatoryLegal)
             {
                 var current = currentBySession[target.Id]
-                    .Where(r => r.Code == code && r.SourceKind == "Legal" && ScopeMatches(r, target, context.SchoolId))
+                    .Where(r =>
+                        r.Code == code
+                        && r.SourceKind == RuleSourceKinds.Legal
+                        && ScopeMatches(r, target, context.SchoolId)
+                    )
                     .ToArray();
                 if (current.Length != 1 || current[0].VerificationStatus != "Verified")
                 {
@@ -143,14 +147,14 @@ public sealed class SchedulingRuleEngine
                 continue;
             }
             if (
-                (RuleCodes.MandatoryLegal.Contains(rule.Code)) != (rule.SourceKind == "Legal")
-                || rule.SourceKind is not ("Legal" or "School")
+                (RuleCodes.MandatoryLegal.Contains(rule.Code)) != (rule.SourceKind == RuleSourceKinds.Legal)
+                || rule.SourceKind is not (RuleSourceKinds.Legal or RuleSourceKinds.School)
                 || (
-                    rule.SourceKind == "Legal"
+                    rule.SourceKind == RuleSourceKinds.Legal
                     && (rule.SchoolId is not null || rule.Severity != "Hard" || rule.OverridePolicy != "Locked")
                 )
                 || (
-                    rule.SourceKind == "School"
+                    rule.SourceKind == RuleSourceKinds.School
                     && (rule.SchoolId != context.SchoolId || rule.OverridePolicy != "SchoolEditable")
                 )
             )
@@ -174,7 +178,7 @@ public sealed class SchedulingRuleEngine
                 .ToArray();
             // Foreign school slots may be used only as minimal Student availability facts.
             // They must not trigger unrelated eligibility/group checks or leak details.
-            if (rule.SourceKind == "Legal")
+            if (rule.SourceKind == RuleSourceKinds.Legal)
             {
                 affected = affected
                     .Where(s =>
@@ -239,7 +243,7 @@ public sealed class SchedulingRuleEngine
                         currentBySession[s.Id]
                             .Where(r =>
                                 r.Code == RuleCodes.LegalTrainingHourMinutes
-                                && r.SourceKind == "Legal"
+                                && r.SourceKind == RuleSourceKinds.Legal
                                 && ScopeMatches(r, s, context.SchoolId)
                             )
                             .ToArray()
@@ -362,7 +366,7 @@ public sealed class SchedulingRuleEngine
             s.StartsAt <= latestApplicableStart && ScopeMatches(rule, s, activeSchool)
         );
 
-        if (rule.SourceKind == "Legal")
+        if (rule.SourceKind == RuleSourceKinds.Legal)
         {
             history = history.Where(s =>
                 s.SchoolId == activeSchool
@@ -411,26 +415,26 @@ public sealed class SchedulingRuleEngine
     private static bool ScopeMatches(RuleVersion r, Session s, Guid activeSchool)
     {
         if (
-            (r.SourceKind == "School" && (r.SchoolId != activeSchool || s.SchoolId != activeSchool))
+            (r.SourceKind == RuleSourceKinds.School && (r.SchoolId != activeSchool || s.SchoolId != activeSchool))
             || (r.CategoryCode is not null && r.CategoryCode != s.CategoryCode)
         )
         {
             return false;
         }
 
-        if (r.SourceKind == "Legal" && r.ScopeKind != "School")
+        if (r.SourceKind == RuleSourceKinds.Legal && r.ScopeKind != RuleScopeKinds.School)
         {
             return false;
         }
 
         return r.ScopeKind switch
         {
-            "School" => r.ScopeResourceId is null,
-            "Student" => r.ScopeResourceId is Guid x && s.StudentIds.Contains(x),
-            "Group" => r.ScopeResourceId == s.GroupId,
-            "Instructor" => r.ScopeResourceId == s.TeacherId,
-            "Vehicle" => r.ScopeResourceId == s.VehicleId,
-            "Branch" => r.ScopeResourceId == s.BranchId,
+            RuleScopeKinds.School => r.ScopeResourceId is null,
+            RuleScopeKinds.Student => r.ScopeResourceId is Guid x && s.StudentIds.Contains(x),
+            RuleScopeKinds.Group => r.ScopeResourceId == s.GroupId,
+            RuleScopeKinds.Instructor => r.ScopeResourceId == s.TeacherId,
+            RuleScopeKinds.Vehicle => r.ScopeResourceId == s.VehicleId,
+            RuleScopeKinds.Branch => r.ScopeResourceId == s.BranchId,
             _ => false,
         };
     }

@@ -4,9 +4,9 @@ namespace Vairas.Scheduling.Domain.Entities;
 
 public sealed class SchedulingRequest
 {
-    public Guid Id { get; set; }
+    public required Guid Id { get; set; }
     public int Revision { get; set; }
-    public Guid SchoolId { get; set; }
+    public required Guid SchoolId { get; set; }
     public RequestStatus Status { get; set; }
     public DateOnly? PlanningStart { get; set; }
     public DateOnly? PlanningEnd { get; set; }
@@ -15,7 +15,7 @@ public sealed class SchedulingRequest
     public DateTimeOffset? GeneratedAt { get; set; }
     public Guid? ConfirmedOperationId { get; set; }
     public DateTimeOffset? ConfirmedAt { get; set; }
-    public Guid CreatedByUserId { get; set; }
+    public required Guid CreatedByUserId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public string InputsJson { get; set; } = "";
     public string BasisJson { get; set; } = "";

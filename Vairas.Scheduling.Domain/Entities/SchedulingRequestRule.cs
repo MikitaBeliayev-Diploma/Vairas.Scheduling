@@ -4,7 +4,7 @@ namespace Vairas.Scheduling.Domain.Entities;
 
 public sealed class SchedulingRequestRule
 {
-    public Guid RequestId { get; set; }
+    public required Guid RequestId { get; set; }
     public int RequestRevision { get; set; }
-    public Guid RuleVersionId { get; set; }
+    public required Guid RuleVersionId { get; set; }
 }

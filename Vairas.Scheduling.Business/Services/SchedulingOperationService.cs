@@ -77,9 +77,9 @@ public sealed class SchedulingOperationService(
 
         var allowed = action switch
         {
-            "CompleteLesson" => access.TeacherMember,
-            "CorrectActualInterval" => access.CanCorrect,
-            "PublishRule" => access.Administrator && access.RuleOwner,
+            OperationActions.CompleteLesson => access.TeacherMember,
+            OperationActions.CorrectActualInterval => access.CanCorrect,
+            OperationActions.PublishRule => access.Administrator && access.RuleOwner,
             _ => access.Administrator,
         };
         if (!allowed)
@@ -93,7 +93,7 @@ public sealed class SchedulingOperationService(
             throw new ConflictException(FailureReasons.IdempotencyKeyReused);
         }
 
-        if (saved.Status == OperationStatus.Committed && actor.Channel == "MCP" && saved.UserConfirmedAt is null)
+        if (saved.Status == OperationStatus.Committed && actor.Channel == Channels.Mcp && saved.UserConfirmedAt is null)
         {
             throw new ServiceUnavailableException(FailureReasons.ConfirmationEvidenceUnavailable);
         }
@@ -118,7 +118,9 @@ public sealed class SchedulingOperationService(
         var fingerprint = SchedulingRules.Fingerprint(action, school, target, payload, actor);
         var (reason, expected) = CommandMetadata(payload);
         DateTimeOffset? confirmedAt =
-            actor.Channel == "MCP" ? await chatBackendClient.ConfirmAsync(actor, operation, fingerprint, ct) : null;
+            actor.Channel == Channels.Mcp
+                ? await chatBackendClient.ConfirmAsync(actor, operation, fingerprint, ct)
+                : null;
         try
         {
             await using var transaction = await unitOfWork.BeginTransactionAsync(school, true, ct);
@@ -154,21 +156,33 @@ public sealed class SchedulingOperationService(
                 UserConfirmedAt = confirmedAt,
                 StartedAt = now,
                 Status = OperationStatus.Pending,
-                TargetLessonId = action is "Reschedule" or "Cancel" or "CompleteLesson" or "CorrectActualInterval"
+                TargetLessonId = action
+                    is OperationActions.Reschedule
+                        or OperationActions.Cancel
+                        or OperationActions.CompleteLesson
+                        or OperationActions.CorrectActualInterval
                     ? target
                     : null,
                 ExpectedLessonRevision = action
-                    is "Reschedule"
-                        or "Cancel"
-                        or "CompleteLesson"
-                        or "CorrectActualInterval"
+                    is OperationActions.Reschedule
+                        or OperationActions.Cancel
+                        or OperationActions.CompleteLesson
+                        or OperationActions.CorrectActualInterval
                     ? expected
                     : null,
-                TargetAppointmentId = action == "CancelAssessment" ? target : null,
-                RequestId = action is "SubmitRequest" or "GenerateProposal" or "ConfirmSchedule" or "ReviseDraft"
+                TargetAppointmentId = action == OperationActions.CancelAssessment ? target : null,
+                RequestId = action
+                    is OperationActions.SubmitRequest
+                        or OperationActions.GenerateProposal
+                        or OperationActions.ConfirmSchedule
+                        or OperationActions.ReviseDraft
                     ? target
                     : null,
-                RequestRevision = action is "SubmitRequest" or "GenerateProposal" or "ConfirmSchedule" or "ReviseDraft"
+                RequestRevision = action
+                    is OperationActions.SubmitRequest
+                        or OperationActions.GenerateProposal
+                        or OperationActions.ConfirmSchedule
+                        or OperationActions.ReviseDraft
                     ? expected
                     : null,
             };
@@ -189,7 +203,11 @@ public sealed class SchedulingOperationService(
             op.Status = OperationStatus.Committed;
             op.FinishedAt = clock.GetUtcNow();
             op.OutcomeCode = "COMMITTED";
-            op.HttpStatus = action is "CreateLesson" or "CreateAssessment" or "CreateDraft" or "PublishRule"
+            op.HttpStatus = action
+                is OperationActions.CreateLesson
+                    or OperationActions.CreateAssessment
+                    or OperationActions.CreateDraft
+                    or OperationActions.PublishRule
                 ? 201
                 : 200;
             SchedulingRules.Fresh(actor, clock.GetUtcNow());

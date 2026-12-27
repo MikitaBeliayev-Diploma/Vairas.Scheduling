@@ -32,11 +32,11 @@ public static class SchedulingEvents
             data["vehicleId"] = vehicle;
         }
 
-        if (type == "LessonCancelled")
+        if (type == SchedulingEventTypes.LessonCancelled)
         {
             data["cancelledAt"] = now;
         }
-        else if (type == "LessonParticipantsChanged")
+        else if (type == SchedulingEventTypes.LessonParticipantsChanged)
         {
             data["groupMembershipRevision"] = lesson.GroupMembershipRevision;
         }
@@ -44,12 +44,12 @@ public static class SchedulingEvents
         {
             data["startsAt"] = lesson.StartsAt;
             data["endsAt"] = lesson.EndsAt;
-            if (type == "LessonCompleted")
+            if (type == SchedulingEventTypes.LessonCompleted)
             {
                 data["scheduledDurationMinutes"] = (int)(lesson.EndsAt - lesson.StartsAt).TotalMinutes;
             }
 
-            if (type == "LessonRescheduled")
+            if (type == SchedulingEventTypes.LessonRescheduled)
             {
                 data["previousStartsAt"] = previousStart
                     ?? throw new ArgumentException("Previous interval is required.");

@@ -105,7 +105,7 @@ public sealed class LessonPlacementService(
                 throw new ConflictException(FailureReasons.ResourceUnavailable);
             }
         }
-        foreach (var rule in ReservationClaimFactory.Evidence(operation, result.AppliedRules ?? []))
+        foreach (var rule in SchedulingOperationRule.ForVerified(operation, result.AppliedRules ?? []))
         {
             schedulingOperationRepository.AddRule(rule);
         }
@@ -131,12 +131,12 @@ public sealed class LessonPlacementService(
             lessonRepository.AddParticipant(participant);
         }
 
-        foreach (var claim in ReservationClaimFactory.ForLesson(lesson, participants, operation, now))
+        foreach (var claim in lesson.ClaimResources(participants, operation, now))
         {
             reservationClaimRepository.Add(claim);
         }
 
-        AddEvent(lesson, "LessonScheduled", now);
+        AddEvent(lesson, SchedulingEventTypes.LessonScheduled, now);
     }
 
     public void AddEvent(

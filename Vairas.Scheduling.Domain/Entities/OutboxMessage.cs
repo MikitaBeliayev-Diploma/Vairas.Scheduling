@@ -2,9 +2,9 @@ namespace Vairas.Scheduling.Domain.Entities;
 
 public sealed class OutboxMessage
 {
-    public Guid Id { get; set; }
-    public Guid SchoolId { get; set; }
-    public Guid AggregateId { get; set; }
+    public required Guid Id { get; set; }
+    public required Guid SchoolId { get; set; }
+    public required Guid AggregateId { get; set; }
     public int AggregateVersion { get; set; }
     public string EventType { get; set; } = "";
     public string Payload { get; set; } = "";

@@ -44,7 +44,7 @@ public sealed class ConfirmedLessonsController(IConfirmedLessonService service, 
     [HttpPost("internal/v1/lesson-actions/resolve"), Authorize(Policy = AuthorizationPolicies.LessonActionsReconcile)]
     public async Task<ActionResult<LessonActionReceipt>> Resolve(LessonAction action, CancellationToken ct)
     {
-        if (User.FindFirstValue("sub") != "mcp-server")
+        if (User.FindFirstValue("sub") != Channels.McpServerWorkload)
         {
             throw new ForbiddenException(FailureReasons.AccessDenied);
         }

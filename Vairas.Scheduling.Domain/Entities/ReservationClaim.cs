@@ -4,13 +4,13 @@ namespace Vairas.Scheduling.Domain.Entities;
 
 public sealed class ReservationClaim
 {
-    public Guid Id { get; set; }
-    public Guid OperationId { get; set; }
+    public required Guid Id { get; set; }
+    public required Guid OperationId { get; set; }
     public Guid? LessonId { get; set; }
     public Guid? AssessmentAppointmentId { get; set; }
-    public Guid SchoolId { get; set; }
+    public required Guid SchoolId { get; set; }
     public string ResourceKind { get; set; } = null!;
-    public Guid ResourceKey { get; set; }
+    public required Guid ResourceKey { get; set; }
     public DateTimeOffset StartsAt { get; set; }
     public DateTimeOffset EndsAt { get; set; }
     public ReservationStatus Status { get; set; }

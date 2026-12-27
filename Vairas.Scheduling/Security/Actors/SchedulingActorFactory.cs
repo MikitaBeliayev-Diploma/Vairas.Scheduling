@@ -92,8 +92,8 @@ public sealed class SchedulingActorFactory(
             profile.UserId,
             profile.StudentId,
             profile.TeacherId,
-            execution ? "MCP" : "Web",
-            execution ? "mcp-server" : null,
+            execution ? Channels.Mcp : Channels.Web,
+            execution ? Channels.McpServerWorkload : null,
             until,
             executionBinding?.PreviewId
         );

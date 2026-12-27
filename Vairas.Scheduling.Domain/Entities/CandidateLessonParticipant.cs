@@ -4,8 +4,8 @@ namespace Vairas.Scheduling.Domain.Entities;
 
 public sealed class CandidateLessonParticipant
 {
-    public Guid CandidateLessonId { get; set; }
-    public Guid EnrollmentId { get; set; }
-    public Guid StudentId { get; set; }
+    public required Guid CandidateLessonId { get; set; }
+    public required Guid EnrollmentId { get; set; }
+    public required Guid StudentId { get; set; }
     public long MembershipRevision { get; set; }
 }

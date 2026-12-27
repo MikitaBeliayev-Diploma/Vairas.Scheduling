@@ -27,7 +27,7 @@ public sealed class LessonService(
         var prior = await operationService.FindRecordedAsync<LessonDto>(
             request.SchoolId,
             operation,
-            "CreateLesson",
+            OperationActions.CreateLesson,
             null,
             new { request, kind },
             actor,
@@ -48,7 +48,7 @@ public sealed class LessonService(
         return await operationService.RunAsync(
             request.SchoolId,
             operation,
-            "CreateLesson",
+            OperationActions.CreateLesson,
             null,
             new { request, kind },
             actor,
@@ -137,7 +137,7 @@ public sealed class LessonService(
         var prior = await operationService.FindRecordedAsync<LessonDto>(
             school,
             operation,
-            "Reschedule",
+            OperationActions.Reschedule,
             id,
             request,
             actor,
@@ -161,7 +161,7 @@ public sealed class LessonService(
         return await operationService.RunAsync(
             school,
             operation,
-            "Reschedule",
+            OperationActions.Reschedule,
             id,
             request,
             actor,
@@ -184,9 +184,7 @@ public sealed class LessonService(
                     operation,
                     ct
                 );
-                lessonRepository.AddChange(
-                    LessonRevisionPolicy.BeginMaterialChange(lesson, request.ExpectedVersion, operation, now)
-                );
+                lessonRepository.AddChange(lesson.BeginMaterialChange(request.ExpectedVersion, operation, now));
                 lesson.StartsAt = request.StartsAt;
                 lesson.EndsAt = request.EndsAt;
                 foreach (var claim in await reservationClaimRepository.ListActiveOfLessonAsync(id, ct))
@@ -210,12 +208,18 @@ public sealed class LessonService(
                     throw new ConflictException(FailureReasons.RosterChanged);
                 }
 
-                foreach (var claim in ReservationClaimFactory.ForLesson(lesson, participants, operation, now))
+                foreach (var claim in lesson.ClaimResources(participants, operation, now))
                 {
                     reservationClaimRepository.Add(claim);
                 }
 
-                placementService.AddEvent(lesson, "LessonRescheduled", now, old.StartsAt, old.EndsAt);
+                placementService.AddEvent(
+                    lesson,
+                    SchedulingEventTypes.LessonRescheduled,
+                    now,
+                    old.StartsAt,
+                    old.EndsAt
+                );
                 return LessonMappings.ToDto(lesson);
             },
             ct
@@ -234,7 +238,7 @@ public sealed class LessonService(
         var prior = await operationService.FindRecordedAsync<LessonDto>(
             school,
             operation,
-            "Cancel",
+            OperationActions.Cancel,
             id,
             request,
             actor,
@@ -255,7 +259,7 @@ public sealed class LessonService(
         return await operationService.RunAsync(
             school,
             operation,
-            "Cancel",
+            OperationActions.Cancel,
             id,
             request,
             actor,
@@ -269,16 +273,14 @@ public sealed class LessonService(
                     throw new ConflictException(FailureReasons.RevisionConflict);
                 }
 
-                lessonRepository.AddChange(
-                    LessonRevisionPolicy.BeginMaterialChange(row, request.ExpectedVersion, operation, now)
-                );
+                lessonRepository.AddChange(row.BeginMaterialChange(request.ExpectedVersion, operation, now));
                 row.Status = LessonStatus.Cancelled;
                 foreach (var claim in await reservationClaimRepository.ListActiveOfLessonAsync(id, ct))
                 {
                     claim.Status = ReservationStatus.Released;
                     claim.ReleasedAt = SchedulingRules.NotBefore(now, claim.CreatedAt);
                 }
-                placementService.AddEvent(row, "LessonCancelled", now);
+                placementService.AddEvent(row, SchedulingEventTypes.LessonCancelled, now);
                 return LessonMappings.ToDto(row);
             },
             ct
@@ -493,7 +495,7 @@ public sealed class LessonService(
         var prior = await operationService.FindRecordedAsync<LessonDto>(
             school,
             operation,
-            reason is null ? "CompleteLesson" : "CorrectActualInterval",
+            reason is null ? OperationActions.CompleteLesson : OperationActions.CorrectActualInterval,
             id,
             new
             {
@@ -545,7 +547,7 @@ public sealed class LessonService(
         return await operationService.RunAsync(
             school,
             operation,
-            reason is null ? "CompleteLesson" : "CorrectActualInterval",
+            reason is null ? OperationActions.CompleteLesson : OperationActions.CorrectActualInterval,
             id,
             new
             {
@@ -592,11 +594,11 @@ public sealed class LessonService(
                     ct,
                     false
                 );
-                lessonRepository.AddChange(LessonRevisionPolicy.BeginMaterialChange(row, version, operation, now));
+                lessonRepository.AddChange(row.BeginMaterialChange(version, operation, now));
                 row.Status = LessonStatus.Completed;
                 row.ActualStart = from;
                 row.ActualEnd = to;
-                placementService.AddEvent(row, "LessonCompleted", now);
+                placementService.AddEvent(row, SchedulingEventTypes.LessonCompleted, now);
                 return LessonMappings.ToDto(row);
             },
             ct

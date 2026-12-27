@@ -26,7 +26,7 @@ public sealed class AssessmentAppointmentService(
         var prior = await operationService.FindRecordedAsync<AssessmentAppointmentDto>(
             request.SchoolId,
             operation,
-            "CreateAssessment",
+            OperationActions.CreateAssessment,
             null,
             request,
             actor,
@@ -118,7 +118,7 @@ public sealed class AssessmentAppointmentService(
         return await operationService.RunAsync(
             request.SchoolId,
             operation,
-            "CreateAssessment",
+            OperationActions.CreateAssessment,
             null,
             request,
             actor,
@@ -171,9 +171,11 @@ public sealed class AssessmentAppointmentService(
                 await placementService.EvaluateAsync(row.SchoolId, [session], [], operation, ct);
                 assessmentAppointmentRepository.Add(row);
                 foreach (
-                    var resource in new[] { ("Student", row.StudentId), ("Instructor", row.TeacherId) }.Concat(
-                        row.VehicleId is Guid v ? [("Vehicle", v)] : []
-                    )
+                    var resource in new[]
+                    {
+                        (ResourceKinds.Student, row.StudentId),
+                        (ResourceKinds.Instructor, row.TeacherId),
+                    }.Concat(row.VehicleId is Guid v ? [(ResourceKinds.Vehicle, v)] : [])
                 )
                 {
                     reservationClaimRepository.Add(
@@ -253,7 +255,7 @@ public sealed class AssessmentAppointmentService(
         var prior = await operationService.FindRecordedAsync<AssessmentAppointmentDto>(
             school,
             operation,
-            "CancelAssessment",
+            OperationActions.CancelAssessment,
             id,
             request,
             actor,
@@ -270,7 +272,7 @@ public sealed class AssessmentAppointmentService(
         return await operationService.RunAsync(
             school,
             operation,
-            "CancelAssessment",
+            OperationActions.CancelAssessment,
             id,
             request,
             actor,
