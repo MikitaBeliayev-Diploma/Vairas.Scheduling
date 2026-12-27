@@ -1,4 +1,5 @@
 using Vairas.Scheduling.Domain;
+
 namespace Vairas.Scheduling.Business;
 
 /// <summary>Stable sorted current allocation basis.</summary>

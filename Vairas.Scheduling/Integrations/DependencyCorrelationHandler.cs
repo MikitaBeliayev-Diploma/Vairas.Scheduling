@@ -11,7 +11,10 @@ public sealed class DependencyCorrelationHandler(IHttpContextAccessor contexts) 
         // Replace stale request headers without modifying shared DefaultRequestHeaders.
         request.Headers.Remove("X-Correlation-ID");
         if (contexts.HttpContext is { } context)
+        {
             request.Headers.TryAddWithoutValidation("X-Correlation-ID", CorrelationMiddleware.Id(context));
+        }
+
         return base.SendAsync(request, ct);
     }
 }

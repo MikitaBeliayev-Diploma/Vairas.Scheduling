@@ -19,9 +19,10 @@ using Microsoft.IdentityModel.Tokens;
 using NUnit.Framework;
 using Vairas.Scheduling.Business;
 using Vairas.Scheduling.Domain;
-using SchedulingProgram = SchedulingApi::Program;
 using AvailabilityAudit = SchedulingApi::Vairas.Scheduling.Middleware.AvailabilityAudit;
 using ISchedulingActorFactory = SchedulingApi::Vairas.Scheduling.Integrations.ISchedulingActorFactory;
+using SchedulingProgram = SchedulingApi::Program;
+
 namespace Vairas.Scheduling.Tests;
 
 /// <summary>One observed response; volatile values are normalized before equivalence comparison.</summary>

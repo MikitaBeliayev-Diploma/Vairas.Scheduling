@@ -7,9 +7,16 @@ public sealed class SchedulingOptionsValidator : IValidateOptions<SchedulingOpti
 {
     public ValidateOptionsResult Validate(string? name, SchedulingOptions options)
     {
-        if (options.MaximumPlanningDays is < 1 or > 366 || options.MaximumLessons is < 1 or > 1000
-            || options.MaximumSearchNodes < 1 || options.GenerationSeconds is < 1 or > 30)
+        if (
+            options.MaximumPlanningDays is < 1 or > 366
+            || options.MaximumLessons is < 1 or > 1000
+            || options.MaximumSearchNodes < 1
+            || options.GenerationSeconds is < 1 or > 30
+        )
+        {
             return ValidateOptionsResult.Fail("Invalid scheduling resource limits.");
+        }
+
         return ValidateOptionsResult.Success;
     }
 }

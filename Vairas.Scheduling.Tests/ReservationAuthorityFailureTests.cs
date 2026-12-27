@@ -14,7 +14,14 @@ public sealed class ReservationAuthorityFailureTests
     {
         var authority = new ReservationAuthority(connection);
         var error = Assert.ThrowsAsync<ServiceUnavailableException>(async () =>
-            await authority.ReadAsync(Guid.NewGuid(), [Guid.NewGuid()], DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddHours(1), default));
+            await authority.ReadAsync(
+                Guid.NewGuid(),
+                [Guid.NewGuid()],
+                DateTimeOffset.UtcNow,
+                DateTimeOffset.UtcNow.AddHours(1),
+                default
+            )
+        );
         Assert.That(error!.Code, Is.EqualTo("RESERVATION_AUTHORITY_UNAVAILABLE"));
     }
 }

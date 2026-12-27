@@ -9,5 +9,6 @@ public sealed class NotificationSourceController(INotificationSourceService serv
 {
     /// <summary>Read the current lesson revision, state, interval and committed enrollment recipients.</summary>
     [HttpGet(Name = "getLessonNotificationSource")]
-    public Task<NotificationSourceResponse> Read(Guid lessonId, Guid schoolId, CancellationToken ct) => service.ReadAsync(schoolId, lessonId, ct);
+    public Task<NotificationSourceResponse> Read(Guid lessonId, Guid schoolId, CancellationToken ct) =>
+        service.ReadAsync(schoolId, lessonId, ct);
 }

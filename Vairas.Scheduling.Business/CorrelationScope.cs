@@ -8,10 +8,19 @@ public static class CorrelationScope
 {
     private static readonly AsyncLocal<string?> Value = new();
     public static string? Current => Value.Value;
+
     public static IDisposable Begin(string? correlationId)
     {
-        var previous = Value.Value; Value.Value = string.IsNullOrWhiteSpace(correlationId) ? null : correlationId.Length > 128 ? correlationId[..128] : correlationId;
+        var previous = Value.Value;
+        Value.Value =
+            string.IsNullOrWhiteSpace(correlationId) ? null
+            : correlationId.Length > 128 ? correlationId[..128]
+            : correlationId;
         return new Restore(previous);
     }
-    private sealed class Restore(string? previous) : IDisposable { public void Dispose() => Value.Value = previous; }
+
+    private sealed class Restore(string? previous) : IDisposable
+    {
+        public void Dispose() => Value.Value = previous;
+    }
 }

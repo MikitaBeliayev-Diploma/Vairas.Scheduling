@@ -7,9 +7,15 @@ namespace Vairas.Scheduling.Configuration;
 /// <summary>Binds and validates every strongly typed options section; invalid required settings fail at startup.</summary>
 public static class ConfigureOptions
 {
-    public static IServiceCollection AddSchedulingOptions(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddSchedulingOptions(
+        this IServiceCollection services,
+        IConfiguration configuration
+    )
     {
-        AddValidated<DatabaseOptions, DatabaseOptionsValidator>(services, configuration.GetSection("ConnectionStrings"));
+        AddValidated<DatabaseOptions, DatabaseOptionsValidator>(
+            services,
+            configuration.GetSection("ConnectionStrings")
+        );
         AddValidated<JwtOptions, JwtOptionsValidator>(services, configuration.GetSection("Authentication"));
         AddValidated<DependencyOptions, DependencyOptionsValidator>(services, configuration.GetSection("Dependencies"));
         AddValidated<SchedulingOptions, SchedulingOptionsValidator>(services, configuration.GetSection("Scheduling"));

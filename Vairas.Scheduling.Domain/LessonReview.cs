@@ -9,10 +9,12 @@ public sealed class LessonReview
 {
     public Guid Id { get; set; }
     public Guid SchoolId { get; set; }
+
     /// <summary>Lesson or AssessmentAppointment.</summary>
     public string TargetKind { get; set; } = "";
     public Guid TargetId { get; set; }
     public string ReasonCode { get; set; } = "";
+
     /// <summary>Teacher or Student: the deactivated user's role in the booking.</summary>
     public string SubjectRole { get; set; } = "";
     public Guid SubjectUserId { get; set; }

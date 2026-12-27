@@ -9,10 +9,12 @@ public sealed class RequestLoggingMiddleware(RequestDelegate next, ILogger<Reque
     {
         var start = Stopwatch.GetTimestamp();
         await next(http);
-        logger.LogInformation("HTTP {Method} {Route} returned {StatusCode} in {ElapsedMs} ms",
+        logger.LogInformation(
+            "HTTP {Method} {Route} returned {StatusCode} in {ElapsedMs} ms",
             http.Request.Method,
             (http.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "unmatched",
             http.Response.StatusCode,
-            Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+            Stopwatch.GetElapsedTime(start).TotalMilliseconds
+        );
     }
 }

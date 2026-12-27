@@ -12,4 +12,5 @@ public sealed record RuleContext(
     // Explicit completeness proofs from the trusted server-side scheduling reader.
     bool SchoolScheduleComplete,
     bool GlobalStudentScheduleComplete,
-    bool TheoryMembershipComplete);
+    bool TheoryMembershipComplete
+);

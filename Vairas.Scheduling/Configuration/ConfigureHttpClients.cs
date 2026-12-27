@@ -8,7 +8,8 @@ public static class ConfigureHttpClients
     {
         services.AddHttpContextAccessor();
         services.AddTransient<DependencyCorrelationHandler>();
-        services.AddHttpClient("dependencies", client => client.Timeout = TimeSpan.FromSeconds(5))
+        services
+            .AddHttpClient("dependencies", client => client.Timeout = TimeSpan.FromSeconds(5))
             .AddHttpMessageHandler<DependencyCorrelationHandler>();
         services.AddSingleton<IWorkloadTokens, WorkloadTokens>();
         services.AddScoped<IDependencyTransport, DependencyTransport>();

@@ -6,7 +6,13 @@ namespace Vairas.Scheduling.Configuration.Options;
 public sealed class InboxOptionsValidator(IOptions<DatabaseOptions> database) : IValidateOptions<InboxOptions>
 {
     public ValidateOptionsResult Validate(string? name, InboxOptions options) =>
-        options.Enabled && (string.IsNullOrWhiteSpace(options.ConnectionString) || string.IsNullOrWhiteSpace(database.Value.ReservationAuthority))
-            ? ValidateOptionsResult.Fail("Enabled inbox requires broker credentials and the cross-school reservation authority connection.")
+        options.Enabled
+        && (
+            string.IsNullOrWhiteSpace(options.ConnectionString)
+            || string.IsNullOrWhiteSpace(database.Value.ReservationAuthority)
+        )
+            ? ValidateOptionsResult.Fail(
+                "Enabled inbox requires broker credentials and the cross-school reservation authority connection."
+            )
             : ValidateOptionsResult.Success;
 }

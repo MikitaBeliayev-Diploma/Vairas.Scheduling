@@ -4,8 +4,8 @@ using Vairas.Scheduling.Middleware;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Logging.AddJsonLogging();
-builder.Services
-    .AddSchedulingOptions(builder.Configuration)
+builder
+    .Services.AddSchedulingOptions(builder.Configuration)
     .AddStrictJsonSerialization()
     .AddExceptionHandling()
     .AddOpenApiDocument()
@@ -23,7 +23,13 @@ var app = builder.Build();
 
 app.UseMiddleware<CorrelationMiddleware>();
 app.UseExceptionHandler();
-app.UseStatusCodePages(context => context.HttpContext.WriteProblemAsync(context.HttpContext.Response.StatusCode, "HTTP_ERROR", "The request could not be completed."));
+app.UseStatusCodePages(context =>
+    context.HttpContext.WriteProblemAsync(
+        context.HttpContext.Response.StatusCode,
+        "HTTP_ERROR",
+        "The request could not be completed."
+    )
+);
 app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseAuthentication();
 app.Use((http, next) => Vairas.Delegation.ReadPreviewDelegation.EnforceAsync(http, next, "scheduling"));

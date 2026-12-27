@@ -11,13 +11,27 @@ namespace Vairas.Scheduling.Domain;
 public static class LessonRevisionPolicy
 {
     public static LessonChange BeginMaterialChange(
-        Lesson lesson, int expectedRevision, Guid operationId, DateTimeOffset now)
+        Lesson lesson,
+        int expectedRevision,
+        Guid operationId,
+        DateTimeOffset now
+    )
     {
         ArgumentNullException.ThrowIfNull(lesson);
-        if (expectedRevision <= 0) throw new ArgumentOutOfRangeException(nameof(expectedRevision));
-        if (operationId == Guid.Empty) throw new ArgumentException("Operation id is required", nameof(operationId));
+        if (expectedRevision <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(expectedRevision));
+        }
+
+        if (operationId == Guid.Empty)
+        {
+            throw new ArgumentException("Operation id is required", nameof(operationId));
+        }
+
         if (lesson.Revision != expectedRevision)
+        {
             throw new InvalidOperationException("Stale lesson revision; reload the lesson before changing it.");
+        }
 
         // The EF mapping must retain Lesson.Revision.IsConcurrencyToken(): this local
         // comparison alone cannot detect a competing transaction after this read.
