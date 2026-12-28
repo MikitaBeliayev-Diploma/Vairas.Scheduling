@@ -246,6 +246,53 @@ public sealed class LessonReviewTests
         );
     }
 
+    [TestCase("reschedule", false, 403, "ACCESS_DENIED")]
+    [TestCase("cancel", false, 403, "ACCESS_DENIED")]
+    [TestCase("reschedule", true, 404, "NOT_FOUND")]
+    [TestCase("cancel", true, 404, "NOT_FOUND")]
+    public async Task A_change_without_permission_or_from_another_school_is_denied_and_leaves_the_lesson(
+        string change,
+        bool otherSchool,
+        int status,
+        string reason
+    )
+    {
+        // AC-023. The other school's caller is an administrator there, so only the ownership of the lesson refuses it.
+        var (w, lesson, _) = await WorldWithFutureLesson();
+        w.Admin = otherSchool;
+        var school = otherSchool ? Guid.NewGuid() : w.School;
+        var lessons = w.Services.Lessons;
+        w.Reads = 0;
+
+        var error = BusinessAssert.ThrowsBusinessAsync(async () =>
+        {
+            if (change == "cancel")
+            {
+                await lessons.CancelAsync(school, lesson.LessonId, new(1, "x"), Guid.NewGuid(), w.Actor, default);
+            }
+            else
+            {
+                await lessons.RescheduleAsync(
+                    school,
+                    lesson.LessonId,
+                    new(1, Future.AddDays(1), Future.AddDays(1).AddMinutes(45), "x"),
+                    Guid.NewGuid(),
+                    w.Actor,
+                    default
+                );
+            }
+        });
+
+        Assert.That((error.HttpStatus(), error.Reason.Code), Is.EqualTo((status, reason)));
+        Assert.That(w.Reads, Is.Zero, "the reservations of all schools were read");
+        w.Admin = true;
+        var kept = await lessons.GetAsync(w.School, lesson.LessonId, w.Actor, default);
+        Assert.That(
+            (kept.Status, kept.Version, kept.StartsAt),
+            Is.EqualTo((LessonStatus.Scheduled, 1, lesson.StartsAt))
+        );
+    }
+
     [Test]
     public async Task Non_administrators_cannot_read_or_resolve_reviews()
     {
