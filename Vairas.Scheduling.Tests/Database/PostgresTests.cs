@@ -68,6 +68,90 @@ public sealed class PostgresTests
     }
 
     [Test]
+    public async Task Busy_writer_lock_refuses_creation_and_rescheduling_as_unavailable_and_writes_nothing()
+    {
+        // AC-096: a commitment that cannot be made safely is refused before a write begins.
+        var w = new TestWorld();
+        var starts = DateTimeOffset.Parse("2030-04-09T08:00:00Z");
+        var lesson = await pg.Services(w)
+            .Lessons.CreateAsync(w.Practical(starts), LessonKind.Practical, Guid.NewGuid(), w.Actor, default);
+        await using var other = pg.RuntimeDb();
+        await using (await new UnitOfWork(other).BeginTransactionAsync(Guid.NewGuid(), true, default))
+        {
+            var create = Refusal(() =>
+                pg.Services(w)
+                    .Lessons.CreateAsync(
+                        w.Practical(starts.AddDays(1)),
+                        LessonKind.Practical,
+                        Guid.NewGuid(),
+                        w.Actor,
+                        default
+                    )
+            );
+            var move = Refusal(() =>
+                pg.Services(w)
+                    .Lessons.RescheduleAsync(
+                        w.School,
+                        lesson.LessonId,
+                        new(1, starts.AddDays(2), starts.AddDays(2).AddMinutes(45), "Synthetic move"),
+                        Guid.NewGuid(),
+                        w.Actor,
+                        default
+                    )
+            );
+            Assert.That(await create, Is.EqualTo("RESERVATION_AUTHORITY_UNAVAILABLE"));
+            Assert.That(await move, Is.EqualTo("RESERVATION_AUTHORITY_UNAVAILABLE"));
+        }
+
+        await using var db = pg.OwnerDb();
+        var stored = await db.Lessons.IgnoreQueryFilters().Where(x => x.StudentId == w.Student).ToArrayAsync();
+        Assert.That(
+            stored.Select(x => (x.Id, x.StartsAt, x.Revision)),
+            Is.EqualTo(new[] { (lesson.LessonId, starts, 1) })
+        );
+        // The slot is free as soon as the lock is: nothing was kept of the refused command.
+        var retried = await pg.Services(w)
+            .Lessons.CreateAsync(
+                w.Practical(starts.AddDays(1)),
+                LessonKind.Practical,
+                Guid.NewGuid(),
+                w.Actor,
+                default
+            );
+        Assert.That(retried.Status, Is.EqualTo(LessonStatus.Scheduled));
+    }
+
+    [TestCase(true, "RESERVATION_AUTHORITY_UNAVAILABLE")]
+    [TestCase(false, "DEPENDENCY_UNAVAILABLE")]
+    public async Task Unreachable_database_is_a_service_unavailable_outcome(bool write, string expected)
+    {
+        const string nowhere =
+            "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=2;Pooling=false";
+        await using var db = new SchedulingDbContext(
+            new DbContextOptionsBuilder<SchedulingDbContext>().UseNpgsql(nowhere).Options
+        );
+        var reason = await Refusal(() => new UnitOfWork(db).BeginTransactionAsync(Guid.NewGuid(), write, default));
+        Assert.That(reason, Is.EqualTo(expected));
+    }
+
+    private static async Task<string> Refusal<T>(Func<Task<T>> command)
+    {
+        try
+        {
+            await command();
+            return "none";
+        }
+        catch (ServiceUnavailableException e)
+        {
+            return e.Reason.Code;
+        }
+        catch (Exception e)
+        {
+            return $"{e.GetType().Name} <- {e.InnerException?.GetType().Name}";
+        }
+    }
+
+    [Test]
     public async Task Deactivation_reviews_are_found_across_schools_tenant_scoped_and_append_only()
     {
         var w = new TestWorld();

@@ -4,7 +4,7 @@ namespace Vairas.Scheduling.Middleware;
 /// Answers every failure of a request as a problem. A refusal of the service gets the status of its kind and names
 /// its reason in the title. The code depends on who asked: a public route answers the code of the kind and the code
 /// of the reason beside it, an internal route answers the code of the reason, because the calling service acts on
-/// it. Anything else, a failure of the database included, is a 500 without details.
+/// it. Anything else, a failure of the database inside an open transaction included, is a 500 without details.
 /// </summary>
 public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : IExceptionHandler
 {

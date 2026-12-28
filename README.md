@@ -59,8 +59,10 @@ On `/api/v1` a refusal carries the code of its kind in `code` (`VALIDATION_FAILE
 `ACCESS_DENIED`, `NOT_FOUND`, `RESOURCE_CONFLICT`, `BUSINESS_RULE_REJECTED`, `DEPENDENCY_UNAVAILABLE`, and
 `OPERATION_PENDING` with status 202 while the outcome of an operation is still being settled), the stable code of
 what exactly was refused in `reason` and a sentence for a person in `title`. On `/internal/v1` `code` is the code of
-the reason itself. The reasons are listed in `Domain/Constants/FailureReasons.cs`. A failure of the database is not
-translated: it is answered as 500 `INTERNAL_ERROR` and logged whole.
+the reason itself. The reasons are listed in `Domain/Constants/FailureReasons.cs`. A transaction that cannot
+be opened, because the database does not answer or another writer holds the lock longer than three seconds, is 503
+and nothing is written. A failure of the database inside an open transaction is not translated: it is answered as 500
+`INTERNAL_ERROR` and logged whole.
 
 Contract notes: [CONTRACT-NOTES.md](CONTRACT-NOTES.md). API exports: `api/`. Extended notes, validation reports and
 evidence: `../../Documentation/Communication/Api/scheduling.openapi.yaml` (published contract) and `../../Documentation/Database/scheduling/` (database).
