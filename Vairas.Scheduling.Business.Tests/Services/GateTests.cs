@@ -217,6 +217,51 @@ public sealed class GateTests
     }
 
     [Test]
+    public async Task A_branch_with_a_future_assessment_appointment_cannot_be_closed_until_it_is_cancelled()
+    {
+        var w = new TestWorld();
+        var slot = w.Practical(w.Clock.Now.AddDays(1));
+        var appointment = await w.Services.Assessments.CreateAsync(
+            new CreateAssessmentAppointmentCommand(
+                w.School,
+                w.Enrollment,
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                w.Teacher,
+                w.Branch,
+                slot.StartsAt,
+                slot.EndsAt,
+                "Repeated assessment",
+                w.Vehicle
+            ),
+            Guid.NewGuid(),
+            w.Actor,
+            default
+        );
+        PrepareSchoolTransitionCommand Closing(Guid branch) =>
+            new(w.School, Guid.NewGuid(), w.Actor.UserId, 1, 2, "Branch", branch, w.Clock.Now, true, null, null, []);
+
+        var refusal = BusinessAssert.ThrowsBusinessAsync(async () =>
+            await w.Services.Transitions.PrepareAsync(Closing(w.Branch), default)
+        );
+        Assert.That(refusal.Reason.Code, Is.EqualTo("FUTURE_LESSONS_EXIST"));
+        Assert.That(w.Store.Rows.OfType<SchoolTransition>(), Is.Empty);
+
+        await w.Services.Assessments.CancelAsync(
+            w.School,
+            appointment.AppointmentId,
+            new(1, "Branch closes"),
+            Guid.NewGuid(),
+            w.Actor,
+            default
+        );
+        Assert.That(
+            (await w.Services.Transitions.PrepareAsync(Closing(w.Branch), default)).Status,
+            Is.EqualTo("Prepared")
+        );
+    }
+
+    [Test]
     public async Task Unknown_School_outcome_never_releases_barrier_and_proved_abort_restores_floor()
     {
         var w = new TestWorld();

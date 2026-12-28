@@ -12,6 +12,14 @@ public interface IAssessmentAppointmentRepository
         CancellationToken ct
     );
 
+    /// <summary>Whether the branch still has a scheduled appointment that ends after the moment.</summary>
+    Task<bool> AnyScheduledInBranchEndingAfterAsync(
+        Guid schoolId,
+        Guid branchId,
+        DateTimeOffset moment,
+        CancellationToken ct
+    );
+
     Task<IReadOnlyList<AssessmentAppointment>> ListOfEnrollmentAsync(
         Guid schoolId,
         Guid enrollmentId,
