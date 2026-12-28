@@ -17,10 +17,31 @@ public sealed class UnitOfWork(SchedulingDbContext db) : IUnitOfWork
     }
 
     /// <summary>
+    /// AC-096: a transaction that cannot be opened, because the database does not answer or another writer holds the
+    /// lock too long, has written nothing yet, so the command is refused as unavailable. A failure after this point
+    /// may have an uncertain outcome and is not translated.
+    /// </summary>
+    private async Task<IUnitOfWorkTransaction> BeginAsync(Guid schoolId, bool write, CancellationToken ct)
+    {
+        try
+        {
+            return await OpenAsync(schoolId, write, ct);
+        }
+        catch (Exception e)
+            when ((e is NpgsqlException || e.InnerException is NpgsqlException) && !ct.IsCancellationRequested)
+        {
+            throw new ServiceUnavailableException(
+                write ? FailureReasons.ReservationAuthorityUnavailable : FailureReasons.DependencyUnavailable,
+                e
+            );
+        }
+    }
+
+    /// <summary>
     /// The statements below have no equivalent in EF Core, so they stay raw SQL. All of them last until the
     /// transaction ends.
     /// </summary>
-    private async Task<IUnitOfWorkTransaction> BeginAsync(Guid schoolId, bool write, CancellationToken ct)
+    private async Task<IUnitOfWorkTransaction> OpenAsync(Guid schoolId, bool write, CancellationToken ct)
     {
         var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, ct);
         try
