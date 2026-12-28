@@ -346,6 +346,27 @@ public sealed class TestDatabase
                     )
             );
         assessmentAppointmentRepository
+            .Setup(x =>
+                x.AnyScheduledInBranchEndingAfterAsync(
+                    It.IsAny<Guid>(),
+                    It.IsAny<Guid>(),
+                    It.IsAny<DateTimeOffset>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                (Guid schoolId, Guid branchId, DateTimeOffset moment, CancellationToken _) =>
+                    Task.FromResult(
+                        Of<AssessmentAppointment>()
+                            .Any(x =>
+                                x.SchoolId == schoolId
+                                && x.BranchId == branchId
+                                && x.Status == LessonStatus.Scheduled
+                                && x.EndsAt > moment
+                            )
+                    )
+            );
+        assessmentAppointmentRepository
             .Setup(x => x.ListOfEnrollmentAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .Returns(
                 (Guid schoolId, Guid enrollmentId, CancellationToken _) =>

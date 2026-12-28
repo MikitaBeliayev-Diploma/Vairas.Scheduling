@@ -24,6 +24,23 @@ public sealed class AssessmentAppointmentRepository(SchedulingDbContext db) : IA
         );
     }
 
+    public Task<bool> AnyScheduledInBranchEndingAfterAsync(
+        Guid schoolId,
+        Guid branchId,
+        DateTimeOffset moment,
+        CancellationToken ct
+    )
+    {
+        return db.AssessmentAppointments.AnyAsync(
+            x =>
+                x.SchoolId == schoolId
+                && x.BranchId == branchId
+                && x.Status == LessonStatus.Scheduled
+                && x.EndsAt > moment,
+            ct
+        );
+    }
+
     public async Task<IReadOnlyList<AssessmentAppointment>> ListOfEnrollmentAsync(
         Guid schoolId,
         Guid enrollmentId,

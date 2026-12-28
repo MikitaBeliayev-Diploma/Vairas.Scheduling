@@ -6,6 +6,7 @@ namespace Vairas.Scheduling.Business.Services;
 public sealed class SchoolTransitionService(
     IUnitOfWork unitOfWork,
     ILessonRepository lessonRepository,
+    IAssessmentAppointmentRepository assessmentAppointmentRepository,
     IReservationClaimRepository reservationClaimRepository,
     ISchedulingOperationRepository schedulingOperationRepository,
     ISchedulingRequestRepository schedulingRequestRepository,
@@ -63,9 +64,21 @@ public sealed class SchoolTransitionService(
         if (r.ReducesEligibility)
         {
             var claims = await reservationClaimRepository.ListActiveEndingAfterAsync(r.SchoolId, r.EffectiveFrom, ct);
+            // A branch is busy with its lessons and with the assessments appointed in it.
+            var branchInUse =
+                r.TargetKind == TransitionTargetKinds.Branch
+                && (
+                    lessons.Any(x => x.BranchId == r.TargetId)
+                    || await assessmentAppointmentRepository.AnyScheduledInBranchEndingAfterAsync(
+                        r.SchoolId,
+                        r.TargetId,
+                        r.EffectiveFrom,
+                        ct
+                    )
+                );
             if (
                 r.TargetKind == TransitionTargetKinds.School && claims.Count > 0
-                || r.TargetKind == TransitionTargetKinds.Branch && lessons.Any(x => x.BranchId == r.TargetId)
+                || branchInUse
                 || r.TargetKind == TransitionTargetKinds.Group && lessons.Any(x => x.GroupId == r.TargetId)
                 || r.ResourceId is Guid resource
                     && claims.Any(x => x.ResourceKey == resource && x.ResourceKind == r.ResourceKind)
