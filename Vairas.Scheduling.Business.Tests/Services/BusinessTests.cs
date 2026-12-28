@@ -342,6 +342,59 @@ public sealed class BusinessTests
     }
 
     [Test]
+    public async Task A_school_can_neither_publish_nor_revise_a_mandatory_legal_rule()
+    {
+        // AC-070: apart from the legal code or rule it names, each command is one the school may publish.
+        var w = new TestWorld();
+        var s = w.Services;
+        var allowed = new PublishSchedulingRuleCommand(
+            w.School,
+            RuleCodes.SchoolMaxPracticalLessonsPerWeek,
+            2,
+            0,
+            "Lessons",
+            "School",
+            w.Clock.Now,
+            "Synthetic policy",
+            Reason: "School decision"
+        );
+        var legal = w.Store.Rows.OfType<SchedulingRuleVersion>().ToArray();
+        Assert.That(legal.Select(x => x.RuleCode), Is.EquivalentTo(RuleCodes.MandatoryLegal));
+        foreach (var rule in legal)
+        {
+            var published = BusinessAssert.ThrowsBusinessAsync(async () =>
+                await s.Rules.PublishAsync(allowed with { RuleType = rule.RuleCode }, Guid.NewGuid(), w.Actor, default)
+            );
+            Assert.That(
+                (published.HttpStatus(), published.Reason.Code),
+                Is.EqualTo((400, "INVALID_SCHOOL_RULE")),
+                rule.RuleCode
+            );
+            var revised = BusinessAssert.ThrowsBusinessAsync(async () =>
+                await s.Rules.PublishAsync(
+                    allowed with
+                    {
+                        RuleId = rule.RuleId,
+                        ExpectedRevision = rule.Revision,
+                    },
+                    Guid.NewGuid(),
+                    w.Actor,
+                    default
+                )
+            );
+            Assert.That((revised.HttpStatus(), revised.Reason.Code), Is.EqualTo((404, "NOT_FOUND")), rule.RuleCode);
+        }
+
+        Assert.That(
+            w.Store.Rows.OfType<SchedulingRuleVersion>()
+                .Select(x => (x.Id, x.RuleCode, x.Revision, x.NumericLimit, x.SourceKind, x.EffectiveTo)),
+            Is.EqualTo(legal.Select(x => (x.Id, x.RuleCode, x.Revision, x.NumericLimit, x.SourceKind, x.EffectiveTo)))
+        );
+        await s.Rules.PublishAsync(allowed, Guid.NewGuid(), w.Actor, default);
+        Assert.That(w.Store.Rows.OfType<SchedulingRuleVersion>().Count(), Is.EqualTo(legal.Length + 1));
+    }
+
+    [Test]
     public async Task Rule_publication_is_versioned_and_requires_explicit_permission()
     {
         var w = new TestWorld();
